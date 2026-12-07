@@ -76,7 +76,7 @@ export function AccountPage() {
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "apt", label: t("acc.appointments") }, { id: "reg", label: t("acc.registrations") }, { id: "ord", label: t("acc.ebooks") }, { id: "me", label: t("acc.profile") }]} />
       {err && <p className="text-sm text-red-600">{err}</p>}
-      {!d ? <Skeleton className="h-40" /> : <div className="grid gap-3 anim-fade">
+      {!d ? <Skeleton className="h-40" /> : <div className="grid grid-cols-1 gap-3 anim-fade">
         {tab === "apt" && (d.apt.length ? d.apt.map((a: any) => (
           <Card key={a.id} className="p-5 flex flex-wrap items-center gap-3 justify-between">
             <div className="min-w-0"><p className="font-semibold text-neutral-900 dark:text-neutral-100">{a.offering?.title}</p><p className="text-sm text-neutral-600 dark:text-neutral-400">{a.slot ? fmtDate(a.slot.starts_at, lang) : t("book.tabCallback")}</p></div>

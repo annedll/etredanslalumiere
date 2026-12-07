@@ -54,15 +54,15 @@ export function SessionCard({ s }: { s: any }) {
   const left = Math.max(0, (s.capacity || 0) - (s.seats_taken || 0));
   const full = s.status === "full" || left <= 0;
   return (
-    <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+    <Card className="min-w-0 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
       <div className="shrink-0 w-16 h-16 rounded-2xl bg-[var(--brand)]/10 text-[var(--brand)] grid place-items-center text-center leading-tight">
         <div><div className="text-xl font-bold">{new Date(s.starts_at).getDate()}</div><div className="text-xs uppercase">{fmtDate(s.starts_at, lang, { month: "short" })}</div></div>
       </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <Link to={s.offering ? offerPath(s.offering) : "/agenda"} className="font-semibold text-neutral-900 dark:text-neutral-100 hover:text-[var(--brand)]">{s.offering?.title}</Link>
+        <Link to={s.offering ? offerPath(s.offering) : "/agenda"} className="block font-semibold text-neutral-900 dark:text-neutral-100 hover:text-[var(--brand)]">{s.offering?.title}</Link>
         {s.price && <p className="text-sm text-neutral-600 dark:text-neutral-400">{s.price.label} · {money(s.price.amount_cents, lang)}</p>}
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtDate(s.starts_at, lang)}</p>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1 min-w-0"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{s.is_online ? t("session.online") : s.location}</span></p>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtDate(s.starts_at, lang)}</p>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1 min-w-0"><MapPin className="h-4 w-4 shrink-0 self-start mt-0.5" /><span className="min-w-0 break-words">{s.is_online ? t("session.online") : s.location}</span></p>
         {s.co_host && <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("session.with")} {s.co_host}</p>}
       </div>
       <div className="flex flex-col gap-2 sm:items-end">

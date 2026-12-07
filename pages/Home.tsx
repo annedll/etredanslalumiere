@@ -137,7 +137,7 @@ export function HomeModern() {
             <Editable settingKey="home.agendaTitle" as="h2" className="font-script text-4xl sm:text-5xl text-[var(--brand)] dark:text-neutral-100" />
             <Link to="/agenda" className="inline-flex items-center gap-2 font-medium text-[var(--brand)]">{t("home.allDates")}<ArrowRight className="h-4 w-4" /></Link>
           </Reveal>
-          <div className="grid gap-4">{sessions.loading ? <Skeleton className="h-32" /> : sessions.data.slice(0, 3).map((s, i) => <Reveal key={s.id} delay={i * 80}><SessionCard s={s} /></Reveal>)}</div>
+          <div className="grid grid-cols-1 gap-4">{sessions.loading ? <Skeleton className="h-32" /> : sessions.data.slice(0, 3).map((s, i) => <Reveal key={s.id} delay={i * 80}><SessionCard s={s} /></Reveal>)}</div>
         </Container>
       </Section>
           </>

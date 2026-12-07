@@ -127,14 +127,14 @@ export function HomePage() {
 
         <section className="space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3"><Editable settingKey="home.agendaTitle" as="h2" className={h2} /><Link to="/agenda" className="text-[var(--brand)] font-medium inline-flex items-center gap-1">{t("home.allDates")}<ArrowRight className="h-4 w-4" /></Link></div>
-          {sessions.loading ? <Skeleton className="h-32" /> : <div className="grid gap-4">{sessions.data.slice(0, 3).map((s) => <SessionCard key={s.id} s={s} />)}</div>}
+          {sessions.loading ? <Skeleton className="h-32" /> : <div className="grid grid-cols-1 gap-4">{sessions.data.slice(0, 3).map((s) => <SessionCard key={s.id} s={s} />)}</div>}
         </section>
 
         {isConfigured && <section className="space-y-6"><Editable settingKey="home.reviewsTitle" as="h2" className={h2} /><Reviews supabase={supabase} title="" /></section>}
 
         <section className="space-y-6">
           <Editable settingKey="home.faqTitle" as="h2" className={h2} />
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <details key={i} className="group rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5">
                 <summary className="cursor-pointer list-none font-semibold text-neutral-900 dark:text-neutral-100 flex justify-between gap-4"><Editable settingKey={`faq.${i}.q`} as="h3" /><span className="text-[var(--brand)] group-open:rotate-45 transition-transform">+</span></summary>
@@ -279,7 +279,7 @@ export function AgendaPage() {
     <Container>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <Header titleKey="agenda.title" introKey="agenda.intro" />
-      {s.loading ? <Skeleton className="h-40" /> : s.data.length ? <div className="grid gap-4">{s.data.map((x) => <SessionCard key={x.id} s={x} />)}</div> : <EmptyState title={t("offer.noDates")} action={<ButtonLink to="/formations">{t("nav.trainings")}</ButtonLink>} />}
+      {s.loading ? <Skeleton className="h-40" /> : s.data.length ? <div className="grid grid-cols-1 gap-4">{s.data.map((x) => <SessionCard key={x.id} s={x} />)}</div> : <EmptyState title={t("offer.noDates")} action={<ButtonLink to="/formations">{t("nav.trainings")}</ButtonLink>} />}
     </Container>
   );
 }
