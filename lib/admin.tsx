@@ -524,13 +524,13 @@ function display(col: Column, value: any, lang: string, tr: (k: string) => strin
     case "boolean":
       return value ? <Badge tone="success">{tr("yes")}</Badge> : <Badge tone="neutral">{tr("no")}</Badge>;
     case "select":
-      return col.options?.find((o) => o.value === value)?.label ?? String(value);
+      return col.options?.find((o) => String(o.value) === String(value))?.label ?? String(value);
     case "image":
       return <img src={String(value)} alt="" loading="lazy" className="size-12 rounded-xl object-cover" />;
     case "tags":
       return Array.isArray(value) ? value.join(", ") : String(value);
     case "multi":
-      return (Array.isArray(value) ? value : [value]).map((v) => col.options?.find((o) => o.value === v)?.label ?? String(v)).join(", ");
+      return (Array.isArray(value) ? value : [value]).map((v) => col.options?.find((o) => String(o.value) === String(v))?.label ?? String(v)).join(", ");
     default:
       return <span className="line-clamp-2">{String(value)}</span>;
   }
@@ -610,7 +610,7 @@ function RowForm({ columns, row, onChange }: { columns: Column[]; row: Row; onCh
                 <Select value={v ?? ""} onChange={(e) => set(e.target.value)}>
                   <option value="">—</option>
                   {/* A value no longer in the list (renamed place, old choice…) stays shown and kept. */}
-                  {v && !c.options?.some((o) => o.value === v) && <option value={String(v)}>{String(v)}</option>}
+                  {v && !c.options?.some((o) => String(o.value) === String(v)) && <option value={String(v)}>{String(v)}</option>}
                   {c.options?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}

@@ -205,8 +205,11 @@ function OfferPrices({ offer }: { offer: any }) {
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Tarifs</Button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title={`Tarifs · ${offer.title}`}>
-        <Crud table="offering_prices" title="Tarifs de l'offre" where={{ offering_id: offer.id }} order="sort_order" asc cols={["label", "amount_cents"]} defaults={{ sort_order: 0 }}
-          fields={[{ k: "label", label: "Libellé (ex. 1 séance, 4 séances)" }, { k: "amount_cents", label: "Prix", type: "money" }, { k: "sort_order", label: "Ordre", type: "number" }]} />
+        <Crud table="offering_prices" title="Tarifs de l'offre" where={{ offering_id: offer.id }} order="sort_order" asc cols={["label", "amount_cents", "deposit_cents", "installments"]} defaults={{ sort_order: 0, installments: 1 }}
+          fields={[{ k: "label", label: "Libellé (ex. 1 séance, 4 séances)" }, { k: "amount_cents", label: "Prix", type: "money" },
+            { k: "deposit_cents", label: "Acompte", type: "money", hint: "Montant payé à l'inscription. Vide = acompte de l'offre ou % par défaut ; 0 = pas d'acompte." },
+            { k: "installments", label: "Reste payable en", type: "select", options: [["1", "1 fois"], ["2", "2 fois"], ["3", "3 fois"]], hint: "Le client choisit : tout payer, ou l'acompte puis le reste en plusieurs fois (rappel par email avant chaque échéance)." },
+            { k: "sort_order", label: "Ordre", type: "number" }]} />
       </Dialog>
     </>
   );
@@ -393,7 +396,7 @@ export function AdminPage() {
     slots: <Slots />,
     apts: <Appointments />,
     regs: <div className="space-y-10">
-          <Crud table="registrations" title="Inscriptions" noCreate select="*, session:sessions(starts_at, offering:offerings(title)), profile:profiles(email)" label={(r) => `${r.session?.offering?.title || ""} · ${r.profile?.email || ""}`} cols={["status", "amount_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["paid", "Payée"], ["cancelled", "Annulée"], ["refunded", "Remboursée"]] }, { k: "amount_cents", label: "Montant", type: "money" }]} />
+          <Crud table="registrations" title="Inscriptions" noCreate select="*, session:sessions(starts_at, offering:offerings(title)), profile:profiles(email)" label={(r) => `${r.session?.offering?.title || ""} · ${r.profile?.email || ""}`} cols={["status", "total_cents", "paid_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["partial", "Payée en partie"], ["paid", "Payée"], ["cancelled", "Annulée"], ["refunded", "Remboursée"]] }, { k: "total_cents", label: "Total", type: "money" }, { k: "paid_cents", label: "Déjà payé", type: "money" }]} />
           <Crud table="orders" title="Commandes" noCreate select="*, ebook:ebooks(title), profile:profiles(email)" label={(r) => `${r.item_type === "ebook" ? "E-book " + (r.ebook?.title || "") : r.item_type === "meditation_card" ? "Carnet de méditations" : "Pack"} · ${r.profile?.email || ""}`} cols={["status", "amount_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["paid", "Payée"], ["refunded", "Remboursée"]] }, { k: "amount_cents", label: "Montant", type: "money" }]} />
         </div>,
     ebooks: <Ebooks />,

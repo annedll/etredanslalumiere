@@ -7,7 +7,8 @@ import { useSeo } from "../lib/seo";
 import { ReviewsAdmin, NewsletterAdmin } from "../lib/engage";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate, withTimeout } from "../lib/data";
-import { Badge, Button, ButtonLink, Card, Container, EmptyState, Select, Skeleton, Tabs, cn, toast } from "../components/ui";
+import { Badge, Button, ButtonLink, Card, Container, EmptyState, Field, Input, Select, Skeleton, Tabs, cn, toast } from "../components/ui";
+import { PaidBar, Schedule, nextDue, isLate, fmtDay } from "../components/Installments";
 import { phoneHref } from "../components/Layout";
 
 const q = async (p: any) => { try { const r: any = await withTimeout(p); return r?.data || []; } catch { return []; } };
@@ -209,19 +210,95 @@ function Messages() {
   );
 }
 
+/** Registrations and their payments: what is in, what is left, who is late, and a payment received by hand. */
+function RegsAdmin() {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [filter, setFilter] = useState("open");
+  const [open, setOpen] = useState<string | null>(null);
+  const [add, setAdd] = useState<{ id: string; amount: string; method: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => setRows(await q(supabase.from("registrations").select("*, session:sessions(starts_at, offering:offerings(title)), profile:profiles(first_name,last_name,email,phone), payments:registration_payments(id,label,amount_cents,method,status,paid_at)").neq("status", "pending").order("created_at", { ascending: false }).limit(200)));
+  useEffect(() => { load(); }, []);
+  if (!rows) return <Skeleton className="h-40" />;
+  const info = rows.map((r) => {
+    const total = r.total_cents ?? r.amount_cents ?? 0;
+    const paid = r.paid_cents ?? 0;
+    const next = r.status === "partial" ? nextDue({ total_cents: total, paid_cents: paid, plan: r.plan }) : null;
+    return { r, total, paid, next, late: Boolean(next && isLate(next.due)) };
+  });
+  const toCollect = info.filter((x) => x.r.status === "partial").reduce((s, x) => s + x.total - x.paid, 0);
+  const late = info.filter((x) => x.late);
+  const month = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const inMonth = rows.flatMap((r) => r.payments || []).filter((p: any) => p.status === "paid" && p.paid_at >= month).reduce((s: number, p: any) => s + p.amount_cents, 0);
+  const shown = info.filter((x) => filter === "all" ? true : filter === "late" ? x.late : filter === "open" ? x.r.status === "partial" : x.r.status === "paid");
+  const save = async () => {
+    if (!add) return;
+    const cents = Math.round(Number(add.amount.replace(",", ".")) * 100);
+    setBusy(true);
+    const { error } = await supabase.rpc("admin_add_payment", { p_registration_id: add.id, p_amount_cents: cents, p_method: add.method });
+    setBusy(false);
+    if (error) { toast(/invalid amount/.test(error.message) ? "Montant invalide (au plus le reste à payer)." : "Enregistrement impossible, réessayez.", "error"); return; }
+    toast("Paiement enregistré."); setAdd(null); load();
+  };
+  const tone = (x: any) => x.r.status === "paid" ? "green" : x.late ? "red" : x.r.status === "partial" ? "amber" : "neutral";
+  const label = (x: any) => x.r.status === "paid" ? "Payée" : x.r.status === "partial" ? (x.late ? "En retard" : "Payée en partie") : x.r.status === "cancelled" ? "Annulée" : x.r.status === "refunded" ? "Remboursée" : x.r.status;
+  return (
+    <section className="space-y-4">
+      <h2 className={title}>Inscriptions et paiements</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card className="p-4"><p className={muted}>Encaissé ce mois-ci</p><p className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{money(inMonth)}</p></Card>
+        <Card className="p-4"><p className={muted}>Reste à encaisser</p><p className="text-2xl font-bold text-[var(--brand)]">{money(toCollect)}</p></Card>
+        <Card className={cn("p-4", late.length && "border-red-300 dark:border-red-900")}><p className={muted}>Échéances en retard</p><p className={cn("text-2xl font-bold", late.length ? "text-red-600" : "text-neutral-900 dark:text-neutral-100")}>{late.length}</p></Card>
+      </div>
+      <Tabs value={filter} onChange={setFilter} tabs={[{ id: "open", label: "À encaisser" }, { id: "late", label: `En retard (${late.length})` }, { id: "paid", label: "Soldées" }, { id: "all", label: "Toutes" }]} />
+      {shown.length ? shown.map((x) => (
+        <Card key={x.r.id} className="min-w-0 p-4 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-medium text-neutral-900 dark:text-neutral-100">{[x.r.profile?.first_name, x.r.profile?.last_name].filter(Boolean).join(" ") || x.r.profile?.email}</p>
+              <p className={cn(muted, "break-words")}>{x.r.session?.offering?.title}{x.r.session?.starts_at ? " · " + fmtDate(x.r.session.starts_at, "fr", { day: "numeric", month: "short", year: "numeric" }) : ""}</p>
+            </div>
+            <Badge tone={tone(x) as any}>{label(x)}</Badge>
+          </div>
+          {x.total > 0 && <PaidBar paid={x.paid} total={x.total} />}
+          {x.next && <p className={cn("text-sm", x.late ? "text-red-600" : "text-neutral-700 dark:text-neutral-300")}>Prochaine échéance : <b>{money(x.next.amount)}</b>{x.next.due ? ` · au plus tard le ${fmtDay(x.next.due)}` : ""}{x.late ? " · rappel envoyé par email" : ""}</p>}
+          <div className="flex flex-wrap gap-2">
+            {x.r.status === "partial" && <Button size="sm" onClick={() => setAdd({ id: x.r.id, amount: ((x.total - x.paid) / 100).toFixed(2).replace(".", ","), method: "transfer" })}><Euro className="h-4 w-4" />Noter un paiement reçu</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setOpen(open === x.r.id ? null : x.r.id)}>{open === x.r.id ? "Masquer le détail" : "Détail des paiements"}</Button>
+            <Contact phone={x.r.profile?.phone} email={x.r.profile?.email} />
+          </div>
+          {add?.id === x.r.id && (
+            <div className="rounded-2xl border border-neutral-200 p-4 space-y-3 dark:border-neutral-800">
+              <p className="text-sm text-neutral-700 dark:text-neutral-300">Paiement reçu en dehors du site (le client le voit aussitôt dans son espace, les rappels s'adaptent).</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Montant (€)"><Input inputMode="decimal" value={add?.amount ?? ""} onChange={(e) => { const v = e.target.value; setAdd((a) => a && { ...a, amount: v }); }} /></Field>
+                <Field label="Moyen"><Select value={add?.method ?? "transfer"} onChange={(e) => { const v = e.target.value; setAdd((a) => a && { ...a, method: v }); }}><option value="transfer">Virement</option><option value="cash">Espèces</option><option value="other">Autre</option></Select></Field>
+              </div>
+              <div className="flex flex-wrap gap-2"><Button size="sm" loading={busy} onClick={save}><Check className="h-4 w-4" />Enregistrer</Button><Button size="sm" variant="ghost" onClick={() => setAdd(null)}>Annuler</Button></div>
+            </div>
+          )}
+          {open === x.r.id && (
+            <div className="space-y-3">
+              {(x.r.plan || []).length > 0 && <Schedule total={x.total} plan={x.r.plan} paid={x.paid} firstLabel={(x.r.payments || []).find((p: any) => p.status === "paid")?.label || "Acompte"} />}
+              <ul className="space-y-1 text-sm">{(x.r.payments || []).filter((p: any) => p.status === "paid").map((p: any) => <li key={p.id} className="flex flex-wrap justify-between gap-x-3 text-neutral-700 dark:text-neutral-300"><span>{p.label} · {p.method === "card" ? "carte" : p.method === "cash" ? "espèces" : p.method === "transfer" ? "virement" : "autre"}{p.paid_at ? " · " + new Date(p.paid_at).toLocaleDateString("fr") : ""}</span><span className="font-medium">{money(p.amount_cents)}</span></li>)}</ul>
+            </div>
+          )}
+        </Card>
+      )) : <EmptyState icon={<Ticket />} title={filter === "late" ? "Aucune échéance en retard" : filter === "open" ? "Rien à encaisser" : "Aucune inscription"} />}
+    </section>
+  );
+}
+
 function Orders() {
   const [d, setD] = useState<any>(null);
   useEffect(() => { Promise.all([
     q(supabase.from("orders").select("*, ebook:ebooks(title), profile:profiles(email)").order("created_at", { ascending: false }).limit(50)),
-    q(supabase.from("registrations").select("*, session:sessions(starts_at, offering:offerings(title)), profile:profiles(email)").order("created_at", { ascending: false }).limit(50)),
-  ]).then(([o, r]) => setD({ o, r })); }, []);
+  ]).then(([o]) => setD({ o })); }, []);
   if (!d) return <Skeleton className="h-40" />;
   const st = (s: string) => ({ paid: "Payée", pending: "En attente", cancelled: "Annulée", refunded: "Remboursée" } as any)[s] || s;
   return (
     <div className="space-y-6">
-      <section className="space-y-3"><h2 className={title}>Inscriptions aux sessions</h2>
-        {d.r.length ? d.r.map((r: any) => <Card key={r.id} className="p-4 flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{r.session?.offering?.title}</p><p className={cn(muted, "break-all")}>{r.profile?.email} · {r.session?.starts_at ? fmtDate(r.session.starts_at, "fr", { day: "numeric", month: "short" }) : ""}</p></div><div className="flex gap-2"><Badge tone={r.status === "paid" ? "green" : "amber"}>{st(r.status)}</Badge><span className="font-semibold text-[var(--brand)]">{money(r.amount_cents)}</span></div></Card>) : <EmptyState icon={<Ticket />} title="Aucune inscription" />}
-      </section>
+      <RegsAdmin />
       <section className="space-y-3"><h2 className={title}>Commandes (e-books, packs)</h2>
         {d.o.length ? d.o.map((o: any) => <Card key={o.id} className="p-4 flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{o.item_type === "ebook" ? "E-book " + (o.ebook?.title || "") : o.item_type === "meditation_card" ? "Carnet de méditations" : "Pack de soins"}</p><p className={cn(muted, "break-all")}>{o.profile?.email}</p></div><div className="flex gap-2"><Badge tone={o.status === "paid" ? "green" : "amber"}>{st(o.status)}</Badge><span className="font-semibold text-[var(--brand)]">{money(o.amount_cents)}</span></div></Card>) : <EmptyState icon={<ShoppingBag />} title="Aucune commande" />}
       </section>

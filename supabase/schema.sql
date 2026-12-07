@@ -303,33 +303,195 @@ begin
   if v_slot is not null then update public.availability_slots set is_booked = false where id = v_slot; end if;
 end $$;
 
+-- PAIEMENT EN PLUSIEURS FOIS : acompte et solde en 1, 2 ou 3 fois, réglés par tarif.
+alter table public.offering_prices add column if not exists deposit_cents int;
+alter table public.offering_prices add column if not exists installments int not null default 1;
+alter table public.offering_prices drop constraint if exists offering_prices_installments_check;
+alter table public.offering_prices add constraint offering_prices_installments_check check (installments between 1 and 3);
+alter table public.offering_prices drop constraint if exists offering_prices_deposit_check;
+alter table public.offering_prices add constraint offering_prices_deposit_check check (deposit_cents is null or deposit_cents >= 0);
+alter table public.registrations add column if not exists price_id uuid references public.offering_prices(id) on delete set null;
+alter table public.registrations add column if not exists total_cents int;
+alter table public.registrations add column if not exists paid_cents int not null default 0;
+-- Échéances du solde : [{"date": "2027-02-01", "amount_cents": 30000}, …] (le premier paiement n'y figure pas).
+alter table public.registrations add column if not exists plan jsonb not null default '[]'::jsonb;
+alter table public.registrations drop constraint if exists registrations_status_check;
+alter table public.registrations add constraint registrations_status_check check (status in ('pending','partial','paid','cancelled','refunded'));
+-- Inscriptions d'avant : le total = le prix de la date (acompte) ou le montant payé.
+-- (une seule fois, à la mise en place : ensuite seuls les paiements font évoluer ces montants)
+do $$ begin
+  if to_regclass('public.registration_payments') is null then
+    update public.registrations r set total_cents = coalesce(p.amount_cents, r.amount_cents)
+      from public.sessions s left join public.offering_prices p on p.id = s.price_id
+      where s.id = r.session_id and r.total_cents is null and r.is_deposit;
+    update public.registrations set total_cents = amount_cents where total_cents is null;
+    update public.registrations set paid_cents = amount_cents where status = 'paid' and paid_cents = 0;
+    update public.registrations set status = 'partial' where status = 'paid' and paid_cents < total_cents;
+  end if;
+end $$;
+update public.registrations set total_cents = amount_cents where total_cents is null;
+
+create table if not exists public.registration_payments (
+  id uuid primary key default gen_random_uuid(),
+  registration_id uuid not null references public.registrations(id) on delete cascade,
+  amount_cents int not null check (amount_cents > 0),
+  label text,
+  method text not null default 'card' check (method in ('card','cash','transfer','other')),
+  status text not null default 'pending' check (status in ('pending','paid')),
+  stripe_session_id text, created_at timestamptz default now(), paid_at timestamptz
+);
+create index if not exists registration_payments_reg_idx on public.registration_payments (registration_id);
+alter table public.registration_payments enable row level security;
+drop policy if exists regpay_read on public.registration_payments;
+create policy regpay_read on public.registration_payments for select using (public.is_admin() or exists (select 1 from public.registrations r where r.id = registration_id and r.user_id = auth.uid()));
+drop policy if exists regpay_admin on public.registration_payments;
+create policy regpay_admin on public.registration_payments for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.eur(p_cents int) returns text language sql immutable as $$ select replace(to_char(coalesce(p_cents, 0) / 100.0, 'FM9999990.00'), '.', ',') || ' €' $$;
+
+-- Prochaine échéance d'une inscription : le montant encore dû à cette date (rattrape un paiement en avance ou en retard).
+create or replace function public.reg_next_due(p_reg uuid) returns table (amount_cents int, due date) language plpgsql stable security definer set search_path = public as $$
+declare r record; e jsonb; v_cum int;
+begin
+  select * into r from public.registrations where id = p_reg;
+  if r.id is null or r.paid_cents >= coalesce(r.total_cents, 0) then return; end if;
+  v_cum := r.total_cents - coalesce((select sum((x ->> 'amount_cents')::int) from jsonb_array_elements(r.plan) x), 0);
+  for e in select * from jsonb_array_elements(r.plan) loop
+    v_cum := v_cum + (e ->> 'amount_cents')::int;
+    if v_cum > r.paid_cents then
+      amount_cents := v_cum - r.paid_cents; due := (e ->> 'date')::date; return next; return;
+    end if;
+  end loop;
+  amount_cents := r.total_cents - r.paid_cents; due := null; return next;
+end $$;
+
+-- Rappel par email 3 jours avant la prochaine échéance (les rappels en attente sont remplacés).
+create or replace function public.reg_schedule_reminder(p_reg uuid) returns void language plpgsql security definer set search_path = public as $$
+declare r record; n record; v_email text; v_at timestamptz;
+begin
+  if to_regclass('public.usin_scheduled') is null then return; end if;
+  execute 'delete from public.usin_scheduled where sent_at is null and reference = $1' using 'pay:' || p_reg;
+  select re.*, o.title, s.starts_at into r from public.registrations re join public.sessions s on s.id = re.session_id join public.offerings o on o.id = s.offering_id where re.id = p_reg;
+  if r.id is null or r.status <> 'partial' then return; end if;
+  select * into n from public.reg_next_due(p_reg);
+  if n.amount_cents is null or n.due is null then return; end if;
+  select email into v_email from auth.users where id = r.user_id;
+  if v_email is null then return; end if;
+  v_at := greatest(((n.due - 3)::timestamp + time '08:00') at time zone 'Europe/Brussels', now() + interval '1 hour');
+  execute 'insert into public.usin_scheduled (send_at, event, payload, reference) values ($1, ''payment.reminder'', $2, $3)'
+  using v_at,
+    jsonb_build_object('data', jsonb_build_object(
+      'email', v_email, 'reference', 'pay:' || p_reg, 'url', '/compte?onglet=reg',
+      'description', r.title || ' — ' || to_char(r.starts_at at time zone 'Europe/Brussels', 'DD/MM/YYYY'),
+      'amount', public.eur(n.amount_cents),
+      'message', 'Échéance prévue le ' || to_char(n.due, 'DD/MM/YYYY') || '. Reste à payer au total : ' || public.eur(r.total_cents - r.paid_cents) || '. Vous pouvez régler en un clic depuis votre espace client.'),
+      'actor', null),
+    'pay:' || p_reg;
+end $$;
+
+-- Un paiement reçu (carte, espèces ou virement) : montant payé, place réservée au premier paiement, statut, rappel suivant.
+create or replace function public.reg_record_payment(p_reg uuid, p_amount int, p_stripe text) returns void language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  select * into r from public.registrations where id = p_reg for update;
+  if r.id is null then return; end if;
+  if r.status = 'pending' then
+    update public.sessions set seats_taken = seats_taken + 1, status = case when seats_taken + 1 >= capacity then 'full' else status end where id = r.session_id and seats_taken < capacity;
+  end if;
+  update public.registrations set paid_cents = paid_cents + p_amount, stripe_payment_id = coalesce(p_stripe, stripe_payment_id),
+    status = case when paid_cents + p_amount >= coalesce(total_cents, 0) then 'paid' else 'partial' end
+  where id = p_reg;
+  perform public.reg_schedule_reminder(p_reg);
+end $$;
+revoke execute on function public.reg_record_payment(uuid, int, text) from public, anon, authenticated;
+revoke execute on function public.reg_schedule_reminder(uuid) from public, anon, authenticated;
+revoke execute on function public.reg_next_due(uuid) from public, anon, authenticated;
+
 drop function if exists public.create_registration(uuid, boolean);
 create or replace function public.create_registration(p_session_id uuid, p_deposit boolean, p_price_id uuid default null) returns json language plpgsql security definer set search_path = public as $$
-declare s record; v_amount int; v_id uuid; v_dep int;
+declare s record; pr record; v_total int; v_dep int; v_n int; v_parts int; v_first int; v_rest int; v_due date; v_plan jsonb := '[]'::jsonb; v_id uuid; v_pay uuid; v_label text; i int;
 begin
   if auth.uid() is null then raise exception 'login required'; end if;
-  select se.*, p.amount_cents as price, o.kind, o.deposit_cents into s from public.sessions se left join public.offering_prices p on p.id = se.price_id join public.offerings o on o.id = se.offering_id where se.id = p_session_id for update of se;
+  select se.*, o.deposit_cents as offer_deposit into s from public.sessions se join public.offerings o on o.id = se.offering_id where se.id = p_session_id for update of se;
   if s.id is null or s.status = 'cancelled' or s.starts_at < now() then raise exception 'not found'; end if;
   if s.status = 'full' or s.seats_taken >= s.capacity then raise exception 'full'; end if;
-  v_amount := s.price;
-  -- No price set on the date: the price the person picked, if it belongs to this offer (else the offer's first price).
-  if v_amount is null then
-    select amount_cents into v_amount from public.offering_prices
-    where offering_id = s.offering_id and (p_price_id is null or id = p_price_id)
-    order by (id = p_price_id) desc nulls last, sort_order nulls last limit 1;
-  end if;
-  v_amount := coalesce(v_amount, 0);
-  -- Deposit: the amount set on the offer (0 = none), else the default percentage of the price (Réglages → Informations).
-  v_dep := coalesce(s.deposit_cents, round(v_amount * greatest(0, least(100, public.setting_num('deposit.percent', 0))) / 100.0)::int);
-  if p_deposit and v_dep > 0 and v_dep < v_amount then
-    v_amount := v_dep;
+  -- Tarif : celui de la date, sinon celui choisi par la personne (de cette offre), sinon le premier de l'offre.
+  select * into pr from public.offering_prices where offering_id = s.offering_id and id = coalesce(s.price_id, p_price_id);
+  if pr.id is null then select * into pr from public.offering_prices where offering_id = s.offering_id order by sort_order nulls last, created_at limit 1; end if;
+  v_total := coalesce(pr.amount_cents, 0);
+  if v_total <= 0 then raise exception 'price missing'; end if;
+  v_n := greatest(1, least(3, coalesce(pr.installments, 1)));
+  -- Acompte : celui du tarif, sinon celui de l'offre, sinon le % par défaut (Réglages).
+  v_dep := coalesce(pr.deposit_cents, s.offer_deposit, round(v_total * greatest(0, least(100, public.setting_num('deposit.percent', 0))) / 100.0)::int);
+  if v_dep <= 0 or v_dep >= v_total then v_dep := 0; end if;
+  if coalesce(p_deposit, false) and (v_dep > 0 or v_n > 1) then
+    v_first := case when v_dep > 0 then v_dep else ceil(v_total::numeric / v_n)::int end;
+    v_parts := case when v_dep > 0 then v_n else v_n - 1 end;
+    v_rest := v_total - v_first;
+    -- Le solde est réglé au plus tard N jours avant le début (Réglages), échéances réparties d'ici là.
+    v_due := greatest(current_date + 1, (s.starts_at at time zone 'Europe/Brussels')::date - greatest(0, public.setting_num('pay.balance_days', 7))::int);
+    for i in 1..v_parts loop
+      v_plan := v_plan || jsonb_build_object(
+        'date', current_date + round((v_due - current_date) * i::numeric / v_parts)::int,
+        'amount_cents', case when i < v_parts then v_rest / v_parts else v_rest - (v_rest / v_parts) * (v_parts - 1) end);
+    end loop;
+    v_label := case when v_dep > 0 then 'Acompte' else 'Premier versement' end;
   else
-    p_deposit := false;
+    v_first := v_total; p_deposit := false; v_label := 'Paiement complet';
   end if;
-  if v_amount <= 0 then raise exception 'price missing'; end if;
-  insert into public.registrations (session_id, user_id, amount_cents, is_deposit) values (p_session_id, auth.uid(), v_amount, coalesce(p_deposit, false)) returning id into v_id;
-  return json_build_object('id', v_id, 'amount_cents', v_amount);
+  -- Une tentative abandonnée (rien payé) est remplacée.
+  delete from public.registrations where session_id = p_session_id and user_id = auth.uid() and status = 'pending' and paid_cents = 0;
+  insert into public.registrations (session_id, user_id, price_id, amount_cents, total_cents, is_deposit, plan)
+  values (p_session_id, auth.uid(), pr.id, v_first, v_total, coalesce(p_deposit, false), v_plan) returning id into v_id;
+  insert into public.registration_payments (registration_id, amount_cents, label) values (v_id, v_first, v_label) returning id into v_pay;
+  return json_build_object('id', v_id, 'payment_id', v_pay, 'amount_cents', v_first, 'label', v_label);
 end $$;
+
+-- Le client règle la prochaine échéance (ou tout le reste) depuis son espace.
+create or replace function public.pay_balance(p_registration_id uuid, p_all boolean) returns json language plpgsql security definer set search_path = public as $$
+declare r record; n record; v_amount int; v_pay uuid; v_label text; v_done int;
+begin
+  if auth.uid() is null then raise exception 'login required'; end if;
+  select * into r from public.registrations where id = p_registration_id and user_id = auth.uid() and status = 'partial';
+  if r.id is null then raise exception 'not found'; end if;
+  select * into n from public.reg_next_due(r.id);
+  if coalesce(p_all, false) or n.amount_cents is null then
+    v_amount := r.total_cents - r.paid_cents; v_label := 'Solde';
+  else
+    v_amount := n.amount_cents;
+    select count(*) into v_done from public.registration_payments where registration_id = r.id and status = 'paid';
+    v_label := 'Échéance ' || v_done || '/' || jsonb_array_length(r.plan);
+    if v_amount >= r.total_cents - r.paid_cents then v_label := 'Solde'; end if;
+  end if;
+  if v_amount <= 0 then raise exception 'nothing due'; end if;
+  delete from public.registration_payments where registration_id = r.id and status = 'pending';
+  insert into public.registration_payments (registration_id, amount_cents, label) values (r.id, v_amount, v_label) returning id into v_pay;
+  return json_build_object('id', r.id, 'payment_id', v_pay, 'amount_cents', v_amount, 'label', v_label);
+end $$;
+
+-- Gestion : noter un paiement reçu en espèces ou par virement.
+create or replace function public.admin_add_payment(p_registration_id uuid, p_amount_cents int, p_method text) returns void language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  select * into r from public.registrations where id = p_registration_id;
+  if r.id is null or r.status in ('cancelled','refunded','paid') then raise exception 'not found'; end if;
+  if coalesce(p_amount_cents, 0) <= 0 or p_amount_cents > r.total_cents - r.paid_cents then raise exception 'invalid amount'; end if;
+  insert into public.registration_payments (registration_id, amount_cents, label, method, status, paid_at)
+  values (r.id, p_amount_cents, case p_method when 'cash' then 'Espèces' when 'transfer' then 'Virement' else 'Autre' end, case when p_method in ('cash','transfer') then p_method else 'other' end, 'paid', now());
+  perform public.reg_record_payment(r.id, p_amount_cents, null);
+end $$;
+
+-- Inscription annulée ou remboursée : plus de rappel de paiement.
+create or replace function public.on_registration_closed() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status in ('cancelled','refunded','paid') and to_regclass('public.usin_scheduled') is not null then
+    execute 'delete from public.usin_scheduled where sent_at is null and reference = $1' using 'pay:' || new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_registration_closed on public.registrations;
+create trigger trg_registration_closed after update of status on public.registrations for each row execute function public.on_registration_closed();
 
 create or replace function public.create_order(p_item_type text, p_ebook_id uuid, p_price_id uuid, p_waiver boolean) returns json language plpgsql security definer set search_path = public as $$
 declare v_amount int; v_id uuid;
@@ -356,15 +518,25 @@ $$;
 
 -- PAIEMENT CONFIRMÉ (écrit par la plateforme)
 create or replace function public.on_stripe_payment() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_ref text := coalesce(new.reference, ''); v_id uuid; r record; o record; v_seat uuid;
+declare v_ref text := coalesce(new.reference, ''); v_id uuid; r record; o record; pay record;
 begin
   if coalesce(new.status, 'paid') not in ('paid','complete','succeeded') then return new; end if;
-  if v_ref like 'reg:%' then
+  if v_ref like 'regp:%' then
+    -- Un paiement d'une inscription (acompte, échéance, solde ou paiement complet).
+    v_id := nullif(substr(v_ref, 6), '')::uuid;
+    select * into pay from public.registration_payments where id = v_id;
+    if pay.id is not null and pay.status = 'pending' and new.amount >= pay.amount_cents then
+      update public.registration_payments set status = 'paid', paid_at = now(), stripe_session_id = new.stripe_session_id where id = v_id;
+      perform public.reg_record_payment(pay.registration_id, pay.amount_cents, new.stripe_session_id);
+    end if;
+  elsif v_ref like 'reg:%' then
+    -- Ancien lien de paiement (avant les échéances).
     v_id := nullif(substr(v_ref, 5), '')::uuid;
     select * into r from public.registrations where id = v_id;
     if r.id is not null and r.status = 'pending' and new.amount >= r.amount_cents then
-      update public.sessions set seats_taken = seats_taken + 1, status = case when seats_taken + 1 >= capacity then 'full' else status end where id = r.session_id and seats_taken < capacity returning id into v_seat;
-      update public.registrations set status = 'paid', stripe_payment_id = new.stripe_session_id where id = v_id;
+      insert into public.registration_payments (registration_id, amount_cents, label, status, paid_at, stripe_session_id)
+      values (r.id, r.amount_cents, case when r.is_deposit then 'Acompte' else 'Paiement complet' end, 'paid', now(), new.stripe_session_id);
+      perform public.reg_record_payment(r.id, r.amount_cents, new.stripe_session_id);
     end if;
   elsif v_ref like 'ord:%' then
     v_id := nullif(substr(v_ref, 5), '')::uuid;

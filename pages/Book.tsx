@@ -12,6 +12,7 @@ import { useApp, Editable, useOfferings, useSessions, useQuery, money, fmtDate, 
 import { DEFAULT_SLOTS } from "../lib/defaults";
 import { Button, ButtonLink, Card, Container, EmptyState, Field, Input, Select, Textarea, Checkbox, Tabs, Skeleton, Badge, cn, H1 } from "../components/ui";
 import { PayTerms } from "../components/Offers";
+import { computePlan, Schedule, iw } from "../components/Installments";
 import { phoneHref } from "../components/Layout";
 
 const schema = z.object({
@@ -156,47 +157,64 @@ export function RegisterPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [chosen, setChosen] = useState("");
+  const [split, setSplit] = useState(false);
   const s = sessions.data.find((x) => x.id === id);
   if (sessions.loading) return <Container className="py-14"><Skeleton className="h-64" /></Container>;
   if (!s) return <Container className="py-14"><EmptyState title={t("reg.notFound")} action={<ButtonLink to="/agenda">{t("nav.agenda")}</ButtonLink>} /></Container>;
   const left = Math.max(0, s.capacity - s.seats_taken);
-  // Deposit: the amount set on the offer (0 = none), else the default percentage of the price; shown when lower than the price.
   // No price set on the date: the person picks one of the offer's prices.
   const choices: any[] = s.price ? [] : [...(s.offering?.prices || [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   const picked = s.price || choices.find((p) => p.id === chosen) || choices[0];
   const priceCents = picked?.amount_cents ?? 0;
+  // Deposit: the price's own, else the offer's, else the default percentage; then the rest in 1, 2 or 3 instalments.
   const pct = Math.min(100, Math.max(0, Number(app.get("deposit.percent")) || 0));
-  const depositCents = s.offering?.deposit_cents != null ? Number(s.offering.deposit_cents) : Math.round((priceCents * pct) / 100);
-  const deposit = depositCents > 0 && priceCents > 0 && depositCents < priceCents;
-  const pay = async (dep: boolean) => {
+  const depositCents = picked?.deposit_cents != null ? Number(picked.deposit_cents) : s.offering?.deposit_cents != null ? Number(s.offering.deposit_cents) : Math.round((priceCents * pct) / 100);
+  const plan = computePlan({ total: priceCents, deposit: depositCents, installments: Number(picked?.installments) || 1, startsAt: s.starts_at, balanceDays: Number(app.get("pay.balance_days") || 7) });
+  const several = Boolean(plan && split);
+  const w = iw(lang);
+  const firstLabel = plan?.firstIsDeposit ? w("deposit") : w("first");
+  const pay = async () => {
     setErr("");
     if (!app.session) { nav("/compte?next=" + encodeURIComponent(location.pathname)); return; }
-    setBusy(dep ? "d" : "f");
+    setBusy("f");
     try {
-      const { data, error } = await supabase.rpc("create_registration", { p_session_id: s.id, p_deposit: dep, p_price_id: s.price ? null : picked?.id ?? null });
+      const { data, error } = await supabase.rpc("create_registration", { p_session_id: s.id, p_deposit: several, p_price_id: s.price ? null : picked?.id ?? null });
       if (error) throw new Error(/full|complet/i.test(error.message) ? t("common.full") : error.message);
-      await startCheckout({ amount: data.amount_cents / 100, description: `${s.offering?.title} – ${fmtDate(s.starts_at, "fr")}`, reference: "reg:" + data.id, accessToken: app.session?.access_token });
+      await startCheckout({ amount: data.amount_cents / 100, description: `${s.offering?.title} – ${fmtDate(s.starts_at, "fr")} – ${data.label}`, reference: "regp:" + data.payment_id, accessToken: app.session?.access_token });
     } catch (e: any) { setErr(e.message || t("common.error")); }
     setBusy("");
   };
+  const option = (on: boolean, onClick: () => void, title: string, sub: string) => (
+    <button type="button" onClick={onClick} aria-pressed={on} className={cn("w-full rounded-2xl border p-4 text-left transition active:scale-[0.99]", on ? "border-[var(--brand)] bg-[var(--brand)]/10 ring-1 ring-[var(--brand)]" : "border-neutral-200 dark:border-neutral-800 hover:border-[var(--brand)]/50")}>
+      <span className="flex items-center gap-3"><span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-[var(--brand)]" : "border-neutral-300 dark:border-neutral-600")}>{on && <span className="size-2.5 rounded-full bg-[var(--brand)]" />}</span>
+      <span className="min-w-0"><span className="block font-semibold text-neutral-900 dark:text-neutral-100">{title}</span><span className="block text-sm text-neutral-600 dark:text-neutral-400">{sub}</span></span></span>
+    </button>
+  );
   return (
     <Container className="py-10 sm:py-14 max-w-xl space-y-6">
       <H1 className="text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("reg.title")}</H1>
-      <Card className="p-6 space-y-3">
+      <Card className="min-w-0 p-6 space-y-3">
         <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{s.offering?.title}</p>
         <p className="text-neutral-700 dark:text-neutral-300">{fmtDate(s.starts_at, lang)}</p>
-        <p className="text-neutral-700 dark:text-neutral-300">{s.is_online ? t("session.online") : s.location}</p>
+        <p className="text-neutral-700 dark:text-neutral-300 break-words">{s.is_online ? t("session.online") : s.location}</p>
         {s.price && <p className="text-xl font-bold text-[var(--brand)]">{s.price.label} · {money(s.price.amount_cents, lang)}</p>}
         {choices.length > 1 && <Field label={t("offer.prices")}><Select value={picked?.id} onChange={(e) => setChosen(e.target.value)}>{choices.map((p) => <option key={p.id} value={p.id}>{p.label} · {money(p.amount_cents, lang)}</option>)}</Select></Field>}
         {choices.length === 1 && <p className="text-xl font-bold text-[var(--brand)]">{picked.label} · {money(picked.amount_cents, lang)}</p>}
         <Badge tone={left ? "green" : "red"}>{left ? t("common.places").replace("{n}", String(left)) : t("common.full")}</Badge>
       </Card>
+      {plan && (
+        <section className="space-y-3">
+          <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">{w("how")}</h2>
+          {option(!several, () => setSplit(false), w("once"), money(priceCents, lang))}
+          {option(several, () => setSplit(true), w("several"), `${firstLabel} ${money(plan.first, lang)} ${w("today")}, ${w("then")} ${plan.plan.length} × ${money(plan.plan[0].amount_cents, lang)}`)}
+          {several && <Schedule total={priceCents} plan={plan.plan} firstLabel={firstLabel} lang={lang} />}
+        </section>
+      )}
       {!app.session && <p className="rounded-xl bg-[var(--brand)]/10 p-4 text-neutral-800 dark:text-neutral-200">{t("reg.loginFirst")}</p>}
       {err && <p className="text-sm text-red-600">{err}</p>}
-      <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-        <Button size="lg" loading={busy === "f"} disabled={!left || isDemoId(s.id)} onClick={() => pay(false)}>{deposit ? t("reg.full") : t("reg.pay")}</Button>
-        {deposit && <Button size="lg" variant="outline" loading={busy === "d"} disabled={!left || isDemoId(s.id)} onClick={() => pay(true)}>{t("reg.deposit")} ({money(depositCents, lang)})</Button>}
-      </div>
+      <Button size="lg" className="w-full sm:w-auto" loading={busy === "f"} disabled={!left || isDemoId(s.id) || !priceCents} onClick={pay}>
+        {priceCents ? `${t("reg.payNow")} ${money(several && plan ? plan.first : priceCents, lang)}` : t("reg.pay")}
+      </Button>
       <PayTerms />
       <p className="text-sm text-neutral-600 dark:text-neutral-400">{app.get("cancel.policy")}</p>
     </Container>
