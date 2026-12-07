@@ -155,12 +155,16 @@ export function RegisterPage() {
   const sessions = useSessions();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [chosen, setChosen] = useState("");
   const s = sessions.data.find((x) => x.id === id);
   if (sessions.loading) return <Container className="py-14"><Skeleton className="h-64" /></Container>;
   if (!s) return <Container className="py-14"><EmptyState title={t("reg.notFound")} action={<ButtonLink to="/agenda">{t("nav.agenda")}</ButtonLink>} /></Container>;
   const left = Math.max(0, s.capacity - s.seats_taken);
   // Deposit: the amount set on the offer (0 = none), else the default percentage of the price; shown when lower than the price.
-  const priceCents = s.price?.amount_cents ?? 0;
+  // No price set on the date: the person picks one of the offer's prices.
+  const choices: any[] = s.price ? [] : [...(s.offering?.prices || [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const picked = s.price || choices.find((p) => p.id === chosen) || choices[0];
+  const priceCents = picked?.amount_cents ?? 0;
   const pct = Math.min(100, Math.max(0, Number(app.get("deposit.percent")) || 0));
   const depositCents = s.offering?.deposit_cents != null ? Number(s.offering.deposit_cents) : Math.round((priceCents * pct) / 100);
   const deposit = depositCents > 0 && priceCents > 0 && depositCents < priceCents;
@@ -169,7 +173,7 @@ export function RegisterPage() {
     if (!app.session) { nav("/compte?next=" + encodeURIComponent(location.pathname)); return; }
     setBusy(dep ? "d" : "f");
     try {
-      const { data, error } = await supabase.rpc("create_registration", { p_session_id: s.id, p_deposit: dep });
+      const { data, error } = await supabase.rpc("create_registration", { p_session_id: s.id, p_deposit: dep, p_price_id: s.price ? null : picked?.id ?? null });
       if (error) throw new Error(/full|complet/i.test(error.message) ? t("common.full") : error.message);
       await startCheckout({ amount: data.amount_cents / 100, description: `${s.offering?.title} – ${fmtDate(s.starts_at, "fr")}`, reference: "reg:" + data.id, accessToken: app.session?.access_token });
     } catch (e: any) { setErr(e.message || t("common.error")); }
@@ -183,6 +187,8 @@ export function RegisterPage() {
         <p className="text-neutral-700 dark:text-neutral-300">{fmtDate(s.starts_at, lang)}</p>
         <p className="text-neutral-700 dark:text-neutral-300">{s.is_online ? t("session.online") : s.location}</p>
         {s.price && <p className="text-xl font-bold text-[var(--brand)]">{s.price.label} · {money(s.price.amount_cents, lang)}</p>}
+        {choices.length > 1 && <Field label={t("offer.prices")}><Select value={picked?.id} onChange={(e) => setChosen(e.target.value)}>{choices.map((p) => <option key={p.id} value={p.id}>{p.label} · {money(p.amount_cents, lang)}</option>)}</Select></Field>}
+        {choices.length === 1 && <p className="text-xl font-bold text-[var(--brand)]">{picked.label} · {money(picked.amount_cents, lang)}</p>}
         <Badge tone={left ? "green" : "red"}>{left ? t("common.places").replace("{n}", String(left)) : t("common.full")}</Badge>
       </Card>
       {!app.session && <p className="rounded-xl bg-[var(--brand)]/10 p-4 text-neutral-800 dark:text-neutral-200">{t("reg.loginFirst")}</p>}

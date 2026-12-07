@@ -303,14 +303,22 @@ begin
   if v_slot is not null then update public.availability_slots set is_booked = false where id = v_slot; end if;
 end $$;
 
-create or replace function public.create_registration(p_session_id uuid, p_deposit boolean) returns json language plpgsql security definer set search_path = public as $$
+drop function if exists public.create_registration(uuid, boolean);
+create or replace function public.create_registration(p_session_id uuid, p_deposit boolean, p_price_id uuid default null) returns json language plpgsql security definer set search_path = public as $$
 declare s record; v_amount int; v_id uuid; v_dep int;
 begin
   if auth.uid() is null then raise exception 'login required'; end if;
   select se.*, p.amount_cents as price, o.kind, o.deposit_cents into s from public.sessions se left join public.offering_prices p on p.id = se.price_id join public.offerings o on o.id = se.offering_id where se.id = p_session_id for update of se;
   if s.id is null or s.status = 'cancelled' or s.starts_at < now() then raise exception 'not found'; end if;
   if s.status = 'full' or s.seats_taken >= s.capacity then raise exception 'full'; end if;
-  v_amount := coalesce(s.price, 0);
+  v_amount := s.price;
+  -- No price set on the date: the price the person picked, if it belongs to this offer (else the offer's first price).
+  if v_amount is null then
+    select amount_cents into v_amount from public.offering_prices
+    where offering_id = s.offering_id and (p_price_id is null or id = p_price_id)
+    order by (id = p_price_id) desc nulls last, sort_order nulls last limit 1;
+  end if;
+  v_amount := coalesce(v_amount, 0);
   -- Deposit: the amount set on the offer (0 = none), else the default percentage of the price (Réglages → Informations).
   v_dep := coalesce(s.deposit_cents, round(v_amount * greatest(0, least(100, public.setting_num('deposit.percent', 0))) / 100.0)::int);
   if p_deposit and v_dep > 0 and v_dep < v_amount then
