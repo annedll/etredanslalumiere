@@ -104,6 +104,19 @@ type ContentCtx = {
 const Ctx = createContext<ContentCtx | null>(null);
 
 /** The content engine of the app (place it inside <BrowserRouter>, around the whole app). */
+/** « a.b.2.c » inside the value of « a » (or « a.b »…): texts stored as one JSON group per section. */
+function inGroup(values: Record<string, unknown>, key: string): unknown {
+  const parts = key.split(".");
+  for (let i = parts.length - 1; i > 0; i--) {
+    const group = values[parts.slice(0, i).join(".")];
+    if (group === null || typeof group !== "object") continue;
+    let v: unknown = group;
+    for (const p of parts.slice(i)) v = v !== null && typeof v === "object" ? (v as Record<string, unknown>)[p] : undefined;
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
 export function ContentProvider({ supabase, defaults = {}, children }: { supabase: SupabaseClient | null; defaults?: Settings; children: ReactNode }) {
   const { lang } = useI18n();
   const main = languages[0] ?? lang;
@@ -179,7 +192,12 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     }
     const value = settings[key];
     if (!isEmpty(value)) return value;
+    // Older apps keep their texts in groups (home_hero = { title, … }): « home_hero.title » is read inside its group.
+    const grouped = inGroup(settings, key);
+    if (!isEmpty(grouped)) return grouped;
     if (defaults[key] !== undefined) return defaults[key];
+    const groupedDefault = inGroup(defaults, key);
+    if (groupedDefault !== undefined) return groupedDefault;
     // A text of the app's translations (section titles…): shown until the admin writes their own.
     const own = translate(key);
     return own !== key ? own : "";
@@ -378,6 +396,15 @@ export function useContent(): ContentCtx {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useContent doit être utilisé à l'intérieur de <ContentProvider>.");
   return ctx;
+}
+
+/**
+ * For the pieces other socle parts show (newsletter, reviews, images…): in an app without the content engine they show
+ * their text as written instead of crashing the whole site.
+ */
+const NO_CONTENT = { text: () => "", save: async () => undefined, editMode: false, lang: "fr", supabase: null } as unknown as ContentCtx;
+function useContentSoft(): ContentCtx {
+  return useContext(Ctx) ?? NO_CONTENT;
 }
 
 // ------------------------------------------------------------------ visits (never the tests)
@@ -585,7 +612,7 @@ export function Paragraphs({ text, className }: { text: string; className?: stri
  * <Editable k="home.hero.title" as="h1" className="…" />. multiline: paragraphs.
  */
 export function Editable({ k, as = "span", className, multiline, fallback }: { k: string; as?: any; className?: string; multiline?: boolean; /** Text shown until the admin writes their own. */ fallback?: string }) {
-  const { text, save, editMode, lang } = useContent();
+  const { text, save, editMode, lang } = useContentSoft();
   const value = text(k) || fallback || "";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -645,7 +672,7 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
 
 /** Photo search for the image editor (Unsplash through Usin), for the admins of a published app. */
 function usePhotoSearch() {
-  const { supabase, lang } = useContent();
+  const { supabase, lang } = useContentSoft();
   return makePhotoSearch(supabase, lang);
 }
 function makePhotoSearch(supabase: SupabaseClient | null, lang: string) {
@@ -688,7 +715,7 @@ export function imgProps(src: string, sizes = "(min-width: 1024px) 40vw, 90vw"):
  * <EditableImage k="home.hero.image" alt="…" aspect={4 / 3} priority /> (priority: the first image of the page).
  */
 export function EditableImage({ k, alt, aspect = 4 / 3, className, priority, sizes }: { k: string; alt: string; aspect?: number; className?: string; priority?: boolean; sizes?: string }) {
-  const { text, save, editMode, supabase, lang } = useContent();
+  const { text, save, editMode, supabase, lang } = useContentSoft();
   const [open, setOpen] = useState(false);
   const src = text(k);
   const size = text(k + ".size") || undefined;

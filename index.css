@@ -5,6 +5,16 @@
 html {
   overscroll-behavior: none;
 }
+/* The page never slides sideways on a phone: decorations (blurred halos, shadows) that go past the edge are cut.
+   clip (not hidden) keeps sticky headers working; older iPhones without clip fall back to hidden on the root. */
+html {
+  overflow-x: clip;
+}
+@supports not (overflow: clip) {
+  html {
+    overflow-x: hidden;
+  }
+}
 html,
 body {
   -webkit-tap-highlight-color: transparent;
