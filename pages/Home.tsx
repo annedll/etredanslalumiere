@@ -48,7 +48,7 @@ export function HomeModern() {
         items={[
         { id: "hero", label: "Haut de page", fixed: true, node: (
           <>
-      <section className="relative overflow-hidden min-h-[calc(100dvh-4rem)] flex items-center bg-gradient-to-br from-[var(--brand)]/[0.12] via-yellow-50 to-[var(--brand-accent)]/50 dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900">
+      <section className="relative overflow-hidden [clip-path:inset(0)] min-h-[calc(100dvh-4rem)] flex items-center bg-gradient-to-br from-[var(--brand)]/[0.12] via-yellow-50 to-[var(--brand-accent)]/50 dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900">
         <SectionBackground k="home.hero.bg" />
         <Blobs />
         <Container className="relative grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-10 lg:gap-16 items-center py-14 sm:py-20">
@@ -103,7 +103,7 @@ export function HomeModern() {
             <Link to="/qui-suis-je" className="inline-flex items-center gap-2 font-medium text-[var(--brand)] hover:gap-3 transition-all">{t("home.aboutLink")}<ArrowRight className="h-4 w-4" /></Link>
           </Reveal>
           <Reveal delay={120}>
-            <Card className="relative overflow-hidden p-8 sm:p-10 bg-gradient-to-br from-[var(--brand)]/10 via-white to-[var(--brand-accent)]/40 dark:from-neutral-900 dark:via-neutral-900 dark:to-neutral-900">
+            <Card className="relative overflow-hidden [clip-path:inset(0)] p-8 sm:p-10 bg-gradient-to-br from-[var(--brand)]/10 via-white to-[var(--brand-accent)]/40 dark:from-neutral-900 dark:via-neutral-900 dark:to-neutral-900">
               <div aria-hidden className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-[var(--brand-accent)]/60 blur-2xl" />
               <Sparkles className="relative h-8 w-8 text-[var(--brand)]" />
               <Editable settingKey="home.distance" as="p" className="relative mt-4 font-script text-3xl leading-snug text-[var(--brand)] dark:text-neutral-100" />
@@ -224,7 +224,7 @@ export function HomeModern() {
         ) },
         { id: "cta", label: "Appel final", node: (
           <>
-      <section className="relative py-16 sm:py-24">
+      <section className="relative overflow-hidden [clip-path:inset(0)] py-16 sm:py-24">
         <Container>
           <Reveal>
             <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[var(--brand)] to-[var(--brand)]/80 px-6 py-14 sm:px-14 text-center text-white shadow-[0_30px_80px_-30px_var(--brand)]">

@@ -53,7 +53,8 @@ const SwPage = L(chunks.sw, "SwPage");
 
 // Styles propres à l'ambiance de l'app (aquarelle, police script). Le défilement et les apparitions sont gérés par Usin.
 const CSS = `
-body{overflow-x:clip;background:var(--brand-bg,#fffdf6);-webkit-tap-highlight-color:transparent}
+html,body{overflow-x:clip}
+body{background:var(--brand-bg,#fffdf6);-webkit-tap-highlight-color:transparent}
 .dark body{background:#0a0a0a}
 .aquarelle{background:
  radial-gradient(60rem 40rem at 0% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%),

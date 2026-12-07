@@ -181,7 +181,7 @@ export function Reveal({ children, className }: { children: React.ReactNode; cla
 
 export function Blobs({ className }: { className?: string }) {
   return (
-    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
+    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden [clip-path:inset(0)]", className)}>
       <div className="blob absolute -top-24 -left-20 h-80 w-80 rounded-full bg-[var(--brand)]/25 blur-3xl" />
       <div className="blob absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-[var(--brand-accent)]/60 blur-3xl" style={{ animationDelay: "-6s" }} />
       <div className="blob absolute -bottom-24 left-1/4 h-80 w-80 rounded-full bg-yellow-200/50 blur-3xl dark:bg-yellow-200/10" style={{ animationDelay: "-12s" }} />

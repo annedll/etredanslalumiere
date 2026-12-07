@@ -80,7 +80,7 @@ export function HomePage() {
   const addr = `${app.get("biz.address")}, ${app.get("biz.postal")} ${app.get("biz.city")}`;
   return (
     <>
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden [clip-path:inset(0)]">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_left,#fdf7c3_0%,transparent_50%),radial-gradient(ellipse_at_bottom_right,#c9ecdf_0%,transparent_55%),radial-gradient(ellipse_at_top_right,#e4f2c4_0%,transparent_50%)] dark:opacity-10" />
         <Container className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center py-12 sm:py-20">
           <div className="space-y-6 anim-fade">
