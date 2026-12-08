@@ -591,10 +591,13 @@ function ImageField({ value, onChange }: { value: string; onChange: (url: string
   );
 }
 
-function RowForm({ columns, row, onChange }: { columns: Column[]; row: Row; onChange: (r: Row) => void }) {
+/** Fields that need the full width of a wide window (texts, images, choices, addresses). */
+const LONG_FIELD = (c: Column) => ["textarea", "image", "multi", "address"].includes(c.type ?? "");
+
+function RowForm({ columns, row, onChange, wide }: { columns: Column[]; row: Row; onChange: (r: Row) => void; wide?: boolean }) {
   const tr = useT();
   return (
-    <div className="space-y-4">
+    <div className={wide ? "grid grid-cols-1 gap-4 md:grid-cols-2" : "space-y-4"}>
       {columns
         .filter((c) => !c.readOnly)
         .map((c) => {
@@ -613,11 +616,18 @@ function RowForm({ columns, row, onChange }: { columns: Column[]; row: Row; onCh
             }
             onChange(next);
           };
-          if (c.type === "boolean") return <Switch key={c.key} label={c.label} checked={Boolean(v)} onChange={set} />;
+          const span = wide && (LONG_FIELD(c) || c.type === "boolean") ? "md:col-span-2" : undefined;
+          if (c.type === "boolean")
+            return (
+              <div key={c.key} className={span}>
+                <Switch label={c.label} checked={Boolean(v)} onChange={set} />
+              </div>
+            );
           return (
-            <Field key={c.key} label={c.label + (c.required ? " *" : "")} hint={c.hint}>
+            <div key={c.key} className={cn("min-w-0", span)}>
+            <Field label={c.label + (c.required ? " *" : "")} hint={c.hint}>
               {c.type === "textarea" ? (
-                <Textarea value={v ?? ""} onChange={(e) => set(e.target.value)} />
+                <Textarea value={v ?? ""} onChange={(e) => set(e.target.value)} rows={wide ? 10 : undefined} />
               ) : c.type === "address" ? (
                 <AddressInput value={v ?? ""} onChange={(x) => set(x)} />
               ) : c.type === "select" ? (
@@ -664,9 +674,10 @@ function RowForm({ columns, row, onChange }: { columns: Column[]; row: Row; onCh
                 />
               )}
             </Field>
+            </div>
           );
         })}
-      {columns.some((c) => c.required) && <p className="text-xs text-neutral-500">* {tr("required")}</p>}
+      {columns.some((c) => c.required) && <p className={cn("text-xs text-neutral-500", wide && "md:col-span-2")}>* {tr("required")}</p>}
     </div>
   );
 }
@@ -782,6 +793,8 @@ export function CrudTable({
     setEditing(base);
   };
 
+  // Long forms (texts, several fields) get a wide window on a computer, fields side by side.
+  const wideForm = columns.some((c) => !c.readOnly && LONG_FIELD(c)) || columns.filter((c) => !c.readOnly).length > 5;
   return (
     <div>
       <SectionTitle title={title} hint={hint}>
@@ -803,19 +816,20 @@ export function CrudTable({
       ) : (
         <div className="space-y-3">
           {rows.map((r) => (
-            <Card key={r.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4" onClick={() => open(r)}>
-              {label && <div className="min-w-0 flex-1 basis-full font-medium text-neutral-900 sm:basis-auto dark:text-neutral-100">{label(r)}</div>}
-              {listCols.map((c, i) => (
-                <div
-                  key={c.key}
-                  className={cn("min-w-0", i === 0 && !label ? "flex-1 basis-full font-medium text-neutral-900 sm:basis-auto dark:text-neutral-100" : "text-sm text-neutral-600 dark:text-neutral-400")}
-                >
-                  {(i > 0 || label) && <span className="mr-1 text-xs text-neutral-400">{c.label} :</span>}
+            // Title on the left (wraps on its own line if long), details and buttons always aligned on the right.
+            <Card key={r.id} className="grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" onClick={() => open(r)}>
+              <div className="min-w-0 break-words font-medium text-neutral-900 dark:text-neutral-100">
+                {label ? label(r) : listCols[0] ? display(listCols[0], r[listCols[0].key], lang, tr) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:flex-nowrap sm:justify-end">
+              {listCols.slice(label ? 0 : 1).map((c) => (
+                <div key={c.key} className="min-w-0 whitespace-nowrap text-sm text-neutral-600 dark:text-neutral-400">
+                  <span className="mr-1 text-xs text-neutral-400">{c.label} :</span>
                   {display(c, r[c.key], lang, tr)}
                 </div>
               ))}
               {actions && (
-                <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap" onClick={(e) => e.stopPropagation()}>
                   {actions(r, refresh)}
                 </div>
               )}
@@ -830,6 +844,7 @@ export function CrudTable({
               >
                 {tr("del")}
               </Button>
+              </div>
             </Card>
           ))}
         </div>
@@ -837,6 +852,7 @@ export function CrudTable({
       <Dialog
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
+        wide={wideForm}
         title={editing?.id ? tr("edit") : tr("add")}
         footer={
           <>
@@ -849,7 +865,7 @@ export function CrudTable({
           </>
         }
       >
-        {editing && <RowForm columns={columns} row={editing} onChange={setEditing} />}
+        {editing && <RowForm columns={columns} row={editing} onChange={setEditing} wide={wideForm} />}
       </Dialog>
     </div>
   );

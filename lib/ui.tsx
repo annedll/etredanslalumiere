@@ -304,9 +304,9 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
 // ------------------------------------------------------------------ windows and messages
 
 /** A window: bottom sheet on phones, centered dialog on computers (footer: action buttons). */
-export function Dialog({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode }) {
+export function Dialog({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode; /** Computer: a wider window (long forms). */ wide?: boolean }) {
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet open={open} onClose={onClose} title={title} wide={wide}>
       <div className="space-y-4 pb-2">
         {children}
         {footer && <div className="flex flex-wrap justify-end gap-2 pt-2">{footer}</div>}
