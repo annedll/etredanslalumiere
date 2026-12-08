@@ -214,12 +214,13 @@ export function AdminConsole({
     window.scrollTo({ top: 0 });
   };
   return (
-    <Container className="py-6 sm:py-10">
+    // A work tool: it uses the width of large screens (lists, mailbox, calendar), with comfortable margins.
+    <Container className="py-6 sm:py-10 lg:px-8 xl:max-w-[110rem] 2xl:max-w-[128rem]">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-neutral-100">{title}</h1>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      <div className={cn("grid gap-6 md:transition-[grid-template-columns] md:duration-200", small ? "md:grid-cols-[3rem_minmax(0,1fr)]" : "md:grid-cols-[15rem_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-6 md:transition-[grid-template-columns] md:duration-200", small ? "md:grid-cols-[3rem_minmax(0,1fr)]" : "md:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)]")}>
         <nav
           aria-label={title}
           data-usin-admin-nav=""
@@ -1550,7 +1551,7 @@ export function AgendaCalendar({
   const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: "short" }).replace(".", ""));
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
       <Card className="min-w-0 p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-semibold capitalize">{month.toLocaleDateString(lang, { month: "long", year: "numeric" })}</h3>
@@ -1581,7 +1582,7 @@ export function AgendaCalendar({
                 onClick={() => setSelected(k)}
                 aria-pressed={selected === k}
                 className={cn(
-                  "flex min-h-14 min-w-0 flex-col items-stretch gap-0.5 rounded-xl border p-1 text-left transition sm:min-h-24",
+                  "flex min-h-14 min-w-0 flex-col items-stretch gap-0.5 rounded-xl border p-1 text-left transition sm:min-h-24 2xl:min-h-32",
                   selected === k ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-black/5 hover:border-[var(--brand)]/40 dark:border-white/10",
                   closed ? "bg-red-500/10" : special ? "bg-sky-500/10" : feast?.tone === "holiday" ? "bg-violet-500/10" : out ? "bg-black/[0.02] dark:bg-white/[0.02]" : "bg-white/60 dark:bg-neutral-900/40",
                   out && "opacity-50",
@@ -3329,7 +3330,7 @@ export function Mailbox() {
       {error && <p className="text-sm text-red-600">{linkify(error)}</p>}
       {query && <p className="text-sm text-neutral-500">Résultats pour « {query} »</p>}
 
-      <div className={cn("grid gap-4", two && "grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-4", two && "grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(22rem,30rem)_minmax(0,1fr)]")}>
         {/* List */}
         <Card className={cn("overflow-hidden p-1.5", two && "h-[calc(100dvh-16rem)] min-h-[30rem] overflow-y-auto", openUid && !two && "hidden")}>
           {list && list.length > 0 && (

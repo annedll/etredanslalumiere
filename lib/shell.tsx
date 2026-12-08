@@ -259,7 +259,7 @@ function Header({
     <>
       {/* Computers: logo, navigation and actions float on the same line, same height, same style. */}
       <header className="fixed inset-x-0 top-4 z-40 hidden px-4 md:block" style={below ? { transform: `translateY(${below}px)` } : undefined}>
-        <div ref={row} className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+        <div ref={row} className="mx-auto flex max-w-7xl items-center justify-between gap-3 2xl:max-w-[94rem]">
           <div className={cn(pill, "flex shrink-0 items-center pl-1.5 pr-4")}>
             <Logo showName custom={logo} />
           </div>

@@ -74,8 +74,9 @@ export function ButtonLink({ to, variant = "primary", size = "md", className, ch
 // ------------------------------------------------------------------ layout
 
 export function Container({ className, children }: { className?: string; children: ReactNode }) {
-  // Same edges as the header on every screen: 80rem of content + the 1rem margins of the bars.
-  return <div className={cn("mx-auto w-full max-w-[82rem] px-4", className)}>{children}</div>;
+  // Same edges as the header on every screen: 80rem of content + the 1rem margins of the bars (94rem on very large
+  // screens, so a big monitor is used instead of showing wide empty margins; texts keep their own reading width).
+  return <div className={cn("mx-auto w-full max-w-[82rem] px-4 2xl:max-w-[96rem]", className)}>{children}</div>;
 }
 
 /** A page section with a comfortable vertical rhythm. */
@@ -313,6 +314,14 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
       </div>
     </Sheet>
   );
+}
+
+/**
+ * Fields of a form in a window or a page: one column on a phone, two on a computer (short fields side by side).
+ * Give long fields (texts, images, lists, choices) className="md:col-span-2" to take the full width.
+ */
+export function FormGrid({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0", className)}>{children}</div>;
 }
 
 /** Asks before a destructive action: const ok = await confirmAction("Supprimer cet article ?"). */

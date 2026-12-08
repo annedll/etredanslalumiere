@@ -87,7 +87,7 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
   // In document.body: a parent with a blur or a transform would otherwise trap the dialog inside it.
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm anim-fade" onClick={onClose}>
-      <div role="dialog" aria-modal="true" className={cn("w-full max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 shadow-2xl anim-zoom", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" className={cn("w-full max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 shadow-2xl anim-zoom", wide ? "max-w-3xl 2xl:max-w-4xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 px-6 py-4">
           <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100 min-w-0 truncate">{title}</h2>
           <button onClick={onClose} aria-label="Fermer" className="h-10 w-10 grid place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400"><X className="h-5 w-5" /></button>
@@ -158,7 +158,7 @@ export function Checkbox({ checked, onChange, children }: { checked: boolean; on
 
 export function Container({ className, children }: { className?: string; children: React.ReactNode }) {
   // Same edges as the header on every screen: 80rem of content + the 1rem margins of the bars.
-  return <div className={cn("mx-auto w-full max-w-[82rem] px-4", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-[82rem] px-4 2xl:max-w-[96rem]", className)}>{children}</div>;
 }
 
 /** Titre principal unique d'une page (un seul rendu par page). */

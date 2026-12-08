@@ -182,8 +182,10 @@ function Content() {
       <p className="rounded-xl bg-[var(--brand)]/10 p-4 text-sm text-neutral-800 dark:text-neutral-200">Les textes, images et sections des pages se modifient directement sur le site : icône bouclier → « Modifier la page », puis touchez un texte ou une image. Ici : les informations de l'activité, utilisées partout sur le site.</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{SETTING_GROUPS.map((g) => <Card key={g.title} className="p-5 flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{g.title}</p><p className="text-sm text-neutral-500">{g.fields.length} éléments</p></div><Button size="sm" variant="secondary" onClick={() => start(g.title)}><Pencil className="h-4 w-4" />Modifier</Button></Card>)}</div>
       <Dialog open={!!group} onClose={() => setOpen(null)} wide title={group?.title || ""} footer={<><Button variant="ghost" onClick={() => setOpen(null)}>Annuler</Button><Button loading={busy} onClick={save}>Enregistrer</Button></>}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
         {group?.fields.map((f) => (
-          <Field key={f.key} label={f.label}>
+          <div key={f.key} className={["textarea", "list", "image", "bool"].includes(String(f.type)) || (f.label || "").length > 60 ? "md:col-span-2" : undefined}>
+          <Field label={f.label}>
             {f.type === "textarea" ? <Textarea value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
               : f.type === "bool" ? <Switch checked={String(draft[f.key]) === "true"} onChange={(v) => setDraft({ ...draft, [f.key]: v ? "true" : "false" })} label={String(draft[f.key]) === "true" ? "Oui" : "Non"} />
               : f.type === "list" ? <ListEditor items={Array.isArray(draft[f.key]) ? draft[f.key] : []} onChange={(v) => setDraft({ ...draft, [f.key]: v })} />
@@ -195,7 +197,9 @@ function Content() {
               : f.key === "booking.mode" ? <Select value={draft[f.key] || "slots"} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}><option value="slots">Créneaux du site</option><option value="calendly">Lien Calendly externe</option></Select>
               : <Input value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />}
           </Field>
+          </div>
         ))}
+        </div>
       </Dialog>
     </div>
   );
