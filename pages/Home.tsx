@@ -23,10 +23,10 @@ export function HomeModern() {
   const faq = [1, 2, 3, 4, 5, 6].map((i) => ({ q: g(`faq.${i}.q`), a: g(`faq.${i}.a`) })).filter((f) => f.q && f.a);
   const reviewLd = (() => { try { return isConfigured ? reviews.jsonLd(brand.name) : null; } catch { return null; } })();
   useSeo({
-    title: "Soins énergétiques et Reiki à Bailleul (Estaimpuis) – Anne",
+    title: "Être dans la lumière – Soins énergétiques et Reiki à Bailleul",
     description: "Anne Kételair, thérapeute énergéticienne à Bailleul (Estaimpuis) : soins énergétiques, Reiki Usui, numérologie et méditations, au cabinet, à distance ou en visio.",
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "LocalBusiness", name: g("biz.name"), description: g("home.hero.subtitle"), telephone: g("biz.phone"), email: g("biz.email"),
+      { "@context": "https://schema.org", "@type": "LocalBusiness", name: g("biz.name"), alternateName: ["Etre dans la lumière", "Anne Kételair", "Auria"], url: typeof window !== "undefined" ? window.location.origin + "/" : undefined, description: g("home.hero.subtitle"), telephone: g("biz.phone"), email: g("biz.email"),
         address: { "@type": "PostalAddress", streetAddress: g("biz.address"), postalCode: g("biz.postal"), addressLocality: g("biz.city"), addressCountry: "BE" },
         areaServed: ["Estaimpuis", "Mouscron", "Tournai", "Hainaut", "Roubaix", "Tourcoing", "Lille"], founder: { "@type": "Person", name: g("biz.practitioner"), jobTitle: g("biz.titles") } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
