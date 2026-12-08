@@ -493,6 +493,11 @@ export type Column = {
   hint?: string;
   /** slug: the column it is made from (default "title"). */
   from?: string;
+  /** select: choices that depend on the other fields being edited (e.g. the prices of the chosen offer).
+   * A choice that no longer fits is cleared; a single choice is picked automatically. */
+  optionsFor?: (row: Row) => { value: string; label: string }[];
+  /** select: text of the empty choice (default « — »), e.g. « Au choix du client ». */
+  emptyLabel?: string;
 };
 
 type Row = Record<string, any>;
@@ -597,6 +602,14 @@ function RowForm({ columns, row, onChange }: { columns: Column[]; row: Row; onCh
             const next = { ...row, [c.key]: val };
             const slugCol = columns.find((x) => x.type === "slug" && (x.from ?? "title") === c.key);
             if (slugCol && (!row[slugCol.key] || row[slugCol.key] === slugify(String(row[c.key] ?? "")))) next[slugCol.key] = slugify(String(val));
+            // Dependent choices (e.g. prices of the chosen offer): cleared when they no longer fit, picked when only one.
+            for (const d of columns) {
+              if (!d.optionsFor || d.key === c.key) continue;
+              const opts = d.optionsFor(next);
+              const cur = next[d.key];
+              if (cur && !opts.some((o) => String(o.value) === String(cur))) next[d.key] = opts.length === 1 ? opts[0].value : null;
+              else if (!cur && opts.length === 1) next[d.key] = opts[0].value;
+            }
             onChange(next);
           };
           if (c.type === "boolean") return <Switch key={c.key} label={c.label} checked={Boolean(v)} onChange={set} />;
@@ -607,11 +620,11 @@ function RowForm({ columns, row, onChange }: { columns: Column[]; row: Row; onCh
               ) : c.type === "address" ? (
                 <AddressInput value={v ?? ""} onChange={(x) => set(x)} />
               ) : c.type === "select" ? (
-                <Select value={v ?? ""} onChange={(e) => set(e.target.value)}>
-                  <option value="">—</option>
+                <Select value={v ?? ""} onChange={(e) => set(e.target.value || (c.optionsFor ? null : ""))}>
+                  <option value="">{c.emptyLabel ?? "—"}</option>
                   {/* A value no longer in the list (renamed place, old choice…) stays shown and kept. */}
-                  {v && !c.options?.some((o) => String(o.value) === String(v)) && <option value={String(v)}>{String(v)}</option>}
-                  {c.options?.map((o) => (
+                  {v && !(c.optionsFor ? c.optionsFor(row) : c.options)?.some((o) => String(o.value) === String(v)) && <option value={String(v)}>{String(v)}</option>}
+                  {(c.optionsFor ? c.optionsFor(row) : c.options)?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
@@ -1361,6 +1374,199 @@ export function CalendarSync() {
   );
 }
 
+// ------------------------------------------------------------------ month calendar
+
+export type CalendarTone = "free" | "booked" | "blocked" | "session" | "closed" | "special" | "cancelled";
+export type CalendarEvent = {
+  id: string;
+  /** ISO start; a whole-day item (closed / special day) can give just the date "2027-01-15". */
+  start: string;
+  end?: string;
+  title: string;
+  /** Second line in the day panel (client name, places taken…). */
+  detail?: string;
+  tone: CalendarTone;
+  allDay?: boolean;
+  onClick?: () => void;
+};
+
+const CAL: Record<string, Record<string, string>> = {
+  fr: { today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Jour spécial", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Mois précédent", next: "Mois suivant" },
+  en: { today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Special day", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous month", next: "Next month" },
+  nl: { today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Speciale dag", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
+};
+
+const TONE: Record<CalendarTone, string> = {
+  free: "border border-emerald-500/60 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+  booked: "bg-[var(--brand)] text-white",
+  blocked: "bg-neutral-300 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200",
+  session: "bg-amber-500 text-white",
+  closed: "bg-red-500/15 text-red-700 dark:text-red-300",
+  special: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
+  cancelled: "bg-neutral-100 text-neutral-400 line-through dark:bg-neutral-800",
+};
+const DOT: Record<CalendarTone, string> = {
+  free: "bg-emerald-500", booked: "bg-[var(--brand)]", blocked: "bg-neutral-400", session: "bg-amber-500", closed: "bg-red-500", special: "bg-sky-500", cancelled: "bg-neutral-300",
+};
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const eventDay = (e: CalendarEvent) => (/^\d{4}-\d{2}-\d{2}$/.test(e.start) ? e.start : dayKey(new Date(e.start)));
+
+/**
+ * Month calendar for the admin: each day shows its items in colour (free / booked / blocked slots, sessions,
+ * closed or special days); a tap on a day opens its detail with the actions given by renderDay.
+ * Phone: coloured dots in the grid, the detail below. Computer: labelled items in the grid, the detail on the side.
+ */
+export function AgendaCalendar({
+  load,
+  renderDay,
+  legend = ["free", "booked", "blocked", "session", "closed", "special"],
+  reloadKey,
+}: {
+  load: (from: Date, to: Date) => Promise<CalendarEvent[]>;
+  renderDay?: (day: Date, events: CalendarEvent[], reload: () => void) => ReactNode;
+  legend?: CalendarTone[];
+  reloadKey?: unknown;
+}) {
+  const { lang } = useContent();
+  const w = (k: string) => (CAL[lang] ?? CAL.fr)[k] ?? CAL.fr[k] ?? k;
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [selected, setSelected] = useState(() => dayKey(new Date()));
+  const [events, setEvents] = useState<CalendarEvent[] | null>(null);
+  const [tick, setTick] = useState(0);
+  const first = new Date(month);
+  const gridStart = new Date(first.getFullYear(), first.getMonth(), 1 - ((first.getDay() + 6) % 7));
+  const days = Array.from({ length: 42 }, (_, i) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i));
+  useEffect(() => {
+    let live = true;
+    setEvents(null);
+    load(days[0], new Date(days[41].getFullYear(), days[41].getMonth(), days[41].getDate() + 1))
+      .then((list) => live && setEvents(list))
+      .catch(() => live && setEvents([]));
+    return () => {
+      live = false;
+    };
+  }, [month.getTime(), tick, reloadKey]);
+  const byDay = useMemo(() => {
+    const m = new Map<string, CalendarEvent[]>();
+    for (const e of events ?? []) {
+      const k = eventDay(e);
+      m.set(k, [...(m.get(k) ?? []), e]);
+    }
+    for (const list of m.values()) list.sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || a.start.localeCompare(b.start));
+    return m;
+  }, [events]);
+  const today = dayKey(new Date());
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  const selDate = new Date(selected + "T12:00:00");
+  const selEvents = byDay.get(selected) ?? [];
+  const reload = () => setTick((t) => t + 1);
+  const go = (delta: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: "short" }).replace(".", ""));
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <Card className="min-w-0 p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-semibold capitalize">{month.toLocaleDateString(lang, { month: "long", year: "numeric" })}</h3>
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" aria-label={w("prev")} onClick={() => go(-1)}>‹</Button>
+            <Button size="sm" variant="outline" onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelected(today); }}>{w("today")}</Button>
+            <Button size="sm" variant="ghost" aria-label={w("next")} onClick={() => go(1)}>›</Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase text-neutral-500">
+          {weekdays.map((d) => (
+            <span key={d} className="py-1">{d}</span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {days.map((d) => {
+            const k = dayKey(d);
+            const list = byDay.get(k) ?? [];
+            const out = d.getMonth() !== month.getMonth();
+            const closed = list.some((e) => e.tone === "closed");
+            const special = list.find((e) => e.tone === "special");
+            const timed = list.filter((e) => !e.allDay);
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setSelected(k)}
+                aria-pressed={selected === k}
+                className={cn(
+                  "flex min-h-14 min-w-0 flex-col items-stretch gap-0.5 rounded-xl border p-1 text-left transition sm:min-h-24",
+                  selected === k ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-black/5 hover:border-[var(--brand)]/40 dark:border-white/10",
+                  closed ? "bg-red-500/10" : special ? "bg-sky-500/10" : out ? "bg-black/[0.02] dark:bg-white/[0.02]" : "bg-white/60 dark:bg-neutral-900/40",
+                  out && "opacity-50",
+                )}
+              >
+                <span className={cn("grid size-6 place-items-center self-start rounded-full text-xs font-semibold", k === today && "bg-[var(--brand)] text-white")}>{d.getDate()}</span>
+                {(closed || special) && (
+                  <span className={cn("hidden truncate rounded px-1 text-[10px] font-medium sm:block", closed ? "text-red-700 dark:text-red-300" : "text-sky-800 dark:text-sky-300")}>
+                    {(list.find((e) => e.tone === "closed") ?? special)?.title}
+                  </span>
+                )}
+                {/* Computer: labelled items. */}
+                <span className="hidden flex-col gap-0.5 sm:flex">
+                  {timed.slice(0, 3).map((e) => (
+                    <span key={e.id} className={cn("truncate rounded-md px-1 py-0.5 text-[10px] font-medium leading-tight", TONE[e.tone])}>
+                      {time(e.start)} {e.title}
+                    </span>
+                  ))}
+                  {timed.length > 3 && <span className="px-1 text-[10px] text-neutral-500">+{timed.length - 3} {w("more")}</span>}
+                </span>
+                {/* Phone: dots. */}
+                <span className="flex flex-wrap gap-0.5 px-0.5 sm:hidden">
+                  {list.slice(0, 5).map((e) => (
+                    <span key={e.id} className={cn("size-1.5 rounded-full", DOT[e.tone])} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-neutral-600 dark:text-neutral-400">
+          {legend.map((t) => (
+            <span key={t} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-2.5 rounded-full", DOT[t])} />
+              {w(t)}
+            </span>
+          ))}
+        </div>
+      </Card>
+      <Card className="min-w-0 space-y-3 p-4 lg:sticky lg:top-24 lg:self-start">
+        <h3 className="font-semibold capitalize">{selDate.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</h3>
+        {events === null ? (
+          <Skeleton className="h-20" />
+        ) : selEvents.length ? (
+          <ul className="space-y-2">
+            {selEvents.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  disabled={!e.onClick}
+                  onClick={e.onClick}
+                  className={cn("flex w-full items-start gap-3 rounded-2xl border border-black/5 p-3 text-left transition dark:border-white/10", e.onClick && "hover:border-[var(--brand)]/50 active:scale-[0.99]")}
+                >
+                  <span className={cn("mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold", TONE[e.tone])}>{w(e.tone)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{e.allDay ? w("allDay") : `${time(e.start)}${e.end ? " – " + time(e.end) : ""}`} · {e.title}</span>
+                    {e.detail && <span className="block break-words text-xs text-neutral-600 dark:text-neutral-400">{e.detail}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-neutral-500">{w("nothing")}</p>
+        )}
+        {renderDay?.(selDate, selEvents, reload)}
+      </Card>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ weekly planner
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -2032,7 +2238,6 @@ function MailAccountSettings({
     void call<{ html: string; framed?: string }>("signature")
       .then(setPreview)
       .catch(() => setPreviewState((p) => p ?? { html: "", framed: "" }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acc.id]);
   const watch = async (on: boolean, every: number) => {
     setBusy(true);
@@ -2409,7 +2614,6 @@ export function Mailbox() {
         if (s.connected) switchTo(s.accounts.find((a) => a.id === wanted)?.id ?? s.accounts[0].id, s);
       })
       .catch((e: Error) => setError(e.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, supabase]);
 
   // New emails appear on their own (every minute while the page is open).
@@ -2426,7 +2630,6 @@ export function Mailbox() {
         .catch(() => undefined);
     }, 60_000);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status?.connected, folder, query, page]);
 
   const openMail = async (m: MailItem) => {

@@ -10,6 +10,7 @@ import { useApp, money, fmtDate, withTimeout } from "../lib/data";
 import { Badge, Button, ButtonLink, Card, Container, EmptyState, Field, Input, Select, Skeleton, Tabs, cn, toast } from "../components/ui";
 import { PaidBar, Schedule, nextDue, isLate, fmtDay } from "../components/Installments";
 import { phoneHref } from "../components/Layout";
+import { AgendaBoard } from "../components/AgendaBoard";
 
 const q = async (p: any) => { try { const r: any = await withTimeout(p); return r?.data || []; } catch { return []; } };
 const STATUS: [string, string][] = [["new", "Nouveau"], ["confirmed", "Confirmé"], ["done", "Terminé"], ["cancelled", "Annulé"]];
@@ -354,7 +355,7 @@ function GestionConsole() {
   const go = (id: string) => navigate("/gestion?s=" + id, { replace: true });
   const sections = [
     { id: "dash", label: "Tableau de bord", icon: <LayoutDashboard />, element: <div className="space-y-6"><VisitStats /><Dashboard go={go} /></div> },
-    { id: "agenda", label: "Agenda", icon: <CalendarDays />, element: <div className="space-y-6"><CalendarSync /><Agenda /></div> },
+    { id: "agenda", label: "Agenda", icon: <CalendarDays />, element: <div className="space-y-6"><AgendaBoard /><Agenda /><CalendarSync /></div> },
     { id: "clients", label: "Clients", icon: <Users />, element: <Clients /> },
     { id: "messages", label: "Messages", icon: <Mail />, element: <Messages />, badge: messages },
     { id: "mailbox", label: "Boîte mail", icon: <Inbox />, element: <Mailbox />, badge: mails },

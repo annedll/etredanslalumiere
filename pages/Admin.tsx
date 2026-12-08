@@ -12,8 +12,9 @@ import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, Weekly
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
+import { AgendaBoard } from "../components/AgendaBoard";
 
-type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string };
+type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
 
 const SAVE_ERR = "Enregistrement impossible, réessayez.";
 const toLocal = (iso?: string) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -72,6 +73,8 @@ function Crud({ table, title, fields, cols, select = "*", order = "created_at", 
     hint: f.hint,
     type: f.type ? TYPE_MAP[f.type] ?? "text" : "text",
     options: (f.type === "modes" ? MODES : f.options)?.map(([value, l]) => ({ value, label: l })),
+    optionsFor: f.optionsFor ? (row: any) => f.optionsFor!(row).map(([value, l]) => ({ value, label: l })) : undefined,
+    emptyLabel: f.emptyLabel,
     list: cols ? cols.includes(f.k) : undefined,
   }));
   return <CrudTable table={table} title={title} columns={columns} select={select} orderBy={order} ascending={asc} defaults={defaults} actions={actions} label={label} noCreate={noCreate} where={where} />;
@@ -244,7 +247,10 @@ function Sessions() {
   const app = useApp();
   const places = usePlaces();
   const offs = useOptions("offerings", (r) => r.title);
-  const prices = useOptions("offering_prices", (r) => `${r.offering?.title} – ${r.label} (${money(r.amount_cents)})`, "*, offering:offerings(title)");
+  // Prices of the chosen offer only (picked automatically when it has one).
+  const [priceRows, setPriceRows] = useState<any[]>([]);
+  useEffect(() => { supabase.from("offering_prices").select("id, offering_id, label, amount_cents, sort_order").order("sort_order").then(({ data }) => setPriceRows(data || [])); }, []);
+  const pricesFor = (row: any): [string, string][] => priceRows.filter((p) => p.offering_id === row.offering_id).map((p) => [p.id, `${p.label} (${money(p.amount_cents)})`]);
   const dup = async (r: any, reload: () => void) => { const { id, created_at, offering, seats_taken, ...rest } = r; const add = (s: string) => new Date(+new Date(s) + 7 * 864e5).toISOString(); const { error } = await supabase.from("sessions").insert({ ...rest, starts_at: add(r.starts_at), ends_at: add(r.ends_at), seats_taken: 0, status: "open" }); if (error) toast("Duplication impossible, réessayez.", "error"); else { toast("Session dupliquée."); releaseWaitlist(r.offering_id, { service: offering?.title, date: add(r.starts_at), url: "/agenda" }, supabase); } reload(); };
   const regs = async (r: any) => { const { data } = await supabase.from("registrations").select("status, amount_cents, created_at, profile:profiles(first_name,last_name,email,phone)").eq("session_id", r.id); csv((data || []).map((x: any) => ({ prenom: x.profile?.first_name, nom: x.profile?.last_name, email: x.profile?.email, telephone: x.profile?.phone, statut: x.status, montant: (x.amount_cents / 100).toFixed(2), date: x.created_at })), "inscrits.csv"); };
   const cancel = async (r: any, reload: () => void) => {
@@ -254,10 +260,10 @@ function Sessions() {
     (data || []).forEach((x: any) => notify("booking.cancelled", { name: `${x.profile?.first_name || ""} ${x.profile?.last_name || ""}`, email: x.profile?.email, service: r.offering?.title, date: r.starts_at, reference: x.id, url: "/compte" }, supabase));
     reload();
   };
-  return <Crud table="sessions" title="Agenda / Sessions" order="starts_at" select="*, offering:offerings(title)" label={(r) => `${r.offering?.title || "Session"} · ${show({ k: "", label: "", type: "datetime" }, r.starts_at)}`} cols={["seats_taken", "capacity", "status"]}
+  return <div className="space-y-8"><AgendaBoard /><Crud table="sessions" title="Liste des sessions" order="starts_at" select="*, offering:offerings(title)" label={(r) => `${r.offering?.title || "Session"} · ${show({ k: "", label: "", type: "datetime" }, r.starts_at)}`} cols={["seats_taken", "capacity", "status"]}
     defaults={{ capacity: 10, seats_taken: 0, status: "open", is_online: false, location: addressLine(app.settings, app.get) }}
     actions={(r, reload) => <><Button size="sm" variant="ghost" onClick={() => dup(r, reload)}><Copy className="h-4 w-4" />+7 jours</Button><Button size="sm" variant="ghost" onClick={() => regs(r)}><Download className="h-4 w-4" />Inscrits</Button>{r.status !== "cancelled" && <Button size="sm" variant="ghost" onClick={() => cancel(r, reload)}><XCircle className="h-4 w-4" />Annuler</Button>}</>}
-    fields={[{ k: "offering_id", label: "Offre", type: "select", options: offs }, { k: "price_id", label: "Tarif", type: "select", options: prices }, { k: "starts_at", label: "Début", type: "datetime" }, { k: "ends_at", label: "Fin", type: "datetime" }, { k: "location", label: "Lieu (liste modifiable dans « Lieux »)", type: "select", options: places }, { k: "is_online", label: "En ligne", type: "bool" }, { k: "capacity", label: "Nombre de places", type: "number" }, { k: "seats_taken", label: "Places prises", type: "number" }, { k: "co_host", label: "Co-animatrice" }, { k: "status", label: "Statut", type: "select", options: [["open", "Ouverte"], ["full", "Complète"], ["cancelled", "Annulée"]] }, { k: "is_featured", label: "Mise en avant", type: "bool" }]} />;
+    fields={[{ k: "offering_id", label: "Offre", type: "select", options: offs }, { k: "price_id", label: "Tarif", type: "select", optionsFor: pricesFor, emptyLabel: "Au choix de la personne", hint: "Seuls les tarifs de l'offre choisie sont proposés." }, { k: "starts_at", label: "Début", type: "datetime" }, { k: "ends_at", label: "Fin", type: "datetime" }, { k: "location", label: "Lieu (liste modifiable dans « Lieux »)", type: "select", options: places }, { k: "is_online", label: "En ligne", type: "bool" }, { k: "capacity", label: "Nombre de places", type: "number" }, { k: "seats_taken", label: "Places prises", type: "number" }, { k: "co_host", label: "Co-animatrice" }, { k: "status", label: "Statut", type: "select", options: [["open", "Ouverte"], ["full", "Complète"], ["cancelled", "Annulée"]] }, { k: "is_featured", label: "Mise en avant", type: "bool" }]} /></div>;
 }
 
 function Slots() {

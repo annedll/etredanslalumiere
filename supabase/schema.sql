@@ -117,6 +117,23 @@ drop policy if exists wl_admin on public.waitlist;
 create policy wl_admin on public.waitlist for all using (public.is_admin()) with check (public.is_admin());
 
 -- AVAILABILITY & APPOINTMENTS
+-- JOURS SPÉCIAUX (congé, salon, fermeture…) : un jour fermé ne propose plus aucun créneau aux clients.
+create table if not exists public.special_days (
+  id uuid primary key default gen_random_uuid(),
+  day date not null unique,
+  label text not null default '' check (length(label) <= 120),
+  closed boolean not null default true,
+  created_at timestamptz default now()
+);
+alter table public.special_days enable row level security;
+drop policy if exists sday_read on public.special_days;
+create policy sday_read on public.special_days for select using (true);
+drop policy if exists sday_admin on public.special_days;
+create policy sday_admin on public.special_days for all using (public.is_admin()) with check (public.is_admin());
+create or replace function public.is_closed_day(p_at timestamptz) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.special_days where closed and day = (p_at at time zone 'Europe/Brussels')::date);
+$$;
+
 create table if not exists public.availability_slots (
   id uuid primary key default gen_random_uuid(), starts_at timestamptz not null, ends_at timestamptz not null,
   mode text default 'cabinet', is_booked boolean default false, created_at timestamptz default now()
@@ -125,7 +142,7 @@ create table if not exists public.availability_slots (
 alter table public.availability_slots add column if not exists location text;
 alter table public.availability_slots enable row level security;
 drop policy if exists slot_read on public.availability_slots;
-create policy slot_read on public.availability_slots for select using (true);
+create policy slot_read on public.availability_slots for select using (public.is_admin() or not public.is_closed_day(starts_at));
 drop policy if exists slot_admin on public.availability_slots;
 create policy slot_admin on public.availability_slots for all using (public.is_admin()) with check (public.is_admin());
 
@@ -283,7 +300,7 @@ begin
   if length(coalesce(p_phone,'')) not between 6 and 30 or length(coalesce(p_message,'')) > 1000 then raise exception 'invalid input'; end if;
   if (select count(*) from public.appointments where lower(email) = lower(p_email) and created_at > now() - interval '1 hour') >= 5 then raise exception 'rate limit'; end if;
   if p_slot_id is not null then
-    update public.availability_slots set is_booked = true where id = p_slot_id and not is_booked and starts_at > now() returning id into v_ok;
+    update public.availability_slots set is_booked = true where id = p_slot_id and not is_booked and starts_at > now() and not public.is_closed_day(starts_at) returning id into v_ok;
     if v_ok is null then raise exception 'slot taken'; end if;
   end if;
   insert into public.appointments (user_id, slot_id, offering_id, price_id, mode, first_name, last_name, email, phone, type, message)
