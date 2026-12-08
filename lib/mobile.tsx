@@ -53,7 +53,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       <div
         ref={panel}
         style={{ transform: drag ? "translateY(" + drag + "px)" : undefined, transition: start.current === null ? "transform 200ms ease" : "none" }}
-        className="relative max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-[var(--brand-bg,#fff)] text-neutral-900 dark:text-neutral-100 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl [animation:usin-up_280ms_cubic-bezier(0.2,0.8,0.2,1)] md:max-w-lg md:rounded-3xl md:pb-4 md:[animation:usin-pop_180ms_ease-out]"
+        className="relative max-h-[90dvh] w-full overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-[var(--brand-bg,#fff)] text-neutral-900 dark:text-neutral-100 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl [animation:usin-up_280ms_cubic-bezier(0.2,0.8,0.2,1)] md:max-w-lg md:rounded-3xl md:pb-4 md:[animation:usin-pop_180ms_ease-out]"
       >
         <div
           className="sticky top-0 z-10 touch-none bg-inherit px-5 pt-3 pb-2 md:pt-5"

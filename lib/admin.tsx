@@ -5,7 +5,7 @@ import { useContent, useData, invalidate } from "./content";
 import { languages } from "./i18n";
 import { AddressInput, Badge, Button, Card, Container, Dialog, EmptyState, Field, Input, Select, Skeleton, Stat, Switch, Tabs, Textarea, cn, confirmAction, setBadge, toast, useBadge } from "./ui";
 import { ImageEditor, uploadImage } from "./image-editor";
-import { LEGAL_PAGES, legalDefaultText, type LegalKind } from "./legal";
+import { LEGAL_PAGES, legalCountry, legalDefaultText, type LegalKind } from "./legal";
 import { useSeo } from "./seo";
 import { env } from "./env";
 
@@ -1376,7 +1376,7 @@ export function CalendarSync() {
 
 // ------------------------------------------------------------------ month calendar
 
-export type CalendarTone = "free" | "booked" | "blocked" | "session" | "closed" | "special" | "cancelled";
+export type CalendarTone = "free" | "booked" | "blocked" | "session" | "closed" | "special" | "cancelled" | "holiday" | "celebration";
 export type CalendarEvent = {
   id: string;
   /** ISO start; a whole-day item (closed / special day) can give just the date "2027-01-15". */
@@ -1391,9 +1391,9 @@ export type CalendarEvent = {
 };
 
 const CAL: Record<string, Record<string, string>> = {
-  fr: { today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Jour spécial", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Mois précédent", next: "Mois suivant" },
-  en: { today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Special day", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous month", next: "Next month" },
-  nl: { today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Speciale dag", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
+  fr: { today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Événement", holiday: "Férié", celebration: "Fête", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Mois précédent", next: "Mois suivant" },
+  en: { today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Event", holiday: "Public holiday", celebration: "Celebration", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous month", next: "Next month" },
+  nl: { today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Evenement", holiday: "Feestdag", celebration: "Feest", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
 };
 
 const TONE: Record<CalendarTone, string> = {
@@ -1404,10 +1404,69 @@ const TONE: Record<CalendarTone, string> = {
   closed: "bg-red-500/15 text-red-700 dark:text-red-300",
   special: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
   cancelled: "bg-neutral-100 text-neutral-400 line-through dark:bg-neutral-800",
+  holiday: "bg-violet-500/15 text-violet-800 dark:text-violet-300",
+  celebration: "bg-pink-500/15 text-pink-800 dark:text-pink-300",
 };
 const DOT: Record<CalendarTone, string> = {
-  free: "bg-emerald-500", booked: "bg-[var(--brand)]", blocked: "bg-neutral-400", session: "bg-amber-500", closed: "bg-red-500", special: "bg-sky-500", cancelled: "bg-neutral-300",
+  free: "bg-emerald-500", booked: "bg-[var(--brand)]", blocked: "bg-neutral-400", session: "bg-amber-500", closed: "bg-red-500", special: "bg-sky-500", cancelled: "bg-neutral-300", holiday: "bg-violet-500", celebration: "bg-pink-500",
 };
+
+// ---- public holidays and celebrations (country of the business, read from its legal address)
+
+function easter(y: number) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+/** n-th Sunday of a month (n = -1: the last one). */
+function sunday(y: number, month: number, n: number) {
+  if (n < 0) { const d = new Date(y, month + 1, 0); d.setDate(d.getDate() - d.getDay()); return d; }
+  const d = new Date(y, month, 1);
+  d.setDate(1 + ((7 - d.getDay()) % 7) + (n - 1) * 7);
+  return d;
+}
+/** Equinoxes and solstices (Meeus, a few minutes' precision), as local dates. */
+function season(y: number, q: 0 | 1 | 2 | 3) {
+  const Y = (y - 2000) / 1000;
+  const jde = [
+    2451623.80984 + 365242.37404 * Y + 0.05169 * Y ** 2 - 0.00411 * Y ** 3 - 0.00057 * Y ** 4,
+    2451716.56767 + 365241.62603 * Y + 0.00325 * Y ** 2 + 0.00888 * Y ** 3 - 0.0003 * Y ** 4,
+    2451810.21715 + 365242.01767 * Y - 0.11575 * Y ** 2 + 0.00337 * Y ** 3 + 0.00078 * Y ** 4,
+    2451900.05952 + 365242.74049 * Y - 0.06223 * Y ** 2 - 0.00823 * Y ** 3 + 0.00032 * Y ** 4,
+  ][q];
+  return new Date((jde - 2440587.5) * 86400000);
+}
+const HOLI: Record<string, Record<string, string>> = {
+  fr: { ny: "Nouvel An", easter: "Pâques", easterMon: "Lundi de Pâques", labour: "Fête du Travail", victory: "Victoire 1945", ascension: "Ascension", pentecost: "Pentecôte", pentecostMon: "Lundi de Pentecôte", nationalBE: "Fête nationale", nationalFR: "Fête nationale", assumption: "Assomption", allSaints: "Toussaint", armistice: "Armistice", christmas: "Noël", epiphany: "Épiphanie", candlemas: "Chandeleur", valentine: "Saint-Valentin", mardiGras: "Mardi gras", mothers: "Fête des mères", fathers: "Fête des pères", halloween: "Halloween", nicholas: "Saint-Nicolas", xmasEve: "Réveillon de Noël", nye: "Saint-Sylvestre", spring: "Équinoxe de printemps", summer: "Solstice d'été", autumn: "Équinoxe d'automne", winter: "Solstice d'hiver" },
+  en: { ny: "New Year's Day", easter: "Easter", easterMon: "Easter Monday", labour: "Labour Day", victory: "Victory in Europe Day", ascension: "Ascension Day", pentecost: "Pentecost", pentecostMon: "Whit Monday", nationalBE: "National Day", nationalFR: "Bastille Day", assumption: "Assumption", allSaints: "All Saints' Day", armistice: "Armistice Day", christmas: "Christmas", epiphany: "Epiphany", candlemas: "Candlemas", valentine: "Valentine's Day", mardiGras: "Mardi Gras", mothers: "Mother's Day", fathers: "Father's Day", halloween: "Halloween", nicholas: "Saint Nicholas", xmasEve: "Christmas Eve", nye: "New Year's Eve", spring: "Spring equinox", summer: "Summer solstice", autumn: "Autumn equinox", winter: "Winter solstice" },
+  nl: { ny: "Nieuwjaar", easter: "Pasen", easterMon: "Paasmaandag", labour: "Dag van de Arbeid", victory: "Bevrijdingsdag 1945", ascension: "Hemelvaart", pentecost: "Pinksteren", pentecostMon: "Pinkstermaandag", nationalBE: "Nationale feestdag", nationalFR: "Nationale feestdag", assumption: "O.L.V.-Hemelvaart", allSaints: "Allerheiligen", armistice: "Wapenstilstand", christmas: "Kerstmis", epiphany: "Driekoningen", candlemas: "Maria-Lichtmis", valentine: "Valentijnsdag", mardiGras: "Vastenavond", mothers: "Moederdag", fathers: "Vaderdag", halloween: "Halloween", nicholas: "Sinterklaas", xmasEve: "Kerstavond", nye: "Oudejaarsavond", spring: "Lente-equinox", summer: "Zomerzonnewende", autumn: "Herfst-equinox", winter: "Winterzonnewende" },
+};
+
+/** Public holidays (Belgium or France) and celebrations of a year: [date, key, isPublicHoliday]. */
+export function holidaysOf(y: number, country: string = legalCountry): [Date, string, boolean][] {
+  const e = easter(y);
+  const plus = (n: number) => new Date(e.getFullYear(), e.getMonth(), e.getDate() + n);
+  const D = (m: number, d: number) => new Date(y, m - 1, d);
+  const out: [Date, string, boolean][] = [];
+  const pub = country === "BE" || country === "FR";
+  if (pub) {
+    out.push([D(1, 1), "ny", true], [plus(1), "easterMon", true], [D(5, 1), "labour", true], [plus(39), "ascension", true], [plus(50), "pentecostMon", true], [D(8, 15), "assumption", true], [D(11, 1), "allSaints", true], [D(11, 11), "armistice", true], [D(12, 25), "christmas", true]);
+    if (country === "BE") out.push([e, "easter", true], [plus(49), "pentecost", true], [D(7, 21), "nationalBE", true]);
+    else out.push([D(5, 8), "victory", true], [D(7, 14), "nationalFR", true], [e, "easter", false], [plus(49), "pentecost", false]);
+  } else out.push([D(1, 1), "ny", false], [e, "easter", false], [D(12, 25), "christmas", false]);
+  // Mother's / Father's day: Belgium 2nd Sunday of May / June; France last Sunday of May (1st of June if Pentecost) / 3rd Sunday of June.
+  let mothers = country === "FR" ? sunday(y, 4, -1) : sunday(y, 4, 2);
+  if (country === "FR" && mothers.getTime() === plus(49).getTime()) mothers = sunday(y, 5, 1);
+  out.push(
+    [D(1, 6), "epiphany", false], [D(2, 2), "candlemas", false], [D(2, 14), "valentine", false], [plus(-47), "mardiGras", false],
+    [mothers, "mothers", false], [country === "FR" ? sunday(y, 5, 3) : sunday(y, 5, 2), "fathers", false],
+    [D(10, 31), "halloween", false], [D(12, 24), "xmasEve", false], [D(12, 31), "nye", false],
+    [season(y, 0), "spring", false], [season(y, 1), "summer", false], [season(y, 2), "autumn", false], [season(y, 3), "winter", false],
+  );
+  if (country !== "FR") out.push([D(12, 6), "nicholas", false]);
+  return out;
+}
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const eventDay = (e: CalendarEvent) => (/^\d{4}-\d{2}-\d{2}$/.test(e.start) ? e.start : dayKey(new Date(e.start)));
@@ -1420,13 +1479,16 @@ const eventDay = (e: CalendarEvent) => (/^\d{4}-\d{2}-\d{2}$/.test(e.start) ? e.
 export function AgendaCalendar({
   load,
   renderDay,
-  legend = ["free", "booked", "blocked", "session", "closed", "special"],
+  legend = ["free", "booked", "blocked", "session", "closed", "special", "holiday", "celebration"],
   reloadKey,
+  holidays = true,
 }: {
   load: (from: Date, to: Date) => Promise<CalendarEvent[]>;
   renderDay?: (day: Date, events: CalendarEvent[], reload: () => void) => ReactNode;
   legend?: CalendarTone[];
   reloadKey?: unknown;
+  /** Public holidays and celebrations of the business's country (default: shown). */
+  holidays?: boolean;
 }) {
   const { lang } = useContent();
   const w = (k: string) => (CAL[lang] ?? CAL.fr)[k] ?? CAL.fr[k] ?? k;
@@ -1449,13 +1511,19 @@ export function AgendaCalendar({
   }, [month.getTime(), tick, reloadKey]);
   const byDay = useMemo(() => {
     const m = new Map<string, CalendarEvent[]>();
-    for (const e of events ?? []) {
+    const hw = (k: string) => (HOLI[lang] ?? HOLI.fr)[k] ?? HOLI.fr[k];
+    const feasts: CalendarEvent[] = holidays
+      ? [month.getFullYear() - 1, month.getFullYear(), month.getFullYear() + 1].flatMap((y) =>
+          holidaysOf(y).map(([d, k, pub]) => ({ id: `h-${y}-${k}`, start: dayKey(d), title: hw(k), tone: (pub ? "holiday" : "celebration") as CalendarTone, allDay: true })),
+        )
+      : [];
+    for (const e of [...feasts, ...(events ?? [])]) {
       const k = eventDay(e);
       m.set(k, [...(m.get(k) ?? []), e]);
     }
     for (const list of m.values()) list.sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || a.start.localeCompare(b.start));
     return m;
-  }, [events]);
+  }, [events, holidays, lang, month]);
   const today = dayKey(new Date());
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   const selDate = new Date(selected + "T12:00:00");
@@ -1487,6 +1555,7 @@ export function AgendaCalendar({
             const out = d.getMonth() !== month.getMonth();
             const closed = list.some((e) => e.tone === "closed");
             const special = list.find((e) => e.tone === "special");
+            const feast = list.find((e) => e.tone === "holiday") ?? list.find((e) => e.tone === "celebration");
             const timed = list.filter((e) => !e.allDay);
             return (
               <button
@@ -1497,7 +1566,7 @@ export function AgendaCalendar({
                 className={cn(
                   "flex min-h-14 min-w-0 flex-col items-stretch gap-0.5 rounded-xl border p-1 text-left transition sm:min-h-24",
                   selected === k ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-black/5 hover:border-[var(--brand)]/40 dark:border-white/10",
-                  closed ? "bg-red-500/10" : special ? "bg-sky-500/10" : out ? "bg-black/[0.02] dark:bg-white/[0.02]" : "bg-white/60 dark:bg-neutral-900/40",
+                  closed ? "bg-red-500/10" : special ? "bg-sky-500/10" : feast?.tone === "holiday" ? "bg-violet-500/10" : out ? "bg-black/[0.02] dark:bg-white/[0.02]" : "bg-white/60 dark:bg-neutral-900/40",
                   out && "opacity-50",
                 )}
               >
@@ -1506,6 +1575,9 @@ export function AgendaCalendar({
                   <span className={cn("hidden truncate rounded px-1 text-[10px] font-medium sm:block", closed ? "text-red-700 dark:text-red-300" : "text-sky-800 dark:text-sky-300")}>
                     {(list.find((e) => e.tone === "closed") ?? special)?.title}
                   </span>
+                )}
+                {feast && (
+                  <span className={cn("hidden truncate rounded px-1 text-[10px] font-medium sm:block", feast.tone === "holiday" ? "text-violet-800 dark:text-violet-300" : "text-pink-800 dark:text-pink-300")}>{feast.title}</span>
                 )}
                 {/* Computer: labelled items. */}
                 <span className="hidden flex-col gap-0.5 sm:flex">

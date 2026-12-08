@@ -70,7 +70,7 @@ function SessionDialog({ day, ctx, onClose, onDone }: { day: Date; ctx: Ctx; onC
           </Select>
         </Field>
       ) : <p className="text-sm text-amber-700">Cette offre n'a pas encore de tarif : ajoutez-en un dans « Offres & tarifs ».</p>)}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
         <Field label="Début"><Input type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>
         <Field label="Fin"><Input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
       </div>
@@ -105,7 +105,7 @@ function SlotsDialog({ day, ctx, onClose, onDone }: { day: Date; ctx: Ctx; onClo
   };
   return (
     <Dialog open onClose={onClose} title={"Créneaux · " + day.toLocaleDateString("fr", { weekday: "long", day: "numeric", month: "long" })} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={busy} onClick={save}>Ajouter {list.length} créneau{list.length > 1 ? "x" : ""}</Button></>}>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
         <Field label="De"><Input type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
         <Field label="À"><Input type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
         <Field label="Durée d'un rendez-vous"><Select value={f.minutes} onChange={(e) => setF({ ...f, minutes: e.target.value })}>{["30", "45", "60", "75", "90", "120"].map((m) => <option key={m} value={m}>{Number(m) >= 60 ? `${Math.floor(Number(m) / 60)} h${Number(m) % 60 ? " " + (Number(m) % 60) : ""}` : m + " min"}</option>)}</Select></Field>
@@ -123,16 +123,16 @@ function SpecialDialog({ day, current, onClose, onDone }: { day: Date; current: 
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from("special_days").upsert({ day: ymd(day), label: f.label.trim() || (f.closed ? "Fermé" : "Jour spécial"), closed: f.closed }, { onConflict: "day" });
+    const { error } = await supabase.from("special_days").upsert({ day: ymd(day), label: f.label.trim() || (f.closed ? "Fermé" : "Événement"), closed: f.closed }, { onConflict: "day" });
     setBusy(false);
     if (error) return toast("Enregistrement impossible, réessayez.", "error");
-    toast(f.closed ? "Jour fermé : aucun créneau n'est proposé aux clients ce jour-là." : "Jour spécial enregistré.");
+    toast(f.closed ? "Jour fermé : aucun créneau n'est proposé aux clients ce jour-là." : "Événement enregistré.");
     onDone();
   };
   const remove = async () => { await supabase.from("special_days").delete().eq("day", ymd(day)); toast("Jour remis à la normale."); onDone(); };
   return (
-    <Dialog open onClose={onClose} title={"Jour spécial · " + day.toLocaleDateString("fr", { weekday: "long", day: "numeric", month: "long" })} footer={<>{current && <Button variant="ghost" onClick={remove}>Retirer</Button>}<Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={busy} onClick={save}>Enregistrer</Button></>}>
-      <Field label="Libellé (ex. Congé, Salon bien-être, Férié)"><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
+    <Dialog open onClose={onClose} title={"Fermeture ou événement · " + day.toLocaleDateString("fr", { weekday: "long", day: "numeric", month: "long" })} footer={<>{current && <Button variant="ghost" onClick={remove}>Retirer</Button>}<Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={busy} onClick={save}>Enregistrer</Button></>}>
+      <Field label="Libellé (ex. Congé, Salon bien-être, Stage à l'extérieur)"><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
       <Switch label="Fermé : aucun créneau proposé aux clients ce jour-là" checked={f.closed} onChange={(v) => setF({ ...f, closed: v })} />
     </Dialog>
   );
@@ -195,7 +195,7 @@ export function AgendaBoard() {
     const aptBySlot = new Map(apts.map((a: any) => [a.slot_id, a]));
     setSpecials(Object.fromEntries((days.data || []).map((d: any) => [d.day, d])));
     const ev: CalendarEvent[] = [];
-    for (const d of days.data || []) ev.push({ id: "d" + d.id, start: d.day, title: d.label || (d.closed ? "Fermé" : "Jour spécial"), tone: d.closed ? "closed" : "special", allDay: true, detail: d.closed ? "Aucun créneau proposé aux clients" : undefined });
+    for (const d of days.data || []) ev.push({ id: "d" + d.id, start: d.day, title: d.label || (d.closed ? "Fermé" : "Événement"), tone: d.closed ? "closed" : "special", allDay: true, detail: d.closed ? "Aucun créneau proposé aux clients" : undefined });
     for (const s of ses.data || []) ev.push({ id: "s" + s.id, start: s.starts_at, end: s.ends_at, title: s.offering?.title || "Session", detail: `${s.seats_taken}/${s.capacity} inscrit(s)${s.is_online ? " · en ligne" : s.location ? " · " + s.location : ""}`, tone: s.status === "cancelled" ? "cancelled" : "session", onClick: () => setItem({ kind: "session", row: s }) });
     for (const s of slots.data || []) {
       const a = aptBySlot.get(s.id);
@@ -217,7 +217,7 @@ export function AgendaBoard() {
             <div className="grid grid-cols-1 gap-2 border-t border-black/5 pt-3 dark:border-white/10">
               {!past && <Button variant="outline" onClick={() => setDialog({ type: "session", day })}><CalendarPlus className="h-4 w-4" />Nouvelle session ce jour</Button>}
               {!past && <Button variant="outline" onClick={() => setDialog({ type: "slots", day })}><Clock className="h-4 w-4" />Ajouter des créneaux de rendez-vous</Button>}
-              <Button variant="ghost" onClick={() => setDialog({ type: "special", day, current: sp })}><Star className="h-4 w-4" />{sp ? "Modifier le jour spécial" : "Marquer comme jour spécial ou fermé"}</Button>
+              <Button variant="ghost" onClick={() => setDialog({ type: "special", day, current: sp })}><Star className="h-4 w-4" />{sp ? "Modifier la fermeture / l'événement" : "Ajouter une fermeture ou un événement"}</Button>
             </div>
           );
         }}

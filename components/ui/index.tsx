@@ -47,7 +47,7 @@ export function toast(message: string, tone: "ok" | "error" = "ok") {
 const field = "w-full rounded-2xl border border-neutral-300/80 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 px-4 text-base placeholder:text-neutral-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => (
-  <input ref={ref} className={cn(field, "h-11", className)} {...p} />
+  <input ref={ref} className={cn(field, "h-11 min-w-0 max-w-full", className)} {...p} />
 ));
 
 export function Textarea({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -92,7 +92,7 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
           <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100 min-w-0 truncate">{title}</h2>
           <button onClick={onClose} aria-label="Fermer" className="h-10 w-10 grid place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400"><X className="h-5 w-5" /></button>
         </div>
-        <div className={cn("overflow-y-auto px-6 py-4 space-y-4", !footer && "pb-[calc(1rem+var(--safe-bottom))]")}>{children}</div>
+        <div className={cn("overflow-y-auto overflow-x-hidden px-6 py-4 space-y-4", !footer && "pb-[calc(1rem+var(--safe-bottom))]")}>{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800 px-6 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]">{footer}</div>}
       </div>
     </div>,
