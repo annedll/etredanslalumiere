@@ -20,6 +20,23 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Date and time fields never wider than their column: on iPhone they keep a fixed width otherwise, and a form in a
+   window then slides sideways. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 /* Phone safe areas (notch, home bar). Installed on iOS 26+, the status bar blurs a band slightly taller than the
    safe area: --safe-top keeps a margin. Use pt-[var(--safe-top)] / pb-[var(--safe-bottom)] on fixed bars. */
 :root {
