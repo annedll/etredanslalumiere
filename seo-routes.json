@@ -3,7 +3,7 @@
   "routes": [
     {
       "path": "/",
-      "title": "Soins énergétiques et Reiki à Bailleul (Estaimpuis) – Anne · Être dans la lumière",
+      "title": "Être dans la lumière – Soins énergétiques et Reiki à Bailleul",
       "description": "Anne Kételair, thérapeute énergéticienne à Bailleul (Estaimpuis) : soins énergétiques, Reiki Usui, numérologie et méditations, au cabinet, à distance ou en visio.",
       "source": "/pages/Home.tsx#HomeModern"
     },

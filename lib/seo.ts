@@ -59,7 +59,9 @@ export function useSeo(options: SeoOptions = {}) {
   useEffect(() => {
     const path = window.location.pathname;
     const ownTitle = noindex ? undefined : override(path, "title");
-    const fullTitle = ownTitle || (title ? title + " · " + brand.name : brand.tagline ? brand.name + " · " + brand.tagline : brand.name);
+    // The brand name is added after the title, unless the title already says it (e.g. the home page « Name – activity »).
+    const plain = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const fullTitle = ownTitle || (title ? (plain(title).includes(plain(brand.name)) ? title : title + " · " + brand.name) : brand.tagline ? brand.name + " · " + brand.tagline : brand.name);
     const desc = (noindex ? undefined : override(path, "description")) || description || brand.description || brand.tagline;
     document.title = fullTitle;
     meta("name", "description", desc);
