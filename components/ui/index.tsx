@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { Reveal as CReveal, SectionBackground } from "../../lib/content";
 import { toast as kitToast } from "../../lib/ui";
 import { X, Loader2 } from "lucide-react";
@@ -83,7 +84,8 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
     return () => window.removeEventListener("keydown", k);
   }, [open]);
   if (!open) return null;
-  return (
+  // In document.body: a parent with a blur or a transform would otherwise trap the dialog inside it.
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm anim-fade" onClick={onClose}>
       <div role="dialog" aria-modal="true" className={cn("w-full max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 shadow-2xl anim-zoom", wide ? "max-w-3xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 px-6 py-4">
@@ -93,7 +95,8 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
         <div className={cn("overflow-y-auto px-6 py-4 space-y-4", !footer && "pb-[calc(1rem+var(--safe-bottom))]")}>{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800 px-6 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

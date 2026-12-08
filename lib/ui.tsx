@@ -92,7 +92,8 @@ export function Card({ className, children, onClick }: { className?: string; chi
     <div
       onClick={onClick}
       className={cn(
-        "rounded-3xl border border-black/5 bg-white/80 shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-neutral-900/80",
+        // No backdrop-blur here: it would trap any dialog (position: fixed) opened from inside the card in the card itself.
+        "rounded-3xl border border-black/5 bg-white/90 shadow-sm dark:border-white/10 dark:bg-neutral-900/90",
         onClick && "cursor-pointer transition duration-150 hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]",
         className,
       )}
