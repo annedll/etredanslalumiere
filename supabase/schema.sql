@@ -364,7 +364,7 @@ create policy regpay_read on public.registration_payments for select using (publ
 drop policy if exists regpay_admin on public.registration_payments;
 create policy regpay_admin on public.registration_payments for all using (public.is_admin()) with check (public.is_admin());
 
-create or replace function public.eur(p_cents int) returns text language sql immutable as $$ select replace(to_char(coalesce(p_cents, 0) / 100.0, 'FM9999990.00'), '.', ',') || ' €' $$;
+create or replace function public.eur(p_cents int) returns text language sql immutable set search_path = public as $$ select replace(to_char(coalesce(p_cents, 0) / 100.0, 'FM9999990.00'), '.', ',') || ' €' $$;
 
 -- Prochaine échéance d'une inscription : le montant encore dû à cette date (rattrape un paiement en avance ou en retard).
 create or replace function public.reg_next_due(p_reg uuid) returns table (amount_cents int, due date) language plpgsql stable security definer set search_path = public as $$
