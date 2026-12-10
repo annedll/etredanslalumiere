@@ -248,6 +248,7 @@ do $$ begin
     where not exists (select 1 from public.usin_reviews r where r.reference = 'tes:' || t.id);
   end if;
 end $$;
+comment on table public.testimonials is 'usin:archive — historique, repris dans les avis (usin_reviews)';
 
 create table if not exists public.contact_messages (
   id uuid primary key default gen_random_uuid(), name text not null check (length(name) <= 100), email text not null check (length(email) <= 200),
