@@ -11,7 +11,8 @@ import { notify } from "../lib/notify";
 import { startCheckout } from "../lib/payments";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, Editable, EditableImage, EditableList, Paragraphs, useOfferings, useSessions, useQuery, money, fmtDate, offerPath, isDemoId } from "../lib/data";
-import { useLocalized } from "../lib/content";
+import { useLocalized, Sections } from "../lib/content";
+import { ShowcaseList } from "../lib/blocks";
 import { DEFAULT_POSTS, DEFAULT_EBOOKS } from "../lib/defaults";
 import { Button, ButtonLink, Card, Badge, Container, EmptyState, Field, Input, Textarea, Checkbox, Skeleton, Tabs, cn, H1 } from "../components/ui";
 import { OfferCard, SessionCard, ShareButtons, ModeBadges, PayTerms, OfferWaitlist, HealthNote } from "../components/Offers";
@@ -184,9 +185,19 @@ export function AboutPage() {
   );
 }
 
+/** Page d'une catégorie : en-tête fixe, liste des offres (mise en page au choix en mode édition) et sections ajoutées par Anne. */
 function OffersByKind({ kinds, titleKey, introKey, extra }: { kinds: string[]; titleKey: string; introKey: string; extra?: React.ReactNode }) {
   const q = useOfferings();
-  return <Container><Header titleKey={titleKey} introKey={introKey} />{extra}{q.loading ? <Loading /> : <Grid items={q.data.filter((o) => kinds.includes(o.kind))} />}</Container>;
+  const page = titleKey.split(".")[0];
+  return (
+    <Sections
+      k={page + ".sections"}
+      items={[
+        { id: "head", label: "Haut de page", fixed: true, node: <Container><Header titleKey={titleKey} introKey={introKey} />{extra}</Container> },
+        { id: "list", label: "Liste des offres", node: <Container><ShowcaseList k={page + ".list"} categories={kinds} fallback={q.loading ? <Loading /> : <Grid items={q.data.filter((o) => kinds.includes(o.kind))} />} /></Container> },
+      ]}
+    />
+  );
 }
 export function SoinsPage() {
   useSeo({ title: "Soins énergétiques et numérologie à Bailleul (Estaimpuis)", description: "Consultation avec soin énergétique 80 €, soin seul 60 €, accompagnement, généalogie et numérologie de la Métamorphose, au cabinet de Bailleul, à distance ou en visio." });

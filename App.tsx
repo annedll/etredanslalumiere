@@ -164,6 +164,7 @@ function Site() {
         logoCompact={<Logo compact />}
         footer={<Footer />}
         banner={<TopBanners />}
+        announceLink="/agenda"
         overlayHero
         preload={Object.values(chunks)}
       >

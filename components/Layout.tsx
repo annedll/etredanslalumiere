@@ -63,11 +63,6 @@ export function TopBanners() {
   return (
     <>
       {app.demo && <div className="bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs text-center py-1.5 px-4">{t("common.demo")}</div>}
-      {app.flag("home.announce.enabled") && (
-        <div className="bg-[var(--brand-accent)] text-neutral-900 text-sm text-center py-2 px-4">
-          <Link to="/agenda" className="font-medium">{app.get("home.announce.text")}</Link>
-        </div>
-      )}
     </>
   );
 }

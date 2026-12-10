@@ -20,6 +20,7 @@ const T: Record<string, Record<string, string>> = {
   fr: {
     signout: "Se déconnecter",
     more: "Plus", menu: "Menu", account: "Mon compte", signin: "Connexion", admin: "Administration", manage: "Gestion", settings: "Réglages du site",
+    menuEdit: "Menu", menuHint: "L'ordre du menu : les premiers sont dans la barre, les suivants sous « Plus ». Un onglet masqué reste accessible par son adresse.", shown: "Affiché", hidden: "Masqué", save: "Enregistrer", cancel: "Annuler", ann: "Bandeau", annTitle: "Bandeau d'annonce", annOn: "Afficher le bandeau", annText: "Texte", annLink: "Lien au clic (facultatif)", annLinkHint: "Une page du site (ex. /agenda) ou une adresse complète (https://…), qui s'ouvre alors dans un nouvel onglet.", annTone: "Couleur", annDates: "Seulement entre deux dates", annFrom: "Du", annTo: "Au", annAdd: "+ Ajouter un bandeau d'annonce",
     edit: "Modifier la page", stopEdit: "Quitter l'édition", editing: "Mode édition : touchez un texte ou une image pour le modifier.", cookies: "Gérer les cookies",
     cookieText: "Nous utilisons des cookies de mesure d'audience anonymes pour améliorer le site.", accept: "Accepter", refuse: "Refuser", privacy: "En savoir plus",
     notFound: "Page introuvable", notFoundText: "Cette page n'existe pas ou a été déplacée.", home: "Retour à l'accueil", errTitle: "Cette page n'a pas pu s'afficher",
@@ -28,6 +29,7 @@ const T: Record<string, Record<string, string>> = {
   en: {
     signout: "Sign out",
     more: "More", menu: "Menu", account: "My account", signin: "Sign in", admin: "Administration", manage: "Management", settings: "Site settings",
+    menuEdit: "Menu", menuHint: "Menu order: the first ones are in the bar, the next ones under « More ». A hidden tab stays reachable by its address.", shown: "Shown", hidden: "Hidden", save: "Save", cancel: "Cancel", ann: "Banner", annTitle: "Announcement banner", annOn: "Show the banner", annText: "Text", annLink: "Link on click (optional)", annLinkHint: "A page of the site (e.g. /agenda) or a full address (https://…), which then opens in a new tab.", annTone: "Color", annDates: "Only between two dates", annFrom: "From", annTo: "To", annAdd: "+ Add an announcement banner",
     edit: "Edit the page", stopEdit: "Stop editing", editing: "Edit mode: tap a text or an image to change it.", cookies: "Manage cookies",
     cookieText: "We use anonymous audience measurement cookies to improve the site.", accept: "Accept", refuse: "Decline", privacy: "Learn more",
     notFound: "Page not found", notFoundText: "This page does not exist or has moved.", home: "Back to home", errTitle: "This page couldn't be displayed",
@@ -36,6 +38,7 @@ const T: Record<string, Record<string, string>> = {
   nl: {
     signout: "Afmelden",
     more: "Meer", menu: "Menu", account: "Mijn account", signin: "Inloggen", admin: "Beheer", manage: "Beheer", settings: "Instellingen van de site",
+    menuEdit: "Menu", menuHint: "Volgorde van het menu: de eerste staan in de balk, de volgende onder « Meer ». Een verborgen tab blijft bereikbaar via zijn adres.", shown: "Zichtbaar", hidden: "Verborgen", save: "Opslaan", cancel: "Annuleren", ann: "Banner", annTitle: "Aankondigingsbanner", annOn: "Banner tonen", annText: "Tekst", annLink: "Link bij klik (optioneel)", annLinkHint: "Een pagina van de site (bv. /agenda) of een volledig adres (https://…), dat dan in een nieuw tabblad opent.", annTone: "Kleur", annDates: "Alleen tussen twee data", annFrom: "Van", annTo: "Tot", annAdd: "+ Aankondigingsbanner toevoegen",
     edit: "Pagina bewerken", stopEdit: "Bewerken stoppen", editing: "Bewerkingsmodus: tik op een tekst of afbeelding om ze te wijzigen.", cookies: "Cookies beheren",
     cookieText: "We gebruiken anonieme cookies voor bezoekersstatistieken om de site te verbeteren.", accept: "Aanvaarden", refuse: "Weigeren", privacy: "Meer weten",
     notFound: "Pagina niet gevonden", notFoundText: "Deze pagina bestaat niet of is verplaatst.", home: "Terug naar home", errTitle: "Deze pagina kon niet worden weergegeven",
@@ -325,10 +328,118 @@ function Header({
   );
 }
 
-function EditBar() {
+
+// ------------------------------------------------------------------ menu order and announcement banner (edited in edit mode)
+
+type MenuPlan = { order?: string[]; hidden?: string[] };
+/** The menu as the manager ordered it (« Menu » in edit mode): saved order first, new links at their place, hidden removed. */
+function applyMenu(nav: NavItem[], plan: MenuPlan | undefined, keepHidden = false) {
+  if (!plan || typeof plan !== "object") return nav;
+  const known = (plan.order ?? []).map((to) => nav.find((n) => n.to === to)).filter(Boolean) as NavItem[];
+  for (const n of nav) if (!known.includes(n)) known.splice(Math.min(nav.indexOf(n), known.length), 0, n);
+  return keepHidden ? known : known.filter((n) => !(plan.hidden ?? []).includes(n.to));
+}
+
+export type Announce = { on?: boolean; text?: string; to?: string; tone?: "accent" | "brand" | "dark" | "soft"; from?: string; until?: string };
+const TONES: Record<string, string> = { accent: "bg-[var(--brand-accent,var(--brand))] text-neutral-900", brand: "bg-[var(--brand)] text-white", dark: "bg-neutral-900 text-white", soft: "bg-[color-mix(in_srgb,var(--brand)_12%,white)] text-neutral-900" };
+/** The banner saved by the manager; before their first edit, the older keys home.announce.* (with fallbackTo as link). */
+function useAnnounce(fallbackTo?: string): Announce {
+  const { get, flag } = useContent();
+  const a = get("announce") as Announce | undefined;
+  if (a && typeof a === "object") return a;
+  return { on: flag("home.announce.enabled"), text: String(get("home.announce.text") ?? ""), to: fallbackTo, tone: "accent" };
+}
+const annShown = (a: Announce) => {
+  const d = new Date().toLocaleDateString("en-CA");
+  return Boolean(a.on && a.text?.trim() && (!a.from || d >= a.from) && (!a.until || d <= a.until));
+};
+function AnnounceBar({ a, onEdit }: { a: Announce; onEdit?: () => void }) {
+  const tr = useT();
+  const cls = cn("block px-4 py-2 text-center text-sm font-medium", TONES[a.tone ?? "accent"] ?? TONES.accent);
+  if (!annShown(a))
+    return onEdit ? <button type="button" onClick={onEdit} className="block w-full border-b border-dashed border-[var(--brand)]/50 bg-[var(--brand)]/5 px-4 py-1.5 text-center text-xs font-medium text-[var(--brand)]">{a.on && a.text ? `✎ ${tr("annTitle")} (${a.from ?? ""} → ${a.until ?? ""})` : tr("annAdd")}</button> : null;
+  if (onEdit) return <button type="button" onClick={onEdit} className={cn(cls, "w-full outline-dashed outline-2 -outline-offset-4 outline-white/60")}>✎ {a.text}</button>;
+  if (!a.to) return <p className={cls}>{a.text}</p>;
+  if (/^https?:/.test(a.to)) return <a href={a.to} target="_blank" rel="noopener" className={cn(cls, "hover:underline")}>{a.text} ↗</a>;
+  return <Link to={a.to} className={cn(cls, "hover:underline")}>{a.text} →</Link>;
+}
+function AnnounceEditor({ open, onClose, a }: { open: boolean; onClose: () => void; a: Announce }) {
+  const tr = useT();
+  const { save } = useContent();
+  const [d, setD] = useState<Announce>(a);
+  useEffect(() => {
+    if (open) setD({ tone: "accent", ...a, on: a.on ?? true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const f = "w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-neutral-900 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100";
+  return (
+    <Sheet open={open} onClose={onClose} title={tr("annTitle")}>
+      <div className="space-y-4 pb-2">
+        <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={Boolean(d.on)} onChange={(e) => setD({ ...d, on: e.target.checked })} /> {tr("annOn")}</label>
+        <label className="block space-y-1 text-sm"><span className="text-xs opacity-70">{tr("annText")}</span><input className={f} maxLength={160} value={d.text ?? ""} onChange={(e) => setD({ ...d, text: e.target.value })} /></label>
+        <label className="block space-y-1 text-sm"><span className="text-xs opacity-70">{tr("annLink")}</span><input className={f} placeholder="/agenda" value={d.to ?? ""} onChange={(e) => setD({ ...d, to: e.target.value.trim() || undefined })} /><span className="block text-xs opacity-60">{tr("annLinkHint")}</span></label>
+        <div className="space-y-1"><span className="text-xs opacity-70">{tr("annTone")}</span><div className="flex gap-2">{Object.entries(TONES).map(([k, c]) => <button key={k} type="button" aria-label={k} onClick={() => setD({ ...d, tone: k as Announce["tone"] })} className={cn("size-10 rounded-full border-2", c, (d.tone ?? "accent") === k ? "border-neutral-900 ring-2 ring-[var(--brand)] dark:border-white" : "border-white")} />)}</div></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(d.from || d.until)} onChange={(e) => setD({ ...d, from: e.target.checked ? new Date().toLocaleDateString("en-CA") : undefined, until: undefined })} /> {tr("annDates")}</label>
+        {(d.from || d.until) && (
+          <div className="flex flex-wrap gap-3 text-sm">
+            <label className="space-y-1"><span className="block text-xs opacity-70">{tr("annFrom")}</span><input type="date" className={f} value={d.from ?? ""} onChange={(e) => setD({ ...d, from: e.target.value || undefined })} /></label>
+            <label className="space-y-1"><span className="block text-xs opacity-70">{tr("annTo")}</span><input type="date" className={f} value={d.until ?? ""} onChange={(e) => setD({ ...d, until: e.target.value || undefined })} /></label>
+          </div>
+        )}
+        {d.text && <div className="overflow-hidden rounded-xl"><AnnounceBar a={{ ...d, on: true, from: undefined, until: undefined }} /></div>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{tr("cancel")}</button>
+          <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { await save("announce", d, { translated: false }); onClose(); }}>{tr("save")}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+function MenuEditor({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: NavItem[] }) {
+  const tr = useT();
+  const { get, save } = useContent();
+  const [list, setList] = useState<NavItem[]>([]);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!open) return;
+    const plan = get("nav.menu") as MenuPlan | undefined;
+    setList(applyMenu(nav, plan, true));
+    setHidden(new Set(plan?.hidden ?? []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const move = (i: number, d: number) => {
+    const l = [...list];
+    if (i + d < 0 || i + d >= l.length) return;
+    [l[i], l[i + d]] = [l[i + d], l[i]];
+    setList(l);
+  };
+  const g = "rounded-full border border-black/10 px-2.5 py-1 text-sm disabled:opacity-30 dark:border-white/15";
+  return (
+    <Sheet open={open} onClose={onClose} title={tr("menuEdit")}>
+      <div className="space-y-2 pb-2">
+        <p className="text-sm opacity-70">{tr("menuHint")}</p>
+        {list.map((n, i) => (
+          <div key={n.to} className={cn("flex items-center gap-2 rounded-2xl border border-black/10 p-2 dark:border-white/15", hidden.has(n.to) && "opacity-50")}>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{n.label} <span className="text-xs opacity-50">{n.to}</span></span>
+            <button type="button" className={g} disabled={!i} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className={g} disabled={i === list.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button type="button" className={g + " min-w-20"} onClick={() => { const h = new Set(hidden); if (h.has(n.to)) h.delete(n.to); else h.add(n.to); setHidden(h); }}>{hidden.has(n.to) ? tr("hidden") : tr("shown")}</button>
+          </div>
+        ))}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{tr("cancel")}</button>
+          <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { await save("nav.menu", { order: list.map((n) => n.to), hidden: [...hidden] }, { translated: false }); onClose(); }}>{tr("save")}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function EditBar({ nav }: { nav: NavItem[] }) {
   const tr = useT();
   const { editMode, setEditMode, lang } = useContent();
   const [style, setStyle] = useState(false);
+  const [menu, setMenu] = useState(false);
   if (!editMode) return null;
   return (
     <div className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.25rem)] z-30 mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-4 py-2 text-sm text-white shadow-lg md:top-[5.25rem]">
@@ -338,11 +449,17 @@ function EditBar() {
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22Z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="10.5" r="1" /></svg>
           {lang === "fr" ? "Style" : lang === "nl" ? "Stijl" : "Style"}
         </button>
+        {nav.length > 1 && (
+          <button type="button" onClick={() => setMenu(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
+            <Menu className="size-4" /> {tr("menuEdit")}
+          </button>
+        )}
         <button type="button" onClick={() => setEditMode(false)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
           <X className="size-4" /> {tr("stopEdit")}
         </button>
       </div>
       <StylePanel open={style} onClose={() => setStyle(false)} />
+      <MenuEditor open={menu} onClose={() => setMenu(false)} nav={nav} />
     </div>
   );
 }
@@ -565,6 +682,7 @@ export function SiteShell({
   logoCompact,
   footer,
   banner,
+  announceLink,
   children,
 }: {
   nav: NavItem[];
@@ -589,11 +707,18 @@ export function SiteShell({
   footer?: ReactNode;
   /** A strip shown under the header (announcement…). */
   banner?: ReactNode;
+  /** Link of the announcement banner kept under the older keys home.announce.* (until the manager edits it). */
+  announceLink?: string;
   children: ReactNode;
 }) {
   const tr = useT();
   const { pathname } = useLocation();
-  const { supabase } = useContent();
+  const { supabase, get, editMode } = useContent();
+  const allNav = nav;
+  nav = applyMenu(nav, get("nav.menu") as MenuPlan | undefined);
+  const ann = useAnnounce(announceLink);
+  const [annEdit, setAnnEdit] = useState(false);
+  const strip = annShown(ann) || editMode || Boolean(banner);
   usePreloadPages(preload);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -619,16 +744,18 @@ export function SiteShell({
     ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [banner]);
+  }, [banner, strip]);
   return (
     <div className="flex min-h-[100dvh] flex-col">
-      {banner && (
+      {strip && (
         <div ref={bannerRef} className="relative z-30 pt-[var(--safe-top,env(safe-area-inset-top))] md:pt-0">
+          <AnnounceBar a={ann} onEdit={editMode ? () => setAnnEdit(true) : undefined} />
           {banner}
         </div>
       )}
+      {editMode && <AnnounceEditor open={annEdit} onClose={() => setAnnEdit(false)} a={ann} />}
       <Header offset={bannerH} nav={nav} primary={primary} maxInBar={maxInBar} adminLinks={admin} accountPath={accountPath} signInPath={signInPath} logo={logo} logoCompact={logoCompact} />
-      <EditBar />
+      <EditBar nav={allNav} />
       <main
         className={cn(
           "flex-1",

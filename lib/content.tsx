@@ -1,5 +1,5 @@
 // Injected by Usin (content engine: texts, images and lists editable with the pencil, data cache, visits). Do not edit.
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
@@ -20,9 +20,9 @@ const VIEW_AS = "usin:view-as";
 const TIMEOUT = 8000;
 
 const UI: Record<string, Record<string, string>> = {
-  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", sections: "Sections de la page", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Masquez une section ou changez l'ordre : rien n'est supprimé, tout peut être réaffiché.", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
-  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", sections: "Page sections", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
-  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", sections: "Secties van de pagina", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
+  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", sections: "Sections de la page", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates ou ajoutez vos propres sections. Les sections d'origine ne se suppriment pas : masquez-les.", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
+  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", sections: "Page sections", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
+  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", sections: "Secties van de pagina", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
   de: { save: "Speichern", cancel: "Abbrechen", image: "Bild ändern", list: "Liste bearbeiten", add: "Hinzufügen", remove: "Entfernen", up: "Nach oben", down: "Nach unten", empty: "Text schreiben", bg: "Hintergrund des Abschnitts", bgPick: "Bild wählen", bgStrength: "Intensität", bgNone: "Hintergrund entfernen", bgHint: "Je geringer die Intensität, desto blasser das Bild und desto besser lesbar der Text.", sections: "Abschnitte der Seite", shown: "Sichtbar", hiddenS: "Ausgeblendet", fixedS: "Immer oben", sectionsHint: "Blenden Sie einen Abschnitt aus oder ändern Sie die Reihenfolge: nichts wird gelöscht, alles kann wieder angezeigt werden.", style: "Stil der Website", colorMain: "Hauptfarbe", colorAccent: "Akzentfarbe", fontTitle: "Schrift der Ziertitel", fontText: "Textschrift", reset: "Zurück zum ursprünglichen Stil" },
   es: { save: "Guardar", cancel: "Cancelar", image: "Cambiar imagen", list: "Editar lista", add: "Añadir", remove: "Quitar", up: "Subir", down: "Bajar", empty: "Texto por escribir", bg: "Fondo de la sección", bgPick: "Elegir una imagen", bgStrength: "Intensidad", bgNone: "Quitar el fondo", bgHint: "Cuanto más baja la intensidad, más pálida la imagen y más legible el texto.", sections: "Secciones de la página", shown: "Visible", hiddenS: "Oculta", fixedS: "Siempre arriba", sectionsHint: "Oculte una sección o cambie el orden: nada se borra, todo puede volver a mostrarse.", style: "Estilo del sitio", colorMain: "Color principal", colorAccent: "Color de acento", fontTitle: "Fuente de los títulos decorativos", fontText: "Fuente del texto", reset: "Volver al estilo original" },
 };
@@ -939,6 +939,14 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
 }
 
 /** Photo search for the image editor (Unsplash through Usin), for the admins of a published app. */
+/** Choose / crop / upload an image (own photo or stock photos), for the socle pieces that store an image address. */
+export function ImagePicker({ open, onClose, aspect = 4 / 3, title, onPicked }: { open: boolean; onClose: () => void; aspect?: number; title: string; onPicked: (url: string) => void }) {
+  const { supabase } = useContentSoft();
+  const photos = usePhotoSearch();
+  if (!supabase || !open) return null;
+  return createPortal(<ImageEditor open={open} onClose={onClose} aspect={aspect} title={title} {...photos} onSave={async ({ blob }) => onPicked(await uploadImage(supabase, blob))} />, document.body);
+}
+
 function usePhotoSearch() {
   const { supabase, lang } = useContentSoft();
   return makePhotoSearch(supabase, lang);
@@ -1117,32 +1125,49 @@ export function SectionBackground({ k }: { k: string }) {
 
 export type PageSection = { id: string; label: string; node: ReactNode; fixed?: boolean };
 
+// The bricks (./blocks): loaded only when a page has added sections or the manager edits (no weight for the others).
+const BlockView = lazy(() => import("./blocks").then((m) => ({ default: m.BlockView })));
+const BlockStudio = lazy(() => import("./blocks").then((m) => ({ default: m.BlockStudio })));
+type SavedBlock = { id: string; type: string; layout: string; title?: string; [k: string]: unknown };
+type When = { from?: string; to?: string };
+type Plan = { order?: string[]; hidden?: string[]; custom?: Record<string, SavedBlock>; when?: Record<string, When> };
+const today = () => new Date().toLocaleDateString("en-CA");
+const activeOn = (w?: When) => !w || ((!w.from || today() >= w.from) && (!w.to || today() <= w.to));
+
 /**
- * The sections of a page, which an admin can hide or reorder in edit mode (« Sections de la page »). By default: the
- * order and sections given, all shown; a fixed section (the top of the page) never moves nor hides; a section added
- * later appears at its place. <Sections k="home.sections" items={[{ id: "hero", label: "Haut de page", node: <Hero />, fixed: true }, …]} />
+ * The sections of a page, managed by an admin in edit mode (« Sections de la page »): order, hidden, dates (shown only
+ * between two days, e.g. gift cards for the holidays, then hidden by itself and kept), and sections of their own
+ * (bricks of ./blocks: text and image, chosen services, reviews, upcoming dates, highlight, videos, partners…),
+ * added, edited, duplicated or deleted. A fixed section (the top of the page) never moves nor hides; a section of the
+ * code added later appears at its place. <Sections k="home.sections" items={[{ id: "hero", label: "Haut de page", node: <Hero />, fixed: true }, …]} />
  */
 export function Sections({ k, items }: { k: string; items: PageSection[] }) {
   const { get, save, editMode, lang } = useContent();
   const [open, setOpen] = useState(false);
-  const saved = get(k) as { order?: string[]; hidden?: string[] } | undefined;
-  const plan = (o: { order?: string[]; hidden?: string[] } | undefined) => {
+  const [studio, setStudio] = useState<{ id: string | null } | null>(null);
+  const [datesOf, setDatesOf] = useState<string | null>(null);
+  const raw = get(k) as Plan | undefined;
+  const saved: Plan = raw && typeof raw === "object" ? raw : {};
+  const plan = (o: Plan) => {
+    const custom = o.custom ?? {};
+    const mine: PageSection[] = Object.values(custom).map((b) => ({ id: b.id, label: String(b.title || b.type), node: null }));
     const fixed = items.filter((i) => i.fixed);
-    const movable = items.filter((i) => !i.fixed);
-    const known = (o?.order ?? []).map((id) => movable.find((i) => i.id === id)).filter(Boolean) as PageSection[];
-    // A section the saved order doesn't know yet goes back next to the one it follows in the code.
+    const movable = [...items.filter((i) => !i.fixed), ...mine];
+    const known = (o.order ?? []).map((id) => movable.find((i) => i.id === id)).filter(Boolean) as PageSection[];
+    // A section the saved order doesn't know yet goes back next to the one it follows in the code (an added one: at the end).
     for (const item of movable) if (!known.includes(item)) {
       const before = movable[movable.indexOf(item) - 1];
-      known.splice(before ? known.indexOf(before) + 1 : 0, 0, item);
+      known.splice(before && known.includes(before) ? known.indexOf(before) + 1 : custom[item.id] ? known.length : 0, 0, item);
     }
-    return { list: [...fixed, ...known], hidden: new Set(o?.hidden ?? []) };
+    return { list: [...fixed, ...known], hidden: new Set(o.hidden ?? []), custom, when: { ...(o.when ?? {}) } };
   };
-  const current = plan(saved && typeof saved === "object" ? saved : undefined);
+  const current = plan(saved);
   const [draft, setDraft] = useState(current);
   useEffect(() => {
-    if (open) setDraft(plan(saved && typeof saved === "object" ? saved : undefined));
+    if (open) setDraft(plan(saved));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  const persist = (d: typeof draft) => save(k, { order: d.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...d.hidden], custom: d.custom, when: d.when }, { translated: false });
   const move = (i: number, d: number) => {
     const list = [...draft.list];
     const j = i + d;
@@ -1156,12 +1181,28 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     else hidden.add(id);
     setDraft({ ...draft, hidden });
   };
-  const ghost = "rounded-full border border-black/10 px-2 py-1 text-sm disabled:opacity-30 dark:border-white/15";
+  const label = (i: PageSection) => (draft.custom[i.id] ? String(draft.custom[i.id].title || i.label) : i.label);
+  const status = (id: string, w = draft.when[id]) => (!w || activeOn(w) ? null : w.from && today() < w.from ? ui(lang, "soonS") : ui(lang, "pastS"));
+  const ghost = "rounded-full border border-black/10 px-2.5 py-1 text-sm disabled:opacity-30 dark:border-white/15";
+  const editBlock = (id: string | null) => {
+    // From the page itself: the plan saved; from the list: the draft being edited.
+    if (!open) setDraft(plan(saved));
+    setStudio({ id });
+  };
+  const studioBase = open ? draft : current;
   return (
     <>
-      {current.list.filter((i) => i.fixed || !current.hidden.has(i.id)).map((i) => (
-        <Fragment key={i.id}>{i.node}</Fragment>
-      ))}
+      {current.list
+        .filter((i) => i.fixed || (!current.hidden.has(i.id) && activeOn(current.when[i.id])))
+        .map((i) =>
+          current.custom[i.id] ? (
+            <Suspense key={i.id} fallback={null}>
+              <BlockView block={current.custom[i.id] as never} onEdit={editMode ? () => editBlock(i.id) : undefined} />
+            </Suspense>
+          ) : (
+            <Fragment key={i.id}>{i.node}</Fragment>
+          ),
+        )}
       {editMode && (
         <button
           type="button"
@@ -1175,37 +1216,91 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
         <Sheet open={open} onClose={() => setOpen(false)} title={ui(lang, "sections")}>
           <div className="space-y-3 pb-2">
             <p className="text-sm opacity-70">{ui(lang, "sectionsHint")}</p>
-            {draft.list.map((item, i) => (
-              <div key={item.id} className={"flex items-center gap-2 rounded-2xl border border-black/10 p-2 dark:border-white/15 " + (draft.hidden.has(item.id) ? "opacity-50" : "")}>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.label}</span>
-                {item.fixed ? (
-                  <span className="text-xs opacity-60">{ui(lang, "fixedS")}</span>
-                ) : (
-                  <>
-                    <button type="button" className={ghost} aria-label={ui(lang, "up")} disabled={i === 0 || draft.list[i - 1].fixed} onClick={() => move(i, -1)}>↑</button>
-                    <button type="button" className={ghost} aria-label={ui(lang, "down")} disabled={i === draft.list.length - 1} onClick={() => move(i, 1)}>↓</button>
-                    <button type="button" className={ghost + " min-w-24"} onClick={() => toggle(item.id)}>
-                      {draft.hidden.has(item.id) ? ui(lang, "hiddenS") : ui(lang, "shown")}
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
+            {draft.list.map((item, i) => {
+              const mine = Boolean(draft.custom[item.id]);
+              const st = status(item.id);
+              const w = draft.when[item.id];
+              return (
+                <div key={item.id} className={"space-y-2 rounded-2xl border border-black/10 p-2 dark:border-white/15 " + (draft.hidden.has(item.id) || st ? "opacity-60" : "")}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                      {label(item)}
+                      {mine && <span className="ml-2 rounded-full bg-[var(--brand,#111)]/10 px-2 py-0.5 text-xs text-[var(--brand,#111)]">{ui(lang, "mineS")}</span>}
+                      {st && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">{st}</span>}
+                    </span>
+                    {item.fixed ? (
+                      <span className="text-xs opacity-60">{ui(lang, "fixedS")}</span>
+                    ) : (
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <button type="button" className={ghost} aria-label={ui(lang, "up")} disabled={i === 0 || draft.list[i - 1].fixed} onClick={() => move(i, -1)}>↑</button>
+                        <button type="button" className={ghost} aria-label={ui(lang, "down")} disabled={i === draft.list.length - 1} onClick={() => move(i, 1)}>↓</button>
+                        <button type="button" className={ghost + " min-w-24"} onClick={() => toggle(item.id)}>{draft.hidden.has(item.id) ? ui(lang, "hiddenS") : ui(lang, "shown")}</button>
+                        <button type="button" className={ghost + (w ? " border-[var(--brand,#111)]" : "")} onClick={() => setDatesOf(datesOf === item.id ? null : item.id)}>{ui(lang, "datesS")}</button>
+                        {mine && <button type="button" className={ghost} onClick={() => editBlock(item.id)}>{ui(lang, "editS")}</button>}
+                        {mine && (
+                          <button type="button" className={ghost} onClick={() => {
+                            const id = "b" + Math.random().toString(36).slice(2, 9);
+                            const list = [...draft.list];
+                            list.splice(i + 1, 0, { id, label: item.label, node: null });
+                            setDraft({ ...draft, list, custom: { ...draft.custom, [id]: { ...draft.custom[item.id], id } }, when: w ? { ...draft.when, [id]: w } : draft.when });
+                          }}>{ui(lang, "dupS")}</button>
+                        )}
+                        {mine && (
+                          <button type="button" className={ghost + " text-red-600"} onClick={() => {
+                            if (!window.confirm(ui(lang, "delAsk").replace("{x}", label(item)))) return;
+                            const custom = { ...draft.custom };
+                            delete custom[item.id];
+                            const when = { ...draft.when };
+                            delete when[item.id];
+                            setDraft({ ...draft, list: draft.list.filter((x) => x.id !== item.id), custom, when });
+                          }}>{ui(lang, "delS")}</button>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {datesOf === item.id && !item.fixed && (
+                    <div className="flex flex-wrap items-end gap-2 px-1 pb-1 text-sm">
+                      <button type="button" className={ghost + (!w ? " bg-[var(--brand,#111)] text-white" : "")} onClick={() => { const when = { ...draft.when }; delete when[item.id]; setDraft({ ...draft, when }); }}>{ui(lang, "alwaysS")}</button>
+                      <label className="space-y-1"><span className="block text-xs opacity-70">{ui(lang, "fromS")}</span><input type="date" className={field} value={w?.from ?? ""} onChange={(e) => setDraft({ ...draft, when: { ...draft.when, [item.id]: { ...w, from: e.target.value || undefined } } })} /></label>
+                      <label className="space-y-1"><span className="block text-xs opacity-70">{ui(lang, "toS")}</span><input type="date" className={field} value={w?.to ?? ""} onChange={(e) => setDraft({ ...draft, when: { ...draft.when, [item.id]: { ...w, to: e.target.value || undefined } } })} /></label>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <button type="button" className="w-full rounded-2xl border-2 border-dashed border-[var(--brand,#111)]/50 px-4 py-3 text-sm font-semibold text-[var(--brand,#111)]" onClick={() => setStudio({ id: null })}>
+              + {ui(lang, "addS")}
+            </button>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => setOpen(false)}>{ui(lang, "cancel")}</button>
-              <button
-                type="button"
-                className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white"
-                onClick={async () => {
-                  await save(k, { order: draft.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...draft.hidden] }, { translated: false });
-                  setOpen(false);
-                }}
-              >
+              <button type="button" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { await persist(draft); setOpen(false); }}>
                 {ui(lang, "save")}
               </button>
             </div>
           </div>
         </Sheet>
+      )}
+      {editMode && studio && (
+        <Suspense fallback={null}>
+          <BlockStudio
+            open
+            block={studio.id ? (studioBase.custom[studio.id] as never) : null}
+            when={studio.id ? studioBase.when[studio.id] : undefined}
+            onClose={() => setStudio(null)}
+            onSave={async (b, w) => {
+              const base = studioBase;
+              const isNew = !base.custom[b.id];
+              const when = { ...base.when };
+              if (w) when[b.id] = w;
+              else delete when[b.id];
+              const next = { ...base, list: isNew ? [...base.list, { id: b.id, label: String(b.title || b.type), node: null }] : base.list, custom: { ...base.custom, [b.id]: b as unknown as SavedBlock }, when };
+              setDraft(next);
+              // Edited from the page: saved at once. From the list: saved with the list (« Enregistrer »).
+              if (!open) await persist(next);
+              setStudio(null);
+            }}
+          />
+        </Suspense>
       )}
     </>
   );
