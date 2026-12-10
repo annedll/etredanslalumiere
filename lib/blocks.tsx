@@ -1643,7 +1643,7 @@ const VIEWS: Record<BlockType, (p: { b: Block; dark: boolean }) => ReactNode> = 
 const FULL: Partial<Record<BlockType, string[]>> = { embed: ["full"] };
 
 /** One brick on the page (with « Modifier cette section » in edit mode). */
-export function BlockView({ block, onEdit }: { block: Block; onEdit?: () => void }) {
+export function BlockView({ block, onEdit, preview }: { block: Block; onEdit?: () => void; /** Thumbnail: no edit marks. */ preview?: boolean }) {
   const { lang, editMode } = useContent();
   const t = useW();
   const b = localized(block, lang);
@@ -1673,11 +1673,11 @@ export function BlockView({ block, onEdit }: { block: Block; onEdit?: () => void
       </>
     );
   return (
-    <div ref={ref} className={cx("relative", editMode && "outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/40")} style={titleFont ? ({ "--font-title": titleFont } as CSSProperties) : undefined}>
+    <div ref={ref} data-empty={empty || undefined} className={cx("relative", editMode && !preview && "outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/40")} style={titleFont ? ({ "--font-title": titleFont } as CSSProperties) : undefined}>
       <Frame b={b} full={FULL[b.type]?.includes(b.layout)}>
         <View b={b} dark={dark} />
       </Frame>
-      {editMode && empty && <p className="mx-auto -mt-10 mb-6 max-w-xl rounded-xl bg-amber-500/15 p-3 text-center text-sm">{t("noData")}</p>}
+      {editMode && empty && !preview && <p className="mx-auto -mt-10 mb-6 max-w-xl rounded-xl bg-amber-500/15 p-3 text-center text-sm">{t("noData")}</p>}
       {editMode && onEdit && (
         <button type="button" onClick={onEdit} className="absolute right-3 top-3 z-20 rounded-full bg-[var(--brand,#111)] px-3 py-1.5 text-xs font-medium text-white shadow">
           ✎ {t("edit")}
@@ -1707,6 +1707,49 @@ export function ShowcaseList({ k, categories, fallback }: { k: string; categorie
         </div>
       )}
       {layout ? <div className="-mx-4 sm:-mx-6 [&>section]:py-0"><Frame b={block}><ServicesBlock b={block} dark={false} /></Frame></div> : fallback}
+    </div>
+  );
+}
+
+
+/**
+ * A real thumbnail of a layout: the brick itself (the site's colors, fonts and data), drawn small. Rendered only once
+ * visible (the list stays fast on a phone); the floating button keeps its drawing.
+ */
+function LivePreview({ block, fallback, h = "h-32" }: { block: Block; fallback: string; h?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const [blank, setBlank] = useState(false);
+  // Nothing to show yet (no reviews, no dates…): the drawing instead of an empty frame.
+  useEffect(() => {
+    if (!seen) return;
+    const id = setTimeout(() => setBlank(Boolean(ref.current?.querySelector("[data-empty]"))), 1500);
+    return () => clearTimeout(id);
+  }, [seen]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { rootMargin: "200px" });
+    io.observe(el);
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    setW(el.clientWidth);
+    return () => {
+      io.disconnect();
+      ro.disconnect();
+    };
+  }, []);
+  const base = 1100;
+  return (
+    <div ref={ref} aria-hidden className={cx("pointer-events-none relative w-full select-none overflow-hidden rounded-xl bg-white ring-1 ring-black/5 dark:bg-neutral-900", h)}>
+      {block.type === "float" || !seen || !w || blank ? (
+        <div className="p-2"><Sketch s={fallback} /></div>
+      ) : (
+        <div className="absolute left-0 top-0 origin-top-left" style={{ width: base, transform: `scale(${w / base})` }} inert>
+          <BlockView block={{ ...block, space: "s" }} preview />
+        </div>
+      )}
     </div>
   );
 }
@@ -1916,7 +1959,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
             const first = c.layouts.find((l) => l.styles.includes(style)) ?? c.layouts[0];
             return (
               <button key={c.type} type="button" onClick={() => setB({ id: "b" + Math.random().toString(36).slice(2, 9), type: c.type, layout: first.id, space: "m", ...c.make() } as Block)} className="flex items-center gap-3 rounded-2xl border border-black/10 p-3 text-left transition hover:border-[var(--brand)] dark:border-white/15">
-                <span className="w-20 shrink-0"><Sketch s={first.sketch} /></span>
+                <span className="w-28 shrink-0"><LivePreview block={{ id: "p-" + c.type, type: c.type, layout: first.id, ...c.make() } as Block} fallback={first.sketch} h="h-20" /></span>
                 <span><span className="block font-semibold">{t("t_" + c.type)}</span><span className="block text-sm opacity-70">{t("d_" + c.type)}</span></span>
               </button>
             );
@@ -1939,7 +1982,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {shown.map((l) => (
               <button key={l.id} type="button" onClick={() => set({ layout: l.id })} aria-pressed={b.layout === l.id} className={cx("space-y-2 rounded-2xl border p-2.5 text-left text-xs transition", b.layout === l.id ? "border-[var(--brand)] ring-2 ring-[var(--brand)]" : "border-black/10 dark:border-white/15")}>
-                <Sketch s={l.sketch} />
+                {l.id === "original" ? <Sketch s={l.sketch} /> : <LivePreview block={{ ...b, id: "p-" + l.id, layout: l.id }} fallback={l.sketch} />}
                 <span className="block font-medium leading-snug">{l.label}</span>
               </button>
             ))}
