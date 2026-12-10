@@ -2,13 +2,14 @@
 // times, the customer's bookings, the manager's agenda). Do not edit. Its tables (usin_*) are installed by Usin.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
+import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, FolderTree, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
 import { useContent, useData, invalidate, useContact } from "./content";
 import { AgendaCalendar, CrudTable, WeeklyPlanner, SectionTitle, type AdminSection, type CalendarEvent } from "./admin";
 import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
 import { notify, scheduleReminder } from "./notify";
 import { AddToCalendar, scheduleReviewRequest, WaitlistButton, releaseWaitlist } from "./engage";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
+import { useSeo } from "./seo";
 import { startCheckout } from "./payments";
 import { GiftCodeField } from "./gift";
 
@@ -103,6 +104,34 @@ export function useServices() {
     const list = ((data ?? []) as BookingService[]).map((s) => ({ ...s, prices: [...(s.prices ?? [])].sort((a, b) => a.sort_order - b.sort_order || a.amount_cents - b.amount_cents) }));
     return { data: list, error };
   });
+}
+
+export type BookingCategory = {
+  id: string; key: string; slug: string; old_slugs: string[]; label: string; intro: string | null; image_url: string | null; path: string | null;
+  seo_title: string | null; seo_description: string | null; is_published: boolean; sort_order: number;
+};
+
+/** The categories managed in « Catégories » (sorted): renamed, hidden or added by the manager, never written in the code. */
+export function useCategories() {
+  const { supabase } = useContent();
+  return useData<BookingCategory[]>("booking:categories", async () => {
+    if (!supabase) return { data: [], error: null };
+    const { data } = await supabase.from("usin_service_categories").select("*").order("sort_order").order("label");
+    return { data: data ?? [], error: null };
+  });
+}
+
+/** Address of a category page: its own page (path, e.g. /soins) or the automatic one (base/slug). */
+export const categoryUrl = (c: Pick<BookingCategory, "path" | "slug">, base = "/prestations") => c.path || `${base}/${c.slug}`;
+/** Address of a service page: under its category (so renaming or moving keeps one clear address per service). */
+export function serviceUrl(s: Pick<BookingService, "slug" | "id" | "category">, categories: BookingCategory[] = [], base = "/prestations") {
+  const c = categories.find((x) => x.key === s.category);
+  return `${c ? categoryUrl(c, base) : base}/${s.slug || s.id}`;
+}
+/** Links for a menu: the published categories, in their order (a category added in Gestion appears by itself). */
+export function useCategoryLinks(base = "/prestations") {
+  const cats = useCategories();
+  return (cats.data ?? []).filter((c) => c.is_published).map((c) => ({ label: c.label, to: categoryUrl(c, base), key: c.key }));
 }
 
 /** Same plan as the database (usin_bk_plan): first payment, then the balance spread until N days before the date. */
@@ -601,10 +630,12 @@ const fromPrice = (s: BookingService) => {
  * Services of one or several categories as cards (photo, summary, duration, price « à partir de »), each opening its page.
  * <ServiceList category="soin" path={(s) => "/soins/" + s.slug} />
  */
-export function ServiceList({ category, path = (s) => "/prestations/" + (s.slug || s.id), limit = 50 }: { category?: string | string[]; path?: (s: BookingService) => string; limit?: number }) {
+export function ServiceList({ category, path, limit = 50, base = "/prestations" }: { category?: string | string[]; path?: (s: BookingService) => string; limit?: number; base?: string }) {
   const t = useT();
   const { lang } = useContent();
   const services = useServices();
+  const categories = useCategories();
+  const hrefOf = path ?? ((s: BookingService) => serviceUrl(s, categories.data ?? [], base));
   const cats = category === undefined ? null : Array.isArray(category) ? category : [category];
   const list = (services.data ?? []).filter((s) => s.is_published && (!cats || cats.includes(s.category ?? ""))).slice(0, limit);
   if (services.loading) return <Skeleton className="h-48" />;
@@ -612,7 +643,7 @@ export function ServiceList({ category, path = (s) => "/prestations/" + (s.slug 
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {list.map((s) => (
-        <a key={s.id} href={path(s)} className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white transition hover:shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
+        <a key={s.id} href={hrefOf(s)} className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white transition hover:shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
           {s.image_url && <img src={s.image_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" />}
           <div className="flex flex-1 flex-col gap-2 p-5">
             <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{s.title}</p>
@@ -636,19 +667,24 @@ export function ServiceList({ category, path = (s) => "/prestations/" + (s.slug 
  * The page of one service: photo, text, prices, how / where, next dates (groups) or « Réserver », and « Me prévenir des
  * prochaines dates » when none is planned. <Route path="/prestations/:slug" element={<ServicePage />} />
  */
-export function ServicePage({ slug: given, bookPath = "/reserver" }: { slug?: string; bookPath?: string }) {
+export function ServicePage({ slug: given, bookPath = "/reserver", base = "/prestations" }: { slug?: string; bookPath?: string; base?: string }) {
   const t = useT();
   const { supabase, lang } = useContent();
   const params = useParams();
   const slug = given ?? params.slug ?? "";
   const services = useServices();
+  const categories = useCategories();
   const s = (services.data ?? []).find((x) => x.slug === slug || x.id === slug);
+  useSeo({ title: s?.title, description: (s?.summary || s?.body || "").replace(/\s+/g, " ").slice(0, 160) || undefined });
   const dates = useData<OpenSlot[]>(`booking:dates:${s?.id ?? ""}`, async () => {
     if (!supabase || !s || s.kind !== "session") return { data: [], error: null };
     return supabase.rpc("usin_open_slots", { p_from: new Date().toISOString(), p_to: new Date(Date.now() + 365 * 86400e3).toISOString(), p_service: s.id });
   });
-  if (services.loading) return <Skeleton className="h-96" />;
-  if (!s) return <EmptyState title={t("noSlot")} action={<ButtonLink to={bookPath}>{t("book")}</ButtonLink>} />;
+  if (services.loading || categories.loading) return <Skeleton className="h-96" />;
+  if (!s || !s.is_published) return <EmptyState title={t("noSlot")} action={<ButtonLink to={bookPath}>{t("book")}</ButtonLink>} />;
+  // A service moved to another category, or a category given a new address: the old address leads to the right page.
+  const right = serviceUrl(s, categories.data ?? [], base);
+  if (params.category !== undefined && typeof window !== "undefined" && window.location.pathname !== right) return <Navigate to={right} replace />;
   const book = `${bookPath}?prestation=${encodeURIComponent(s.slug || s.id)}`;
   const upcoming = (dates.data ?? []).filter((d) => d.service_id === s.id);
   return (
@@ -735,6 +771,34 @@ export function ServicePage({ slug: given, bookPath = "/reserver" }: { slug?: st
           </Card>
         )}
       </aside>
+    </div>
+  );
+}
+
+/**
+ * Page of a category (automatic): title, introduction, its services. A former address (category renamed) redirects
+ * to the new one; a hidden or deleted category shows a clear message instead of an empty page.
+ * <Route path="/prestations/:category" element={<CategoryPage />} /> and <Route path="/prestations/:category/:slug" element={<ServicePage />} />
+ */
+export function CategoryPage({ base = "/prestations" }: { base?: string }) {
+  const t = useT();
+  const { category = "" } = useParams();
+  const cats = useCategories();
+  const c = (cats.data ?? []).find((x) => x.slug === category) ?? (cats.data ?? []).find((x) => x.old_slugs?.includes(category));
+  useSeo({ title: c ? c.seo_title || c.label : undefined, description: c ? (c.seo_description || c.intro || "").replace(/\s+/g, " ").slice(0, 160) || undefined : undefined, noindex: Boolean(c && !c.is_published) });
+  if (cats.loading) return <Skeleton className="h-96" />;
+  if (!c || !c.is_published) return <EmptyState title={t("noDates")} action={<ButtonLink to={base}>{t("more")}</ButtonLink>} />;
+  if (c.slug !== category || (c.path && c.path !== `${base}/${category}`)) return <Navigate to={categoryUrl(c, base)} replace />;
+  return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2">
+        <div className="space-y-3">
+          <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{c.label}</h1>
+          {c.intro && <p className="whitespace-pre-line text-lg text-neutral-700 dark:text-neutral-300">{c.intro}</p>}
+        </div>
+        {c.image_url && <img src={c.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
+      </div>
+      <ServiceList category={c.key} base={base} />
     </div>
   );
 }
@@ -1309,7 +1373,9 @@ export function BookingList() {
 }
 
 /** Manager's services and prices (deposit and instalments per price). */
-export function BookingServices({ categories }: { categories?: { value: string; label: string }[] } = {}) {
+export function BookingServices({ categories: given }: { categories?: { value: string; label: string }[] } = {}) {
+  const cats = useCategories();
+  const categories = given ?? (cats.data ?? []).map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
   const services = useServices();
   const options = (services.data ?? []).map((s) => ({ value: s.id, label: s.title }));
   return (
@@ -1323,9 +1389,7 @@ export function BookingServices({ categories }: { categories?: { value: string; 
         defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
         columns={[
           { key: "title", label: "Nom", required: true, list: true },
-          categories?.length
-            ? { key: "category", label: "Catégorie", type: "select", list: true, options: categories }
-            : { key: "category", label: "Catégorie", hint: "Pour regrouper (ex. Soins, Formations, Ateliers)" },
+          { key: "category", label: "Catégorie", type: "select", list: true, options: categories, hint: "Gérez la liste dans « Catégories »" },
           { key: "kind", label: "Type", type: "select", list: true, options: [{ value: "appointment", label: "Rendez-vous" }, { value: "session", label: "Groupe (places)" }] },
           { key: "duration_min", label: "Durée (minutes)", type: "number", list: true },
           { key: "slug", label: "Adresse", type: "slug" },
@@ -1363,6 +1427,34 @@ export function BookingServices({ categories }: { categories?: { value: string; 
 }
 
 const orDefault = (v: unknown, d: string) => (v === undefined || v === null || v === "" ? d : String(v));
+
+/**
+ * Categories (« Soins », « Formations »…): added, renamed, reordered or hidden by the manager. A new address keeps the
+ * former one (redirect, nothing lost on Google); a category still holding services cannot be deleted (hide it instead).
+ */
+export function BookingCategories() {
+  return (
+    <CrudTable
+      table="usin_service_categories"
+      title="Catégories"
+      hint="Regroupez vos prestations selon votre activité. Chaque catégorie a sa page (et apparaît dans le menu quand le site en affiche). Changer l'adresse garde l'ancienne qui redirige ; pour retirer une catégorie qui a des prestations, masquez-la ou déplacez d'abord ses prestations."
+      orderBy="sort_order"
+      ascending
+      defaults={{ is_published: true }}
+      columns={[
+        { key: "label", label: "Nom", required: true, list: true },
+        { key: "slug", label: "Adresse de la page", type: "slug", from: "label", required: true, hint: "Ex. soins-energetiques" },
+        { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
+        { key: "intro", label: "Texte d'introduction", type: "textarea" },
+        { key: "image_url", label: "Photo", type: "image" },
+        { key: "seo_title", label: "Titre dans Google", hint: "Vide = le nom. Idéal : activité + ville, 60 caractères au plus" },
+        { key: "seo_description", label: "Description dans Google", type: "textarea", hint: "120 à 160 caractères" },
+        { key: "path", label: "Page du site (avancé)", hint: "Vide = page automatique. Ex. /soins si le site a déjà sa propre page" },
+        { key: "sort_order", label: "Ordre", type: "number" },
+      ]}
+    />
+  );
+}
 
 /** Manager's booking settings: payment on site / online, default deposit, balance deadline, cancellation delay. */
 export function BookingSettings() {
@@ -1423,6 +1515,7 @@ export function bookingSections(group = "Réservations"): AdminSection[] {
     { id: "agenda", label: "Agenda", icon: <CalendarDays className="size-4" />, element: <BookingAgenda />, group },
     { id: "reservations", label: "Réservations", icon: <ListChecks className="size-4" />, element: <BookingList />, group },
     { id: "prestations", label: "Prestations et tarifs", icon: <Sparkles className="size-4" />, element: <BookingServices />, group },
+    { id: "categories", label: "Catégories", icon: <FolderTree className="size-4" />, element: <BookingCategories />, group },
     { id: "reglages-reservations", label: "Réglages", icon: <Settings2 className="size-4" />, element: <BookingSettings />, group },
   ];
 }

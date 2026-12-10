@@ -12,7 +12,7 @@ import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, Weekly
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
-import { BookingServices } from "../lib/booking";
+import { BookingServices, BookingCategories } from "../lib/booking";
 
 type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
 
@@ -209,7 +209,7 @@ function Content() {
 
 function Offers() {
   // Prestations et tarifs du bloc Réservation, avec les catégories du site.
-  return <BookingServices categories={KINDS.map(([value, label]) => ({ value, label }))} />;
+  return <div className="space-y-10"><BookingServices /><BookingCategories /></div>;
 }
 
 /** Places of the agenda: the site's address first, then those added in « Lieux ». */

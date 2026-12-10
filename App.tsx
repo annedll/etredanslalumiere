@@ -13,6 +13,7 @@ import { SiteShell, NotFound } from "./lib/shell";
 import { AuthPage, ResetPasswordPage, RequireAuth } from "./lib/auth";
 import { ReviewForm, Reviews } from "./lib/engage";
 import { GiftPage, GiftCardPage } from "./lib/gift";
+import { CategoryPage, useCategories, categoryUrl } from "./lib/booking";
 import { Editable as TextBlock } from "./lib/content";
 import { useOfferings, useApp } from "./lib/data";
 import { DEFAULT_SETTINGS } from "./lib/defaults";
@@ -132,8 +133,16 @@ function Site() {
     l.href = "https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap";
     document.head.appendChild(l);
   }, []);
+  // Les catégories (Réglages → Catégories) décident du menu : un nom changé y suit, une catégorie masquée en sort,
+  // une nouvelle catégorie y apparaît avec sa page.
+  const cats = useCategories().data ?? [];
+  const catOf = (to: string) => cats.filter((c) => c.path === to);
+  const shown = (to: string) => !catOf(to).length || catOf(to).some((c) => c.is_published);
+  const labelOf = (to: string, k: string) => catOf(to).find((c) => c.is_published)?.label ?? t(k);
+  const extraCats = cats.filter((c) => c.is_published && !c.path).map((c) => ({ to: categoryUrl(c), label: c.label, icon: <Sparkles /> }));
   const nav = [
-    ...MAIN.map(([to, k]) => ({ to, label: t(k) })),
+    ...MAIN.filter(([to]) => shown(to)).map(([to, k]) => ({ to, label: labelOf(to, k) })),
+    ...extraCats,
     ...EXTRA.filter(([to]) => !MAIN.some(([m]) => m === to)).map(([to, k, d, Icon]) => ({ to, label: t(k), description: t(d), icon: <Icon /> })),
   ];
   const tabs = [
@@ -168,6 +177,8 @@ function Site() {
           <Route path="/formations/:slug" element={<OfferDetailPage />} />
           <Route path="/ateliers" element={<AteliersPage />} />
           <Route path="/ateliers/:slug" element={<OfferDetailPage />} />
+          <Route path="/prestations/:category" element={<Container className="py-10 sm:py-14"><CategoryPage /></Container>} />
+          <Route path="/prestations/:category/:slug" element={<OfferDetailPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<PostPage />} />

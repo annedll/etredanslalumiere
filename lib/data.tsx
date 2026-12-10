@@ -89,10 +89,10 @@ const sortPrices = (o: any) => ({ ...o, prices: [...(o.prices || [])].sort((a: a
 const MODE_BACK: Record<string, string> = { onsite: "cabinet", online: "visio", distance: "distance", home: "domicile" };
 const toOffering = (s: any) =>
   s && "duration_min" in s
-    ? { ...s, kind: s.category || (s.kind === "session" ? "atelier" : "soin"), modes: (s.modes || []).map((m: string) => MODE_BACK[m] || m), is_bookable_slot: s.kind === "appointment" }
+    ? { ...s, kind: s.category || (s.kind === "session" ? "atelier" : "soin"), base: s.cat ? s.cat.path || "/prestations/" + s.cat.slug : undefined, modes: (s.modes || []).map((m: string) => MODE_BACK[m] || m), is_bookable_slot: s.kind === "appointment" }
     : s;
 export function useOfferings() {
-  const q = useQuery<Offering[]>(() => supabase.from("usin_services").select("*, prices:usin_service_prices(*)").eq("is_published", true).order("sort_order"), DEFAULT_OFFERINGS);
+  const q = useQuery<Offering[]>(() => supabase.from("usin_services").select("*, prices:usin_service_prices(*), cat:usin_service_categories(path,slug)").eq("is_published", true).order("sort_order"), DEFAULT_OFFERINGS);
   return { ...q, data: q.data.map(toOffering).map(sortPrices) as Offering[] };
 }
 export function useSessions() {
@@ -102,7 +102,7 @@ export function useSessions() {
       const [rows, open] = await Promise.all([
         supabase
           .from("usin_slots")
-          .select("*, offering:usin_services(id,title,slug,category,kind,deposit_cents,i18n,duration_min,modes,prices:usin_service_prices(id,label,amount_cents,i18n,sort_order,deposit_cents,installments)), price:usin_service_prices(id,label,amount_cents,i18n,deposit_cents,installments)")
+          .select("*, offering:usin_services(id,title,slug,category,kind,deposit_cents,i18n,duration_min,modes,cat:usin_service_categories(path,slug),prices:usin_service_prices(id,label,amount_cents,i18n,sort_order,deposit_cents,installments)), price:usin_service_prices(id,label,amount_cents,i18n,deposit_cents,installments)")
           .not("service_id", "is", null)
           .gte("starts_at", now)
           .neq("status", "cancelled")
@@ -122,7 +122,8 @@ export function useSessions() {
 }
 
 export const KIND_BASE: Record<string, string> = { soin: "/soins", numerologie: "/soins", formation: "/formations", atelier: "/ateliers", meditation: "/ateliers" };
-export const offerPath = (o: { kind: string; slug: string }) => `${KIND_BASE[o.kind] || "/soins"}/${o.slug}`;
+// Adresse d'une offre : sous la page de sa catégorie (une catégorie ajoutée a sa page automatique /prestations/…).
+export const offerPath = (o: { kind: string; slug: string; base?: string }) => `${o.base || KIND_BASE[o.kind] || "/soins"}/${o.slug}`;
 
 export const money = (cents: number, lang = "fr") => new Intl.NumberFormat(lang || "fr", { style: "currency", currency: "EUR" }).format((cents || 0) / 100);
 export const fmtDate = (iso: string, lang = "fr", opts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) =>

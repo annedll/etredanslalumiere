@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { Home, Sparkles, CalendarDays, CalendarPlus, User, Pencil, ChevronDown, Link as LinkIcon, MessageSquare, Newspaper, BookOpen, Gift, Mail, Star, Shield, LayoutDashboard, Settings } from "lucide-react";
 import { z } from "zod";
 import { brand } from "../lib/brand";
+import { useCategories, categoryUrl } from "../lib/booking";
 import { useI18n, LanguageSwitcher } from "../lib/i18n";
 import { LEGAL_PAGES, madeIn } from "../lib/legal";
 import { NotificationBell } from "../lib/notify";
@@ -41,6 +42,20 @@ export const EXTRA: [string, string, string, any, string][] = [
   ["/avis", "nav.reviews", "nav.desc.reviews", Star, ""],
   ["/offrir", "nav.gift", "nav.desc.gift", Gift, ""],
 ];
+
+/** Plan du site du pied de page : suit les catégories (nom changé, catégorie masquée, nouvelle catégorie). */
+function useFooterLinks() {
+  const { t } = useI18n();
+  const cats = useCategories().data ?? [];
+  return (list: string[][]) => {
+    const of = (to: string) => cats.filter((c) => c.path === to);
+    const out = list
+      .filter(([to]) => !of(to).length || of(to).some((c) => c.is_published))
+      .map(([to, k]) => [to, of(to).find((c) => c.is_published)?.label ?? t(k)]);
+    const extra = cats.filter((c) => c.is_published && !c.path).map((c) => [categoryUrl(c), c.label]);
+    return [...out, ...extra];
+  };
+}
 
 export function TopBanners() {
   const { t } = useI18n();
@@ -89,6 +104,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
 }
 
 export function Footer() {
+  const footerLinks = useFooterLinks();
   const { t } = useI18n();
   const app = useApp();
   const [fb, setFb] = useState(false);
@@ -123,8 +139,8 @@ export function Footer() {
           </div>
         </div>
         <nav aria-label="Plan du site" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm lg:order-1 lg:grid-cols-1 xl:grid-cols-2">
-          {[["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]].map(([to, k]) => (
-            <Link key={to} to={to} className="py-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[var(--brand)] transition-colors">{t(k)}</Link>
+          {footerLinks([["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]]).map(([to, k]) => (
+            <Link key={to} to={to} className="py-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[var(--brand)] transition-colors">{k}</Link>
           ))}
           </nav>
         <div className="space-y-3 min-w-0 lg:order-3">

@@ -1177,6 +1177,18 @@ declare v_re text := '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$';
 begin
   if to_regclass('public.usin_services') is null then return; end if;
 
+  -- Catégories d'Anne (modifiables ensuite dans Réglages → Catégories) : chacune garde la page du site qu'elle avait.
+  if to_regclass('public.usin_service_categories') is not null then
+    insert into public.usin_service_categories (key, slug, label, path, sort_order) values
+      ('soin', 'soin', 'Soins', '/soins', 1), ('numerologie', 'numerologie', 'Numérologie', '/soins', 2),
+      ('formation', 'formation', 'Formations', '/formations', 3), ('atelier', 'atelier', 'Ateliers', '/ateliers', 4),
+      ('meditation', 'meditation', 'Méditations', '/ateliers', 5)
+    on conflict do nothing;
+    update public.usin_service_categories c set path = v.path, label = v.label, sort_order = v.so
+    from (values ('soin', '/soins', 'Soins', 1), ('numerologie', '/soins', 'Numérologie', 2), ('formation', '/formations', 'Formations', 3), ('atelier', '/ateliers', 'Ateliers', 4), ('meditation', '/ateliers', 'Méditations', 5)) v(key, path, label, so)
+    where c.key = v.key and c.path is null and c.label = initcap(c.key);
+  end if;
+
   -- Prestations : la catégorie reprend l'ancien type (soin, numérologie, formation, atelier, méditation).
   insert into public.usin_services (id, title, slug, summary, body, duration_label, image_url, kind, modes, places, deposit_cents, is_published, sort_order, category, i18n, payment, duration_min, created_at)
   select o.id, left(o.title, 160), o.slug, left(o.summary, 2000), left(o.body, 20000), left(o.duration_label, 80), o.image_url,

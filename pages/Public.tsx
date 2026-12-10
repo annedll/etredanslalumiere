@@ -201,7 +201,6 @@ export function AteliersPage() {
 }
 
 export function OfferDetailPage() {
-  useSeo({ title: "Soin, formation ou atelier à Bailleul (Estaimpuis)", description: "Détail, durée, tarifs, modalités et prochaines dates de ce soin énergétique, de cette initiation ou de cet atelier proposé à Bailleul, à distance ou en visio." });
   const { slug } = useParams();
   const { t, lang } = useI18n() as any;
   const app = useApp();
@@ -209,6 +208,9 @@ export function OfferDetailPage() {
   const offers = useOfferings();
   const sessions = useSessions();
   const [err, setErr] = useState("");
+  // Chaque offre a son propre titre et sa description dans Google (nom, résumé), plus un titre générique en attendant.
+  const current = offers.data.find((o: any) => o.slug === slug);
+  useSeo(current ? { title: `${current.title} à Bailleul (Estaimpuis)`, description: String(current.summary || current.body || "").replace(/\s+/g, " ").slice(0, 160) } : { title: "Soin, formation ou atelier à Bailleul (Estaimpuis)", description: "Détail, durée, tarifs, modalités et prochaines dates de ce soin énergétique, de cette initiation ou de cet atelier à Bailleul (Estaimpuis)." });
   const [busy, setBusy] = useState("");
   const o = offers.data.find((x) => x.slug === slug);
   if (offers.loading) return <Container className="py-14"><Skeleton className="h-96" /></Container>;
