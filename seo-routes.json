@@ -32,12 +32,6 @@
       "source": "/pages/Public.tsx#BlogPage"
     },
     {
-      "path": "/boutique",
-      "title": "Boutique : guides et fichiers à télécharger à Bailleul · Être dans la lumière",
-      "description": "Guides, fichiers à télécharger et ressources à emporter chez soi, proposés par Anne Kételair à Bailleul (Estaimpuis). Paiement sécurisé en ligne.",
-      "source": "/App.tsx#ShopPage"
-    },
-    {
       "path": "/contact",
       "title": "Contact et accès au cabinet de Bailleul (Estaimpuis) · Être dans la lumière",
       "description": "Contactez Anne Kételair au +32 495 933 704 ou par email. Cabinet Place Abbé César Renard 31, 7730 Bailleul (Estaimpuis), près de Mouscron, Tournai et Lille.",
@@ -62,11 +56,6 @@
       "source": "/App.tsx#GiftOfferPage"
     },
     {
-      "path": "/panier",
-      "title": "Être dans la lumière · Ouvrir une porte vers la libération",
-      "description": "Anne Kételair, thérapeute énergéticienne à Bailleul : soins énergétiques, Reiki, numérologie et méditations, au cabinet ou à distance. Réservez en ligne."
-    },
-    {
       "path": "/qui-suis-je",
       "title": "Qui suis-je ? Anne Kételair, thérapeute énergéticienne · Être dans la lumière",
       "description": "Anne Kételair, thérapeute énergéticienne, coach bien-être et enseignante Reiki à Bailleul (Estaimpuis) : son approche, ses outils et les systèmes qu'elle transmet.",
@@ -74,12 +63,6 @@
     },
     {
       "path": "/rendez-vous",
-      "title": "Prendre rendez-vous pour un soin énergétique à Bailleul · Être dans la lumière",
-      "description": "Réservez un soin énergétique ou une consultation à Bailleul (Estaimpuis) avec Anne Kételair, en ligne ou à distance. Paiement sur place ou par virement.",
-      "source": "/pages/Book.tsx#BookPage"
-    },
-    {
-      "path": "/reserver",
       "title": "Prendre rendez-vous pour un soin énergétique à Bailleul · Être dans la lumière",
       "description": "Réservez un soin énergétique ou une consultation à Bailleul (Estaimpuis) avec Anne Kételair, en ligne ou à distance. Paiement sur place ou par virement.",
       "source": "/pages/Book.tsx#BookPage"
@@ -132,6 +115,11 @@
       "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
     },
     {
+      "path": "/formations/reiki-usui-niveau-2",
+      "title": "Reiki Usui Niveau 2 · Être dans la lumière",
+      "description": "Après avoir été initié(e) au Reiki 1, ce niveau é vous amène 4 symboles et des nouvelles techniques de soin vous apportant plus de puissance et d'agir plus préc"
+    },
+    {
       "path": "/ateliers/systeme-energetique",
       "title": "Initiation au système énergétique · Être dans la lumière",
       "description": "Comprendre les bases du système énergétique."
@@ -150,11 +138,6 @@
       "path": "/ateliers/meditations-hebdomadaires",
       "title": "Méditations hebdomadaires · Être dans la lumière",
       "description": "Méditation guidée à thème, olfactif et oracle, chaque semaine."
-    },
-    {
-      "path": "/formations/reiki-usui-niveau-2",
-      "title": "Reiki Usui Niveau 2 · Être dans la lumière",
-      "description": "Après avoir été initié(e) au Reiki 1, ce niveau é vous amène 4 symboles et des nouvelles techniques de soin vous apportant plus de puissance et d'agir plus préc"
     },
     {
       "path": "/formations/lahochi-13e-octave",
