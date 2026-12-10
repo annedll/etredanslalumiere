@@ -237,6 +237,17 @@ drop policy if exists tes_insert on public.testimonials;
 create policy tes_insert on public.testimonials for insert with check (status = 'pending' and consent_publish = true);
 drop policy if exists tes_admin on public.testimonials;
 create policy tes_admin on public.testimonials for all using (public.is_admin()) with check (public.is_admin());
+-- Les témoignages rejoignent les avis (une seule page « Avis ») : copiés une fois, sans note (Anne leur donne les étoiles
+-- dans Gestion → Avis). Le tableau d'origine est gardé tel quel.
+do $$ begin
+  if to_regclass('public.usin_reviews') is not null then
+    alter table public.usin_reviews alter column rating drop not null;
+    insert into public.usin_reviews (rating, comment, name, reference, approved, created_at)
+    select null, t.content, t.author_name, 'tes:' || t.id, t.status = 'approved' and t.consent_publish, coalesce(t.created_at, now())
+    from public.testimonials t
+    where not exists (select 1 from public.usin_reviews r where r.reference = 'tes:' || t.id);
+  end if;
+end $$;
 
 create table if not exists public.contact_messages (
   id uuid primary key default gen_random_uuid(), name text not null check (length(name) <= 100), email text not null check (length(email) <= 200),

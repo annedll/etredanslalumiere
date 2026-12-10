@@ -1,5 +1,5 @@
 import React, { lazy, useEffect } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Home, Sparkles, CalendarDays, CalendarPlus, User, LayoutDashboard } from "lucide-react";
 import { registerMessages, useI18n } from "./lib/i18n";
 import { messages } from "./lib/messages";
@@ -11,7 +11,7 @@ import { supabase, isConfigured } from "./lib/supabase";
 import { ContentProvider } from "./lib/content";
 import { SiteShell, NotFound } from "./lib/shell";
 import { AuthPage, ResetPasswordPage, RequireAuth } from "./lib/auth";
-import { ReviewForm } from "./lib/engage";
+import { ReviewForm, Reviews } from "./lib/engage";
 import { useApp } from "./lib/data";
 import { DEFAULT_SETTINGS } from "./lib/defaults";
 import { Footer, Logo, TopBanners, MAIN, EXTRA, manageLabel } from "./components/Layout";
@@ -39,7 +39,6 @@ const OfferDetailPage = L(chunks.pub, "OfferDetailPage");
 const AgendaPage = L(chunks.pub, "AgendaPage");
 const BlogPage = L(chunks.pub, "BlogPage");
 const PostPage = L(chunks.pub, "PostPage");
-const TestimonialsPage = L(chunks.pub, "TestimonialsPage");
 const EbooksPage = L(chunks.pub, "EbooksPage");
 const EbookPage = L(chunks.pub, "EbookPage");
 const ContactPage = L(chunks.pub, "ContactPage");
@@ -75,14 +74,21 @@ details summary::-webkit-details-marker{display:none}
 
 function ReviewsPage() {
   const { t } = useI18n();
-  useSeo({ title: "Votre avis sur les séances d'Anne Kételair à Estaimpuis", description: "Partagez votre expérience après une consultation énergétique, une initiation Reiki, un atelier ou une méditation au cabinet de Bailleul (Estaimpuis) : votre note aide d'autres personnes." });
+  useSeo({ title: "Avis et témoignages sur les séances d'Anne Kételair", description: "Avis et témoignages de personnes accompagnées par Anne Kételair à Bailleul (Estaimpuis) : soins énergétiques, Reiki, numérologie, ateliers et méditations. Partagez aussi votre expérience." });
   return (
-    <Container className="py-10 sm:py-14 max-w-xl space-y-4">
-      <div className="flex items-center gap-3">
-        <img src={brand.logo} alt={brand.name} width={40} height={40} className="h-10 w-10 rounded-full shrink-0" />
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--brand)]">{t("rev.title")}</h1>
+    <Container className="py-10 sm:py-14 space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <img src={brand.logo} alt={brand.name} width={40} height={40} className="h-10 w-10 rounded-full shrink-0" />
+          <h1 className="text-3xl font-bold tracking-tight text-[var(--brand)]">{t("nav.reviews")}</h1>
+        </div>
+        <a href="#laisser-un-avis" className="inline-flex min-h-11 items-center rounded-full bg-[var(--brand)] px-5 font-medium text-white">{t("rev.title")}</a>
       </div>
-      {isConfigured && <ReviewForm supabase={supabase} />}
+      {isConfigured && <Reviews supabase={supabase} title="" limit={200} />}
+      <section id="laisser-un-avis" className="mx-auto max-w-xl scroll-mt-24 space-y-4 rounded-3xl border border-neutral-200 p-6 dark:border-neutral-800">
+        <h2 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("rev.title")}</h2>
+        {isConfigured && <ReviewForm supabase={supabase} />}
+      </section>
     </Container>
   );
 }
@@ -141,7 +147,7 @@ function Site() {
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<PostPage />} />
-          <Route path="/temoignages" element={<TestimonialsPage />} />
+          <Route path="/temoignages" element={<Navigate to="/avis" replace />} />
           <Route path="/e-books" element={<EbooksPage />} />
           <Route path="/e-books/:slug" element={<EbookPage />} />
           <Route path="/contact" element={<ContactPage />} />

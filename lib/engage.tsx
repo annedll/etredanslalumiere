@@ -53,7 +53,7 @@ export async function scheduleReviewRequest(endsAt: Date | string, data: NotifyD
   }
 }
 
-export type Review = { id: string; rating: number; comment: string | null; name: string | null; created_at: string };
+export type Review = { id: string; rating: number | null; comment: string | null; name: string | null; created_at: string };
 
 /** Published reviews: list, average, count, and schema.org data for Google (jsonLd of useSeo). */
 export function useReviews(supabase: SupabaseClient, limit = 50) {
@@ -66,8 +66,10 @@ export function useReviews(supabase: SupabaseClient, limit = 50) {
       setLoading(false);
     });
   }, [supabase, limit]);
-  const count = items.length;
-  const average = count ? Math.round((items.reduce((t, r) => t + r.rating, 0) / count) * 10) / 10 : 0;
+  // Testimonials without stars are shown, but only rated reviews make the average (and the Google data).
+  const rated = items.filter((r) => typeof r.rating === "number" && r.rating > 0);
+  const count = rated.length;
+  const average = count ? Math.round((rated.reduce((t, r) => t + (r.rating ?? 0), 0) / count) * 10) / 10 : 0;
   const jsonLd = (name: string) =>
     count
       ? {
@@ -75,7 +77,7 @@ export function useReviews(supabase: SupabaseClient, limit = 50) {
           "@type": "LocalBusiness",
           name,
           aggregateRating: { "@type": "AggregateRating", ratingValue: average, reviewCount: count, bestRating: 5 },
-          review: items.slice(0, 5).map((r) => ({
+          review: rated.slice(0, 5).map((r) => ({
             "@type": "Review",
             reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
             author: { "@type": "Person", name: r.name || "Client" },
@@ -106,21 +108,21 @@ export function Reviews({ supabase, title, limit = 6 }: { supabase: SupabaseClie
   if (title === undefined) title = w("trust");
   const { items, average, count, loading } = useReviews(supabase);
   if (loading) return <div className="h-40 animate-pulse rounded-2xl bg-black/5 dark:bg-white/10" />;
-  if (!count) return null;
+  if (!items.length) return null;
   return (
     <section className="space-y-6">
       <div className={"flex flex-wrap items-end gap-3 " + (title ? "justify-between" : "justify-end")}>
         {title && <Editable k="reviews.title" fallback={title} as="h2" className="text-2xl font-bold tracking-tight sm:text-3xl" />}
-        <p className="flex items-center gap-2 text-sm">
+        {count > 0 && <p className="flex items-center gap-2 text-sm">
           <Stars value={average} /> <span className="font-semibold">{String(average).replace(".", ",")}/5</span>
           <span className="opacity-60">· {count} {w("reviews")}</span>
-        </p>
+        </p>}
       </div>
       <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
         {items.slice(0, limit).map((r) => (
           <figure key={r.id} className="w-[85%] shrink-0 snap-start rounded-2xl border border-black/10 p-5 sm:w-auto dark:border-white/10">
-            <Stars value={r.rating} size="size-4" />
-            {r.comment && <blockquote className="mt-3 leading-relaxed">« {r.comment} »</blockquote>}
+            {r.rating ? <Stars value={r.rating} size="size-4" /> : null}
+            {r.comment && <blockquote className={(r.rating ? "mt-3 " : "") + "leading-relaxed"}>« {r.comment} »</blockquote>}
             <figcaption className="mt-3 text-sm opacity-60">
               {r.name || w("client")} · {new Date(r.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
             </figcaption>
@@ -162,7 +164,7 @@ export function ReviewForm({ supabase, reference, onDone }: { supabase?: Supabas
   if (state === "done")
     return (
       <div className="rounded-2xl border border-black/10 p-6 text-center dark:border-white/10">
-        <p className="text-4xl">🙏</p>
+        <svg viewBox="0 0 24 24" className="mx-auto size-10 text-[var(--brand)]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
         <p className="mt-2 text-lg font-semibold">{w("thanks")}</p>
       </div>
     );
@@ -208,9 +210,9 @@ export function ReviewsAdmin({ supabase }: { supabase: SupabaseClient }) {
   const [rows, setRows] = useState<(Review & { approved: boolean; at: string })[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = useCallback(
-    async (id?: string, action?: "show" | "hide" | "delete") => {
+    async (id?: string, action?: "show" | "hide" | "delete" | "rate", rating?: number) => {
       try {
-        const res = await post<{ reviews: (Review & { approved: boolean; at: string })[] }>("/reviews/admin", { accessToken: await token(supabase), id, action });
+        const res = await post<{ reviews: (Review & { approved: boolean; at: string })[] }>("/reviews/admin", { accessToken: await token(supabase), id, action, rating });
         setRows(res.reviews);
       } catch (e) {
         setError((e as Error).message);
@@ -227,14 +229,25 @@ export function ReviewsAdmin({ supabase }: { supabase: SupabaseClient }) {
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold">Avis clients</h2>
-        <p className="text-sm opacity-70">Les avis sont publiés tout de suite ; masquez ceux qui ne conviennent pas.</p>
+        <p className="text-sm opacity-70">Les avis sont publiés tout de suite ; masquez ceux qui ne conviennent pas. Touchez les étoiles pour donner ou changer la note d'un témoignage.</p>
       </div>
       {rows.length === 0 && <p className="rounded-xl bg-black/5 p-4 text-sm dark:bg-white/10">Aucun avis pour le moment : la demande est envoyée automatiquement après chaque rendez-vous.</p>}
       <ul className="space-y-3">
         {rows.map((r) => (
           <li key={r.id} className={"rounded-2xl border border-black/10 p-4 dark:border-white/10 " + (r.approved ? "" : "opacity-60")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Stars value={r.rating} size="size-4" />
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex" role="radiogroup" aria-label="Note">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <button key={i} type="button" role="radio" aria-checked={r.rating === i} aria-label={`${i} sur 5`} onClick={() => void run(r.id, "rate", i)} className="grid size-9 place-items-center transition active:scale-90">
+                      <svg viewBox="0 0 24 24" className={"size-6 " + (r.rating && i <= r.rating ? "fill-amber-400 text-amber-400" : "fill-black/10 dark:fill-white/15")} aria-hidden="true">
+                        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                      </svg>
+                    </button>
+                  ))}
+                </span>
+                {!r.rating && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">Sans note</span>}
+              </span>
               <span className="text-xs opacity-60">
                 {r.name || "Client"} · {new Date(r.at).toLocaleDateString()}
                 {r.approved ? "" : " · masqué"}
@@ -289,7 +302,7 @@ export function WaitlistButton({ supabase, waitlistKey, label, className = "" }:
   }, [open, supabase]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={"min-h-11 rounded-full border border-black/15 px-4 text-sm font-medium transition active:scale-95 dark:border-white/20 " + className}>
+      <button type="button" onClick={() => setOpen(true)} className={"inline-flex min-h-11 items-center gap-2 rounded-full border border-black/15 px-4 text-sm font-medium transition active:scale-95 dark:border-white/20 " + className}>
         🔔 {label ?? w("waitLabel")}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={w("waitlist")}>
@@ -464,8 +477,9 @@ export function AddToCalendar({ className = "", ...event }: CalendarEventInput &
   const item = "flex min-h-12 items-center gap-3 rounded-xl bg-black/5 px-4 font-medium transition active:scale-[0.98] dark:bg-white/10";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={"min-h-11 rounded-full border border-black/15 px-4 text-sm font-medium transition active:scale-95 dark:border-white/20 " + className}>
-        📅 {w("addCal")}
+      <button type="button" onClick={() => setOpen(true)} className={"inline-flex min-h-11 items-center gap-2 rounded-full border border-black/15 px-4 text-sm font-medium transition active:scale-95 dark:border-white/20 " + className}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4" /></svg>
+        {w("addCal")}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={w("addCal")}>
         <div className="grid gap-2 pb-2">

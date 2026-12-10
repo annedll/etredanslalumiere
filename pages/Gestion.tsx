@@ -96,11 +96,6 @@ function Dashboard({ go }: { go: (t: string) => void }) {
           {d.msgs.length ? d.msgs.slice(0, 5).map((m: any) => <p key={m.id} className="text-sm text-neutral-800 dark:text-neutral-200 truncate">{m.name} · {m.subject || m.message}</p>) : <p className={muted}>Aucun nouveau message.</p>}
           <Button size="sm" variant="ghost" onClick={() => go("messages")}>Voir les messages</Button>
         </Card>
-        <Card className="p-5 space-y-3">
-          <h2 className={title}>Témoignages à valider ({d.tes.length})</h2>
-          {d.tes.length ? d.tes.slice(0, 4).map((x: any) => <p key={x.id} className="text-sm text-neutral-800 dark:text-neutral-200 truncate">{x.author_name} : {x.content}</p>) : <p className={muted}>Aucun témoignage en attente.</p>}
-          <Button size="sm" variant="ghost" onClick={() => go("reviews")}>Modérer</Button>
-        </Card>
         <Card className="p-5 space-y-3 lg:col-span-2">
           <h2 className={title}>Prochaines sessions · {d.regs} inscription(s) ce mois-ci</h2>
           {d.ses.length ? d.ses.map((s: any) => { const pct = Math.round(100 * (s.seats_taken || 0) / Math.max(1, s.capacity)); return (
@@ -308,20 +303,8 @@ function Orders() {
 }
 
 function Moderation() {
-  const [rows, setRows] = useState<any[] | null>(null);
-  const load = async () => setRows(await q(supabase.from("testimonials").select("*").eq("status", "pending").order("created_at", { ascending: false })));
-  useEffect(() => { load(); }, []);
-  return (
-    <div className="space-y-6">
-      <section className="space-y-3"><h2 className={title}>Témoignages à valider</h2>
-        {!rows ? <Skeleton className="h-24" /> : rows.length ? rows.map((x) => (
-          <Card key={x.id} className="p-4 space-y-2"><p className="text-neutral-800 dark:text-neutral-200 whitespace-pre-line break-words">{x.content}</p><p className="font-medium text-[var(--brand)]">{x.author_name}</p>
-            <div className="flex flex-wrap gap-2"><Button size="sm" onClick={async () => { await supabase.from("testimonials").update({ status: "approved" }).eq("id", x.id); load(); }}>Publier</Button><Button size="sm" variant="ghost" onClick={async () => { if (!confirm("Supprimer ce témoignage ?")) return; await supabase.from("testimonials").delete().eq("id", x.id); load(); }}>Supprimer</Button></div></Card>
-        )) : <EmptyState icon={<Quote />} title="Aucun témoignage en attente" />}
-      </section>
-      <section className="space-y-3"><h2 className={title}>Avis</h2><ReviewsAdmin supabase={supabase} /></section>
-    </div>
-  );
+  // Les témoignages d'avant sont dans les avis : Anne leur donne les étoiles ici.
+  return <ReviewsAdmin supabase={supabase} />;
 }
 
 export function GestionPage() {
@@ -361,7 +344,7 @@ function GestionConsole() {
     { id: "mailbox", label: "Boîte mail", icon: <Inbox />, element: <Mailbox />, badge: mails },
     { id: "orders", label: "Commandes", icon: <ShoppingBag />, element: <Orders /> },
     { id: "news", label: "Newsletter", icon: <Newspaper />, element: <NewsletterAdmin supabase={supabase} /> },
-    { id: "reviews", label: "Avis", icon: <Star />, element: <Moderation /> },
+    { id: "reviews", label: "Avis et témoignages", icon: <Star />, element: <Moderation /> },
   ];
   return <AdminConsole title="Gestion" seo={false} sections={sections} actions={<ButtonLink to="/admin" variant="outline"><Settings className="h-4 w-4" />Réglages du site</ButtonLink>} />;
 }

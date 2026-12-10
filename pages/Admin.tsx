@@ -90,7 +90,7 @@ function useOptions(table: string, labelFn: (r: any) => string, select = "*") {
 
 const PAGE_NAMES: Record<string, string> = {
   "/": "Accueil", "/soins-energetiques": "Soins énergétiques (par où commencer)", "/qui-suis-je": "Qui suis-je ?", "/soins": "Soins", "/formations": "Formations", "/ateliers": "Ateliers",
-  "/agenda": "Agenda", "/blog": "Blog", "/temoignages": "Témoignages", "/e-books": "E-books", "/contact": "Contact", "/rendez-vous": "Prendre rendez-vous", "/avis": "Avis",
+  "/agenda": "Agenda", "/blog": "Blog", "/e-books": "E-books", "/contact": "Contact", "/rendez-vous": "Prendre rendez-vous", "/avis": "Avis",
   "/compte": "Espace client", "/paiement/merci": "Confirmation de paiement", "/mentions-legales": "Mentions légales", "/confidentialite": "Confidentialité", "/conditions": "Conditions de vente", "/conditions-utilisation": "Conditions d'utilisation",
 };
 const prettySlug = (s: string) => decodeURIComponent(s).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -389,7 +389,7 @@ function Rgpd() {
 const SECTIONS = [
   ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Offres & tarifs", Sparkles, "Activité"], ["places", "Lieux", MapPin, "Activité"], ["slots", "Disponibilités", Clock, "Activité"], ["sessions", "Agenda", CalendarDays, "Activité"],
   ["apts", "Rendez-vous", PhoneCall, "Clients"], ["regs", "Inscriptions & ventes", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
-  ["posts", "Blog", Newspaper, "Contenus"], ["ebooks", "E-books", BookOpen, "Contenus"], ["tes", "Témoignages", Quote, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
+  ["posts", "Blog", Newspaper, "Contenus"], ["ebooks", "E-books", BookOpen, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
   ["news", "Newsletter", Megaphone, "Communication"], ["social", "Réseaux sociaux", Share2, "Communication"], ["notif", "Notifications", Bell, "Communication"],
   ["legal", "Pages légales", Scale, "Site et sécurité"], ["rgpd", "RGPD & bêta", Cookie, "Site et sécurité"],
 ] as const;
@@ -412,9 +412,6 @@ export function AdminPage() {
     ebooks: <Ebooks />,
     posts: <Crud table="posts" title="Articles du blog" order="published_at" cols={["category", "published_at", "is_published"]} defaults={{ category: "soins", is_published: false, published_at: new Date().toISOString() }}
           fields={[{ k: "title", label: "Titre" }, { k: "slug", label: "Adresse de la page" }, { k: "category", label: "Catégorie", type: "select", options: [["soins", "Soins énergétiques"], ["numerologie", "Numérologie"], ["reiki", "Reiki"], ["meditation", "Méditation"]] }, { k: "excerpt", label: "Résumé", type: "textarea" }, { k: "body", label: "Texte de l'article (laissez une ligne vide entre deux paragraphes)", type: "textarea" }, { k: "cover_url", label: "Image de couverture", type: "image" }, { k: "og_image_url", label: "Image de partage (1200×630)", type: "image" }, { k: "published_at", label: "Date de publication (planification possible)", type: "datetime" }, { k: "is_published", label: "Publié", type: "bool" }]} />,
-    tes: <Crud table="testimonials" title="Témoignages" cols={["status", "consent_publish"]} label={(r) => `${r.author_name} : ${String(r.content).slice(0, 60)}…`} defaults={{ status: "approved", consent_publish: true }}
-          actions={(r, reload) => r.status !== "approved" ? <Button size="sm" onClick={async () => { await supabase.from("testimonials").update({ status: "approved" }).eq("id", r.id); reload(); }}>Publier</Button> : null}
-          fields={[{ k: "author_name", label: "Auteur" }, { k: "content", label: "Témoignage", type: "textarea" }, { k: "consent_publish", label: "Consentement de publication", type: "bool" }, { k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["approved", "Publié"]] }]} />,
     reviews: <ReviewsAdmin supabase={supabase} />,
     places: <Places />,
     wait: <Waitlist />,
