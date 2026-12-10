@@ -13,6 +13,7 @@ import { SiteShell, NotFound } from "./lib/shell";
 import { AuthPage, ResetPasswordPage, RequireAuth } from "./lib/auth";
 import { ReviewForm, Reviews } from "./lib/engage";
 import { GiftPage, GiftCardPage } from "./lib/gift";
+import { CartPage, OrderPage } from "./lib/shop";
 import { CategoryPage, useCategories, categoryUrl } from "./lib/booking";
 import { Editable as TextBlock } from "./lib/content";
 import { useOfferings, useApp } from "./lib/data";
@@ -186,6 +187,8 @@ function Site() {
           <Route path="/temoignages" element={<Navigate to="/avis" replace />} />
           <Route path="/e-books" element={<EbooksPage />} />
           <Route path="/e-books/:slug" element={<EbookPage />} />
+          <Route path="/panier" element={<Container className="py-10 sm:py-14"><CartPage continuePath="/e-books" /></Container>} />
+          <Route path="/commande/:id" element={<Container className="py-10 sm:py-14"><OrderPage /></Container>} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/rendez-vous" element={<BookPage />} />
           <Route path="/reserver" element={<Navigate to="/rendez-vous" replace />} />

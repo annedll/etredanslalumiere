@@ -1,3 +1,4 @@
+import { ShopOrders } from "../lib/shop";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { giftSections } from "../lib/gift";
@@ -247,7 +248,7 @@ function GestionConsole() {
     { id: "clients", label: "Clients", icon: <Users />, element: <Clients /> },
     { id: "messages", label: "Messages", icon: <Mail />, element: <Messages />, badge: messages },
     { id: "mailbox", label: "Boîte mail", icon: <Inbox />, element: <Mailbox />, badge: mails },
-    { id: "orders", label: "Commandes", icon: <ShoppingBag />, element: <Orders /> },
+    { id: "orders", label: "Commandes", icon: <ShoppingBag />, element: <div className="space-y-10"><ShopOrders /><Orders /></div> },
     { id: "news", label: "Newsletter", icon: <Newspaper />, element: <NewsletterAdmin supabase={supabase} /> },
     { id: "reviews", label: "Avis et témoignages", icon: <Star />, element: <Moderation /> },
     ...giftSections(),

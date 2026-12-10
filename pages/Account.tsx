@@ -10,6 +10,7 @@ import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate } from "../lib/data";
 import { AccountPrivacy } from "../lib/auth";
 import { startCheckout } from "../lib/payments";
+import { MyOrders } from "../lib/shop";
 import { MyBookings } from "../lib/booking";
 import { Button, Card, Container, EmptyState, Field, Input, Tabs, Badge, Skeleton, H1, toast } from "../components/ui";
 
@@ -80,11 +81,13 @@ export function AccountPage() {
       {err && <p className="text-sm text-red-600">{err}</p>}
       {!d ? <Skeleton className="h-40" /> : <div className="grid grid-cols-1 gap-3 anim-fade">
         {tab === "res" && <MyBookings />}
+        {tab === "ord" && <MyOrders />}
+        {tab === "ord" && d.ord.some((o: any) => o.item_type === "ebook") && <p className="pt-4 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Achats précédents</p>}
         {tab === "ord" && (d.ord.filter((o: any) => o.item_type === "ebook").length ? d.ord.filter((o: any) => o.item_type === "ebook").map((o: any) => (
           <Card key={o.id} className="p-5 flex flex-wrap items-center gap-3 justify-between">
             <div className="min-w-0"><p className="font-semibold text-neutral-900 dark:text-neutral-100">{o.ebook?.title}</p><p className="text-sm text-neutral-600 dark:text-neutral-400">{money(o.amount_cents, lang)}</p></div>
             <div className="flex gap-2 items-center">{st(o.status)}{o.status === "paid" && o.ebook?.file_path && <Button size="sm" loading={busy === o.id} onClick={() => download(o)}><Download className="h-4 w-4" />{t("eb.download")}</Button>}</div>
-          </Card>)) : <EmptyState icon={<BookOpen />} title={t("acc.none")} />)}
+          </Card>)) : null)}
         {tab === "me" && (
           <>
             <Card className="p-6 space-y-5">

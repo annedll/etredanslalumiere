@@ -12,7 +12,8 @@ import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, Weekly
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
-import { BookingServices, BookingCategories, BookingSettings } from "../lib/booking";
+import { BookingSettings, Catalogue } from "../lib/booking";
+import { ShopOrders } from "../lib/shop";
 
 type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
 
@@ -207,10 +208,6 @@ function Content() {
   );
 }
 
-function Offers() {
-  // Prestations et tarifs du bloc Réservation, avec les catégories du site.
-  return <BookingServices />;
-}
 
 /** Places of the agenda: the site's address first, then those added in « Lieux ». */
 function usePlaces(): [string, string][] {
@@ -311,9 +308,9 @@ function Rgpd() {
 }
 
 const SECTIONS = [
-  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Offres & tarifs", Sparkles, "Activité"], ["cats", "Catégories", FolderTree, "Activité"], ["booking", "Réservations : options", Settings2, "Activité"], ["places", "Lieux", MapPin, "Activité"],
-  ["regs", "Ventes (e-books, packs)", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
-  ["posts", "Blog", Newspaper, "Contenus"], ["ebooks", "E-books", BookOpen, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
+  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Catalogue", Sparkles, "Activité"], ["booking", "Réservations : options", Settings2, "Activité"], ["places", "Lieux", MapPin, "Activité"],
+  ["regs", "Ventes", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
+  ["posts", "Blog", Newspaper, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
   ["news", "Newsletter", Megaphone, "Communication"], ["social", "Réseaux sociaux", Share2, "Communication"], ["notif", "Notifications", Bell, "Communication"],
   ["legal", "Pages légales", Scale, "Site et sécurité"], ["rgpd", "RGPD & bêta", Cookie, "Site et sécurité"],
 ] as const;
@@ -325,11 +322,11 @@ export function AdminPage() {
   const elements: Record<string, React.ReactNode> = {
     dash: <Dashboard />,
     content: <Content />,
-    offers: <Offers />,
-    cats: <BookingCategories />,
+    offers: <Catalogue />,
     booking: <BookingSettings />,
     regs: <div className="space-y-10">
-          <Crud table="orders" title="Commandes" noCreate select="*, ebook:ebooks(title), profile:profiles(email)" label={(r) => `${r.item_type === "ebook" ? "E-book " + (r.ebook?.title || "") : r.item_type === "meditation_card" ? "Carnet de méditations" : "Pack"} · ${r.profile?.email || ""}`} cols={["status", "amount_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["paid", "Payée"], ["refunded", "Remboursée"]] }, { k: "amount_cents", label: "Montant", type: "money" }]} />
+          <ShopOrders />
+          <Crud table="orders" title="Packs et anciennes commandes d'e-books" noCreate select="*, ebook:ebooks(title), profile:profiles(email)" label={(r) => `${r.item_type === "ebook" ? "E-book " + (r.ebook?.title || "") : r.item_type === "meditation_card" ? "Carnet de méditations" : "Pack"} · ${r.profile?.email || ""}`} cols={["status", "amount_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["paid", "Payée"], ["refunded", "Remboursée"]] }, { k: "amount_cents", label: "Montant", type: "money" }]} />
         </div>,
     ebooks: <Ebooks />,
     posts: <Crud table="posts" title="Articles du blog" order="published_at" cols={["category", "published_at", "is_published"]} defaults={{ category: "soins", is_published: false, published_at: new Date().toISOString() }}

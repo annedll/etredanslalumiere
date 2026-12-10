@@ -6,6 +6,7 @@ import { brand } from "../lib/brand";
 import { useCategories, categoryUrl } from "../lib/booking";
 import { useI18n, LanguageSwitcher } from "../lib/i18n";
 import { LEGAL_PAGES, madeIn } from "../lib/legal";
+import { useFooterPlan } from "../lib/shell";
 import { NotificationBell } from "../lib/notify";
 import { NewsletterSignup } from "../lib/engage";
 import { TabBar, InstallPrompt } from "../lib/mobile";
@@ -107,23 +108,40 @@ export function Footer() {
   const name = app.get("biz.name") || brand.name;
   const phone = app.get("biz.phone");
   const mail = app.get("biz.email");
-  return (
-    <footer className="relative mt-24 overflow-hidden bg-gradient-to-b from-white/60 via-[var(--brand-accent)]/25 to-[var(--brand)]/10 dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900 pb-[calc(5rem+var(--safe-bottom))] md:pb-8">
-      <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--brand)]/30 to-transparent" />
-      <Container className="relative py-14 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.25fr_1fr_0.9fr_1.15fr]">
-        <div className="space-y-3 min-w-0">
+  const { shown, layout, editor } = useFooterPlan([
+    { id: "brand", label: "Logo, slogan et titres" },
+    { id: "contact", label: "Adresse, téléphone, email, horaires" },
+    { id: "links", label: "Liens du site" },
+    { id: "social", label: "Réseaux sociaux" },
+    { id: "newsletter", label: "Inscription à la newsletter" },
+    { id: "note", label: "Mention santé" },
+  ]);
+  const parts: Record<string, React.ReactNode> = {
+    brand: (
+        <>
           <Logo />
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 italic">« {app.get("biz.slogan")} »</p>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 italic">« <Editable settingKey="biz.slogan" /> »</p>
           <p className="text-sm text-neutral-700 dark:text-neutral-300">{app.get("biz.practitioner")} · {app.get("biz.titles")}</p>
+        </>
+    ),
+    contact: (
           <address className="not-italic text-sm text-neutral-700 dark:text-neutral-300 space-y-1">
             <p>{addressLine(app.settings, app.get)}</p>
             {phone && <p><a href={phoneHref(phone)} className="hover:text-[var(--brand)]">{phone}</a></p>}
             {mail && <p className="break-words"><a href={"mailto:" + mail} className="hover:text-[var(--brand)]">{mail}</a></p>}
-            {app.get("biz.hours") && <p className="whitespace-pre-line">{t("footer.hours")} : {app.get("biz.hours")}</p>}
+            {(app.get("biz.hours") || app.editMode) && <p className="whitespace-pre-line">{t("footer.hours")} : <Editable settingKey="biz.hours" multiline /></p>}
             {app.get("biz.bce") && <p>{t("footer.bce")} : {app.get("biz.bce")}</p>}
           </address>
-        </div>
-        <div className="space-y-3 min-w-0 lg:order-2">
+    ),
+    links: (
+        <nav aria-label="Plan du site" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm lg:grid-cols-1 xl:grid-cols-2">
+          {footerLinks([["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]]).map(([to, k]) => (
+            <Link key={to} to={to} className="py-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[var(--brand)] transition-colors">{k}</Link>
+          ))}
+          </nav>
+    ),
+    social: (
+        <>
           <p className="font-semibold text-neutral-900 dark:text-neutral-100">{t("footer.follow")}</p>
           <div className="flex flex-col items-start gap-2">
             {social.data.map((s: any) => (
@@ -132,16 +150,21 @@ export function Footer() {
               </a>
             ))}
           </div>
-        </div>
-        <nav aria-label="Plan du site" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm lg:order-1 lg:grid-cols-1 xl:grid-cols-2">
-          {footerLinks([["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]]).map(([to, k]) => (
-            <Link key={to} to={to} className="py-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[var(--brand)] transition-colors">{k}</Link>
-          ))}
-          </nav>
-        <div className="space-y-3 min-w-0 lg:order-3">
+        </>
+    ),
+    newsletter: (
+        <>
           {isConfigured && <NewsletterSignup supabase={supabase} />}
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">{app.get("health.warning")}</p>
-        </div>
+        </>
+    ),
+    note: <p className="text-xs text-neutral-500 dark:text-neutral-400"><Editable settingKey="health.warning" multiline /></p>,
+  };
+  return (
+    <footer className="relative mt-24 overflow-hidden bg-gradient-to-b from-white/60 via-[var(--brand-accent)]/25 to-[var(--brand)]/10 dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900 pb-[calc(5rem+var(--safe-bottom))] md:pb-8">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--brand)]/30 to-transparent" />
+      <Container className={cn("relative py-14", layout === "columns" ? "grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col items-center gap-8 text-center")}>
+        {shown.map((id) => <div key={id} className="space-y-3 min-w-0">{parts[id]}</div>)}
+        {editor}
       </Container>
       <Container className="relative flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--brand)]/10 dark:border-neutral-800 pt-6 text-sm text-neutral-600 dark:text-neutral-400">
         <span>© {new Date().getFullYear()} {name}</span>

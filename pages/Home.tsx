@@ -46,7 +46,7 @@ export function HomeModern() {
       <Sections
         k="home.sections"
         items={[
-        { id: "hero", label: "Haut de page", fixed: true, node: (
+        { id: "hero", label: "En-tête : titre, photo et boutons", fixed: true, block: { type: "hero", layout: "round", kicker: `${g("biz.practitioner")} · ${g("biz.city")}`, title: g("home.hero.title"), text: g("home.hero.subtitle"), image: g("home.hero.image"), label: t("nav.book"), to: "/rendez-vous", label2: t("home.offers"), to2: "/soins" }, node: (
           <>
       <section className="relative overflow-hidden [clip-path:inset(0)] min-h-[calc(100dvh-4rem)] flex items-center bg-gradient-to-br from-[var(--brand)]/[0.12] via-yellow-50 to-[var(--brand-accent)]/50 dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900">
         <SectionBackground k="home.hero.bg" />

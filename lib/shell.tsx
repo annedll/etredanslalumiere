@@ -1,11 +1,11 @@
 // Injected by Usin (site frame: floating header on computers and phones, "More" and admin menus, footer, cookies,
 // errors, 404). Every app keeps its own look: brand colors, font, logo and the pages it puts inside. Do not edit.
-import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, LayoutGrid, LogOut, Menu, Pencil, Settings, Shield, User, X } from "lucide-react";
+import { Check, ChevronDown, LayoutGrid, LogOut, Menu, Pencil, Settings, Shield, User, X } from "lucide-react";
 import { brand } from "./brand";
 import { LanguageSwitcher, useI18n } from "./i18n";
-import { StylePanel, useContent, useContact, getConsent, setConsent, usePreloadPages, Sections } from "./content";
+import { StylePanel, useContent, useContact, getConsent, setConsent, usePreloadPages, Sections, Editable } from "./content";
 import { Button, ButtonLink, Container, Skeleton, UiRoot, cn, toast, useBadge } from "./ui";
 import { ViewAsSwitch } from "./admin";
 import { TabBar, Sheet, type TabItem } from "./mobile";
@@ -20,8 +20,10 @@ const T: Record<string, Record<string, string>> = {
   fr: {
     signout: "Se déconnecter",
     more: "Plus", menu: "Menu", account: "Mon compte", signin: "Connexion", admin: "Administration", manage: "Gestion", settings: "Réglages du site",
+    footerEdit: "Pied de page", footerLayout: "Disposition", fl_columns: "En colonnes", fl_centered: "Centré", fl_minimal: "Minimal", footerItems: "Éléments (dans l'ordre)", footerLegal: "Les mentions légales et « Gérer les cookies » restent toujours en bas : c'est obligatoire.", fe_brand: "Logo et slogan", fe_contact: "Coordonnées et horaires", fe_social: "Réseaux sociaux", fe_links: "Liens du site", fe_newsletter: "Inscription à la newsletter", fe_note: "Petite mention",
+    pagesMenu: "Pages et menu", menuTitle: "Les pages, dans l'ordre du menu", siteStyle: "Style du site", styleShort: "Style", undo: "Annuler", redo: "Rétablir", done: "Terminer", up: "Monter", down: "Descendre", notInMenu: "pas dans le menu", openPage: "Ouvrir la page", pageSettings: "Réglages", addLink: "Lien vers un autre site", linkLabel: "Texte du lien ?", linkUrl: "Adresse du site ?", mainButton: "Bouton principal (en haut à droite)", mainButtonText: "Texte du bouton", mainButtonHint: "Vide = celui d'origine.", startFrom: "Partir de", reco: "Recommandé", whichCategory: "Quelles prestations ou produits montrer ?", newCategory: "Nouvelle catégorie", newCategoryName: "Nom de la nouvelle catégorie (vide = titre de la page)", noCatalog: "Ce site n'a pas encore de catalogue de prestations ou de produits.", moreOptions: "Adresse et description pour Google",
     pages: "Pages", newPage: "Nouvelle page", pageTitle: "Titre de la page", pageAddress: "Adresse de la page", pageDesc: "Description pour Google (facultatif)", emptyPage: "Page vide", inMenu: "Dans le menu", createPage: "Créer la page", pageNeedTitle: "Donnez un titre à la page.", pageTaken: "Cette adresse est déjà utilisée : choisissez-en une autre.", pageDelAsk: "Supprimer la page « {x} » et ses sections ?", delete: "Supprimer",
-    menuEdit: "Menu", menuHint: "L'ordre du menu : les premiers sont dans la barre, les suivants sous « Plus ». Un onglet masqué reste accessible par son adresse.", shown: "Affiché", hidden: "Masqué", save: "Enregistrer", cancel: "Annuler", ann: "Bandeau", annTitle: "Bandeau d'annonce", annOn: "Afficher le bandeau", annText: "Texte", annLink: "Lien au clic (facultatif)", annLinkHint: "Une page du site (ex. /agenda) ou une adresse complète (https://…), qui s'ouvre alors dans un nouvel onglet.", annTone: "Couleur", annDates: "Seulement entre deux dates", annFrom: "Du", annTo: "Au", annAdd: "+ Ajouter un bandeau d'annonce",
+    menuEdit: "Menu", menuHint: "Les premières pages sont dans la barre, les suivantes sous « Plus ». ◉ = dans le menu, ◌ = hors du menu (la page reste accessible). Changez un nom directement.", shown: "Affiché", hidden: "Masqué", save: "Enregistrer", cancel: "Annuler", ann: "Bandeau", annTitle: "Bandeau d'annonce", annOn: "Afficher le bandeau", annText: "Texte", annLink: "Lien au clic (facultatif)", annLinkHint: "Une page du site (ex. /agenda) ou une adresse complète (https://…), qui s'ouvre alors dans un nouvel onglet.", annTone: "Couleur", annDates: "Seulement entre deux dates", annFrom: "Du", annTo: "Au", annAdd: "+ Ajouter un bandeau d'annonce",
     edit: "Modifier la page", stopEdit: "Quitter l'édition", editing: "Mode édition : touchez un texte ou une image pour le modifier.", cookies: "Gérer les cookies",
     cookieText: "Nous utilisons des cookies de mesure d'audience anonymes pour améliorer le site.", accept: "Accepter", refuse: "Refuser", privacy: "En savoir plus",
     notFound: "Page introuvable", notFoundText: "Cette page n'existe pas ou a été déplacée.", home: "Retour à l'accueil", errTitle: "Cette page n'a pas pu s'afficher",
@@ -30,6 +32,8 @@ const T: Record<string, Record<string, string>> = {
   en: {
     signout: "Sign out",
     more: "More", menu: "Menu", account: "My account", signin: "Sign in", admin: "Administration", manage: "Management", settings: "Site settings",
+    footerEdit: "Footer", footerLayout: "Layout", fl_columns: "Columns", fl_centered: "Centered", fl_minimal: "Minimal", footerItems: "Elements (in order)", footerLegal: "Legal notices and « Manage cookies » always stay at the bottom: required by law.", fe_brand: "Logo and tagline", fe_contact: "Contact details and hours", fe_social: "Social networks", fe_links: "Site links", fe_newsletter: "Newsletter sign-up", fe_note: "Short note",
+    pagesMenu: "Pages and menu", menuTitle: "Pages, in the menu order", siteStyle: "Site style", styleShort: "Style", undo: "Undo", redo: "Redo", done: "Done", up: "Up", down: "Down", notInMenu: "not in the menu", openPage: "Open the page", pageSettings: "Settings", addLink: "Link to another site", linkLabel: "Link text?", linkUrl: "Site address?", mainButton: "Main button (top right)", mainButtonText: "Button text", mainButtonHint: "Empty = the original one.", startFrom: "Start from", reco: "Recommended", whichCategory: "Which services or products to show?", newCategory: "New category", newCategoryName: "Name of the new category (empty = page title)", noCatalog: "This site has no catalogue of services or products yet.", moreOptions: "Address and description for Google",
     pages: "Pages", newPage: "New page", pageTitle: "Page title", pageAddress: "Page address", pageDesc: "Description for Google (optional)", emptyPage: "Empty page", inMenu: "In the menu", createPage: "Create the page", pageNeedTitle: "Give the page a title.", pageTaken: "This address is already used: choose another one.", pageDelAsk: "Delete the page « {x} » and its sections?", delete: "Delete",
     menuEdit: "Menu", menuHint: "Menu order: the first ones are in the bar, the next ones under « More ». A hidden tab stays reachable by its address.", shown: "Shown", hidden: "Hidden", save: "Save", cancel: "Cancel", ann: "Banner", annTitle: "Announcement banner", annOn: "Show the banner", annText: "Text", annLink: "Link on click (optional)", annLinkHint: "A page of the site (e.g. /agenda) or a full address (https://…), which then opens in a new tab.", annTone: "Color", annDates: "Only between two dates", annFrom: "From", annTo: "To", annAdd: "+ Add an announcement banner",
     edit: "Edit the page", stopEdit: "Stop editing", editing: "Edit mode: tap a text or an image to change it.", cookies: "Manage cookies",
@@ -40,6 +44,8 @@ const T: Record<string, Record<string, string>> = {
   nl: {
     signout: "Afmelden",
     more: "Meer", menu: "Menu", account: "Mijn account", signin: "Inloggen", admin: "Beheer", manage: "Beheer", settings: "Instellingen van de site",
+    footerEdit: "Voettekst", footerLayout: "Schikking", fl_columns: "In kolommen", fl_centered: "Gecentreerd", fl_minimal: "Minimaal", footerItems: "Elementen (in volgorde)", footerLegal: "De wettelijke vermeldingen en « Cookies beheren » blijven altijd onderaan: verplicht.", fe_brand: "Logo en slogan", fe_contact: "Contactgegevens en uren", fe_social: "Sociale netwerken", fe_links: "Links van de site", fe_newsletter: "Inschrijving nieuwsbrief", fe_note: "Korte vermelding",
+    pagesMenu: "Pagina's en menu", menuTitle: "De pagina's, in de volgorde van het menu", siteStyle: "Stijl van de site", styleShort: "Stijl", undo: "Ongedaan maken", redo: "Opnieuw", done: "Klaar", up: "Omhoog", down: "Omlaag", notInMenu: "niet in het menu", openPage: "Pagina openen", pageSettings: "Instellingen", addLink: "Link naar een andere site", linkLabel: "Tekst van de link?", linkUrl: "Adres van de site?", mainButton: "Hoofdknop (rechtsboven)", mainButtonText: "Tekst van de knop", mainButtonHint: "Leeg = de oorspronkelijke.", startFrom: "Vertrekken van", reco: "Aanbevolen", whichCategory: "Welke diensten of producten tonen?", newCategory: "Nieuwe categorie", newCategoryName: "Naam van de nieuwe categorie (leeg = titel van de pagina)", noCatalog: "Deze site heeft nog geen catalogus van diensten of producten.", moreOptions: "Adres en beschrijving voor Google",
     pages: "Pagina's", newPage: "Nieuwe pagina", pageTitle: "Titel van de pagina", pageAddress: "Adres van de pagina", pageDesc: "Beschrijving voor Google (optioneel)", emptyPage: "Lege pagina", inMenu: "In het menu", createPage: "Pagina aanmaken", pageNeedTitle: "Geef de pagina een titel.", pageTaken: "Dit adres wordt al gebruikt: kies een ander.", pageDelAsk: "De pagina « {x} » en haar secties verwijderen?", delete: "Verwijderen",
     menuEdit: "Menu", menuHint: "Volgorde van het menu: de eerste staan in de balk, de volgende onder « Meer ». Een verborgen tab blijft bereikbaar via zijn adres.", shown: "Zichtbaar", hidden: "Verborgen", save: "Opslaan", cancel: "Annuleren", ann: "Banner", annTitle: "Aankondigingsbanner", annOn: "Banner tonen", annText: "Tekst", annLink: "Link bij klik (optioneel)", annLinkHint: "Een pagina van de site (bv. /agenda) of een volledig adres (https://…), dat dan in een nieuw tabblad opent.", annTone: "Kleur", annDates: "Alleen tussen twee data", annFrom: "Van", annTo: "Tot", annAdd: "+ Aankondigingsbanner toevoegen",
     edit: "Pagina bewerken", stopEdit: "Bewerken stoppen", editing: "Bewerkingsmodus: tik op een tekst of afbeelding om ze te wijzigen.", cookies: "Cookies beheren",
@@ -224,7 +230,7 @@ function Header({
 }) {
   const tr = useT();
   const { pathname } = useLocation();
-  const { supabase, user } = useContent();
+  const { supabase, user, editMode, get } = useContent();
   const [scrolled, setScrolled] = useState(false);
   const [scrollY, setScrollY] = useState(0);
   const below = Math.max(0, offset - scrollY);
@@ -260,16 +266,20 @@ function Header({
   });
   const inBar = nav.slice(0, fit);
   const more = nav.slice(fit);
-  const pill = cn(PILL, "transition-all duration-200", scrolled ? "bg-[var(--brand-bg,#fff)]/90 dark:bg-neutral-900/90" : "");
+  // Header style chosen in « Style du site »: floating pills (default), a full bar, or clean (no background until scrolled).
+  const look = String(get("theme.header") || "floating");
+  const pill = look === "floating" ? cn(PILL, "transition-all duration-200", scrolled ? "bg-[var(--brand-bg,#fff)]/90 dark:bg-neutral-900/90" : "") : "h-12 rounded-full transition-all duration-200";
+  const bar = look !== "floating" && (look === "bar" || scrolled) ? "bg-[var(--brand-bg,#fff)]/90 shadow-sm backdrop-blur-xl border-b border-black/5 dark:border-white/10 dark:bg-neutral-900/90" : "";
   return (
     <>
       {/* Computers: logo, navigation and actions float on the same line, same height, same style. */}
-      <header className="fixed inset-x-0 top-4 z-40 hidden px-4 md:block" style={below ? { transform: `translateY(${below}px)` } : undefined}>
+      <header className={cn("fixed inset-x-0 z-40 hidden px-4 transition-colors md:block", look === "floating" ? "top-4" : "top-0 py-2", bar)} style={below ? { transform: `translateY(${below}px)` } : undefined}>
         <div ref={row} className="mx-auto flex max-w-7xl items-center justify-between gap-3 2xl:max-w-[94rem]">
           <div className={cn(pill, "flex shrink-0 items-center pl-1.5 pr-4")}>
             <Logo showName custom={logo} />
           </div>
-          <nav aria-label={tr("menu")} className={cn(pill, "flex shrink-0 items-center gap-1 px-1.5")}>
+          <nav aria-label={tr("menu")} className={cn(pill, "relative flex shrink-0 items-center gap-1 px-1.5", editMode && "outline-dashed outline-2 outline-offset-2 outline-[var(--brand)]/60")}>
+            {editMode && <button type="button" onClick={() => window.dispatchEvent(new Event("usin:pages"))} className="absolute -bottom-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--brand)] px-2.5 py-0.5 text-[11px] font-medium text-white shadow">✎ {tr("menuEdit")}</button>}
             {inBar.map((i) => (
               <NavLink
                 key={i.to}
@@ -334,13 +344,16 @@ function Header({
 
 // ------------------------------------------------------------------ menu order and announcement banner (edited in edit mode)
 
-type MenuPlan = { order?: string[]; hidden?: string[] };
+type MenuPlan = { order?: string[]; hidden?: string[]; labels?: Record<string, string>; links?: { to: string; label: string }[]; primary?: { label?: string; to?: string } };
 /** The menu as the manager ordered it (« Menu » in edit mode): saved order first, new links at their place, hidden removed. */
 function applyMenu(nav: NavItem[], plan: MenuPlan | undefined, keepHidden = false) {
   if (!plan || typeof plan !== "object") return nav;
-  const known = (plan.order ?? []).map((to) => nav.find((n) => n.to === to)).filter(Boolean) as NavItem[];
-  for (const n of nav) if (!known.includes(n)) known.splice(Math.min(nav.indexOf(n), known.length), 0, n);
-  return keepHidden ? known : known.filter((n) => !(plan.hidden ?? []).includes(n.to));
+  // Outside links added by the manager, and names they gave.
+  const all = [...nav, ...(plan.links ?? []).filter((l) => l.to && l.label && !nav.some((n) => n.to === l.to))];
+  const known = (plan.order ?? []).map((to) => all.find((n) => n.to === to)).filter(Boolean) as NavItem[];
+  for (const n of all) if (!known.includes(n)) known.splice(Math.min(all.indexOf(n), known.length), 0, n);
+  const named = known.map((n) => (plan.labels?.[n.to] ? { ...n, label: plan.labels[n.to] } : n));
+  return keepHidden ? named : named.filter((n) => !(plan.hidden ?? []).includes(n.to));
 }
 
 export type Announce = { i18n?: Record<string, { text?: string }>; on?: boolean; text?: string; to?: string; tone?: "accent" | "brand" | "dark" | "soft"; from?: string; until?: string };
@@ -399,51 +412,10 @@ function AnnounceEditor({ open, onClose, a }: { open: boolean; onClose: () => vo
     </Sheet>
   );
 }
-function MenuEditor({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: NavItem[] }) {
-  const tr = useT();
-  const { get, save } = useContent();
-  const [list, setList] = useState<NavItem[]>([]);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    if (!open) return;
-    const plan = get("nav.menu") as MenuPlan | undefined;
-    setList(applyMenu(nav, plan, true));
-    setHidden(new Set(plan?.hidden ?? []));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-  const move = (i: number, d: number) => {
-    const l = [...list];
-    if (i + d < 0 || i + d >= l.length) return;
-    [l[i], l[i + d]] = [l[i + d], l[i]];
-    setList(l);
-  };
-  const g = "rounded-full border border-black/10 px-2.5 py-1 text-sm disabled:opacity-30 dark:border-white/15";
-  return (
-    <Sheet open={open} onClose={onClose} title={tr("menuEdit")}>
-      <div className="space-y-2 pb-2">
-        <p className="text-sm opacity-70">{tr("menuHint")}</p>
-        {list.map((n, i) => (
-          <div key={n.to} className={cn("flex items-center gap-2 rounded-2xl border border-black/10 p-2 dark:border-white/15", hidden.has(n.to) && "opacity-50")}>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{n.label} <span className="text-xs opacity-50">{n.to}</span></span>
-            <button type="button" className={g} disabled={!i} onClick={() => move(i, -1)}>↑</button>
-            <button type="button" className={g} disabled={i === list.length - 1} onClick={() => move(i, 1)}>↓</button>
-            <button type="button" className={g + " min-w-20"} onClick={() => { const h = new Set(hidden); if (h.has(n.to)) h.delete(n.to); else h.add(n.to); setHidden(h); }}>{hidden.has(n.to) ? tr("hidden") : tr("shown")}</button>
-          </div>
-        ))}
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{tr("cancel")}</button>
-          <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { await save("nav.menu", { order: list.map((n) => n.to), hidden: [...hidden] }, { translated: false }); onClose(); }}>{tr("save")}</button>
-        </div>
-      </div>
-    </Sheet>
-  );
-}
-
 function EditBar({ nav, offset = 0 }: { nav: NavItem[]; offset?: number }) {
   const tr = useT();
-  const { editMode, setEditMode, lang } = useContent();
+  const { editMode, setEditMode, undo, redo, canUndo, canRedo } = useContent();
   const [style, setStyle] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [pages, setPages] = useState(false);
   // Under the header, which sits under the announcement banner until it scrolls away.
   const [scrollY, setScrollY] = useState(0);
@@ -451,32 +423,48 @@ function EditBar({ nav, offset = 0 }: { nav: NavItem[]; offset?: number }) {
     const on = () => setScrollY(window.scrollY);
     on();
     window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
+    // A click on the menu itself opens « Pages et menu ».
+    const openPages = () => setPages(true);
+    window.addEventListener("usin:pages", openPages);
+    return () => {
+      window.removeEventListener("scroll", on);
+      window.removeEventListener("usin:pages", openPages);
+    };
   }, []);
+  useEffect(() => {
+    if (!editMode) return;
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement)?.closest("input, textarea, [contenteditable]")) return;
+      if (e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        void (e.shiftKey ? redo() : undo());
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [editMode, undo, redo]);
   if (!editMode) return null;
+  const btn = "flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 font-medium disabled:opacity-40";
   return (
-    <div style={{ "--eb": Math.max(0, offset - scrollY) + "px" } as CSSProperties} className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.5rem+var(--eb))] z-30 mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-3 py-2 text-sm text-white shadow-lg md:top-[calc(5.75rem+var(--eb))] md:px-4">
-      <span className="hidden min-w-0 truncate lg:inline">✎ {tr("editing")}</span>
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 overflow-x-auto lg:flex-none lg:justify-end [&>button]:shrink-0">
-        <button type="button" onClick={() => setStyle(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
+    <div style={{ "--eb": Math.max(0, offset - scrollY) + "px" } as CSSProperties} className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.5rem+var(--eb))] z-30 mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-2 py-1.5 text-sm text-white shadow-lg md:top-[calc(5.75rem+var(--eb))] md:px-3">
+      <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+        <button type="button" onClick={() => setStyle(true)} className={btn}>
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22Z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="10.5" r="1" /></svg>
-          {lang === "fr" ? "Style" : lang === "nl" ? "Stijl" : "Style"}
+          <span className="hidden sm:inline">{tr("siteStyle")}</span><span className="sm:hidden">{tr("styleShort")}</span>
         </button>
-        {nav.length > 1 && (
-          <button type="button" onClick={() => setMenu(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
-            <Menu className="size-4" /> {tr("menuEdit")}
-          </button>
-        )}
-        <button type="button" onClick={() => setPages(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
-          + {tr("pages")}
+        <button type="button" onClick={() => setPages(true)} className={btn}>
+          <Menu className="size-4" /> <span className="hidden sm:inline">{tr("pagesMenu")}</span><span className="sm:hidden">{tr("pages")}</span>
         </button>
-        <button type="button" onClick={() => setEditMode(false)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
-          <X className="size-4" /><span className="sr-only sm:not-sr-only">{tr("stopEdit")}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <button type="button" onClick={() => void undo()} disabled={!canUndo} className={btn + " px-2.5"} title={tr("undo")} aria-label={tr("undo")}>↶</button>
+        <button type="button" onClick={() => void redo()} disabled={!canRedo} className={btn + " px-2.5"} title={tr("redo")} aria-label={tr("redo")}>↷</button>
+        <button type="button" onClick={() => setEditMode(false)} className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 font-semibold text-[var(--brand)]">
+          <Check className="size-4" /> {tr("done")}
         </button>
       </div>
       <StylePanel open={style} onClose={() => setStyle(false)} />
-      <MenuEditor open={menu} onClose={() => setMenu(false)} nav={nav} />
-      <PagesEditor open={pages} onClose={() => setPages(false)} nav={nav} />
+      <SitePanel open={pages} onClose={() => setPages(false)} nav={nav} />
     </div>
   );
 }
@@ -510,56 +498,114 @@ function Social({ links }: { links: SocialLink[] }) {
   );
 }
 
+// ------------------------------------------------------------------ footer composition (click on the footer in edit mode)
+
+export type FooterElement = { id: string; label: string };
+type FooterPlan = { order?: string[]; hidden?: string[]; layout?: "columns" | "centered" | "minimal" };
+/**
+ * The footer's elements in the manager's order, without the hidden ones, and its layout; in edit mode, a button on the
+ * footer opens the choice. Legal links and « Gérer les cookies » are not elements: they always stay.
+ * const { shown, layout, editor } = useFooterPlan([{ id: "brand", label: "Logo et slogan" }, …]);
+ */
+export function useFooterPlan(elements: FooterElement[], defaultLayout: FooterPlan["layout"] = "columns") {
+  const { get, save, editMode } = useContent();
+  const tr = useT();
+  const plan = (get("footer.plan") ?? {}) as FooterPlan;
+  const [open, setOpen] = useState(false);
+  const order = (plan.order ?? []).filter((id) => elements.some((e) => e.id === id));
+  for (const e of elements) if (!order.includes(e.id)) order.push(e.id);
+  const hidden = new Set(plan.hidden ?? []);
+  const layout = plan.layout ?? defaultLayout;
+  const [draft, setDraft] = useState({ order, hidden, layout });
+  useEffect(() => {
+    if (open) setDraft({ order, hidden: new Set(hidden), layout });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const g = "grid size-9 shrink-0 place-items-center rounded-full border border-black/10 text-sm disabled:opacity-30 dark:border-white/15";
+  const editor = editMode ? (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-[var(--brand)] px-3 py-1.5 text-xs font-medium text-white shadow-lg">✎ {tr("footerEdit")}</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={tr("footerEdit")}>
+        <div className="space-y-5 pb-2">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">{tr("footerLayout")}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {(["columns", "centered", "minimal"] as const).map((v) => <button key={v} type="button" onClick={() => setDraft({ ...draft, layout: v })} className={cn("rounded-xl border px-3 py-2 text-sm", draft.layout === v ? "border-[var(--brand)] bg-[var(--brand)]/10" : "border-black/10 dark:border-white/15")}>{tr("fl_" + v)}</button>)}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">{tr("footerItems")}</p>
+            {draft.order.map((id, i) => {
+              const e = elements.find((x) => x.id === id)!;
+              const off = draft.hidden.has(id);
+              return (
+                <div key={id} className={cn("flex items-center gap-1.5 rounded-2xl border border-black/10 p-2 dark:border-white/15", off && "opacity-50")}>
+                  <button type="button" className={g} disabled={!i} onClick={() => { const o = [...draft.order]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; setDraft({ ...draft, order: o }); }}>↑</button>
+                  <button type="button" className={g} disabled={i === draft.order.length - 1} onClick={() => { const o = [...draft.order]; [o[i + 1], o[i]] = [o[i], o[i + 1]]; setDraft({ ...draft, order: o }); }}>↓</button>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{e.label}</span>
+                  <button type="button" className="rounded-full border border-black/10 px-3 py-1.5 text-sm dark:border-white/15" onClick={() => { const h = new Set(draft.hidden); if (h.has(id)) h.delete(id); else h.add(id); setDraft({ ...draft, hidden: h }); }}>{off ? tr("hidden") : tr("shown")}</button>
+                </div>
+              );
+            })}
+            <p className="text-xs opacity-60">{tr("footerLegal")}</p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => setOpen(false)}>{tr("cancel")}</button>
+            <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { await save("footer.plan", { order: draft.order, hidden: [...draft.hidden], layout: draft.layout }, { translated: false }); setOpen(false); }}>{tr("save")}</button>
+          </div>
+        </div>
+      </Sheet>
+    </>
+  ) : null;
+  return { shown: order.filter((id) => !hidden.has(id)), layout, editor };
+}
+
 function Footer({ columns, social, legalPages, newsletter, credit, extra }: { columns: FooterColumn[]; social: SocialLink[]; legalPages: LegalKind[]; newsletter: boolean; credit?: string; extra?: ReactNode }) {
   const tr = useT();
   const { supabase } = useContent();
   const contact = useContact();
+  const { shown, layout, editor } = useFooterPlan([
+    { id: "brand", label: tr("fe_brand") },
+    { id: "contact", label: tr("fe_contact") },
+    { id: "social", label: tr("fe_social") },
+    { id: "links", label: tr("fe_links") },
+    { id: "newsletter", label: tr("fe_newsletter") },
+    { id: "note", label: tr("fe_note") },
+  ]);
+  const parts: Record<string, ReactNode> = {
+    brand: (
+      <>
+        <Logo />
+        <Editable k="footer.tagline" as="p" fallback={brand.tagline} className="text-sm text-neutral-600 dark:text-neutral-400" />
+      </>
+    ),
+    contact: (
+      <div className="space-y-1 text-sm text-neutral-700 dark:text-neutral-300">
+        {contact.address && <p>{contact.address}</p>}
+        {contact.phone && <p><a href={contact.phoneHref} className="hover:text-[var(--brand)]">{contact.phone}</a></p>}
+        {contact.email && <p><a href={contact.emailHref} className="break-all hover:text-[var(--brand)]">{contact.email}</a></p>}
+        <Editable k="footer.hours" as="p" multiline className="whitespace-pre-line" />
+      </div>
+    ),
+    social: <Social links={social} />,
+    links: (
+      <div className={cn("grid gap-8", layout === "columns" ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+        {columns.map((c) => (
+          <div key={c.title} className="space-y-3">
+            <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{c.title}</p>
+            <ul className="space-y-2 text-sm">{c.links.map((l) => <li key={l.to}><Link to={l.to} className="text-neutral-600 hover:text-[var(--brand)] dark:text-neutral-400">{l.label}</Link></li>)}</ul>
+          </div>
+        ))}
+      </div>
+    ),
+    newsletter: newsletter && supabase ? <NewsletterSignup supabase={supabase} /> : null,
+    note: <Editable k="footer.note" as="p" multiline className="text-xs text-neutral-500 dark:text-neutral-400" />,
+  };
   return (
     <footer className="mt-16 border-t border-black/5 bg-black/[0.02] pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-12 md:pb-10 dark:border-white/10 dark:bg-white/[0.02]">
-      <Container className="grid gap-10 md:grid-cols-[1.2fr_2fr]">
-        <div className="space-y-4">
-          <Logo />
-          {brand.tagline && <p className="text-sm text-neutral-600 dark:text-neutral-400">{brand.tagline}</p>}
-          <div className="space-y-1 text-sm text-neutral-700 dark:text-neutral-300">
-            {contact.address && <p>{contact.address}</p>}
-            {contact.phone && (
-              <p>
-                <a href={contact.phoneHref} className="hover:text-[var(--brand)]">
-                  {contact.phone}
-                </a>
-              </p>
-            )}
-            {contact.email && (
-              <p>
-                <a href={contact.emailHref} className="break-all hover:text-[var(--brand)]">
-                  {contact.email}
-                </a>
-              </p>
-            )}
-          </div>
-          <Social links={social} />
-        </div>
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {columns.map((c) => (
-            <div key={c.title} className="space-y-3">
-              <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{c.title}</p>
-              <ul className="space-y-2 text-sm">
-                {c.links.map((l) => (
-                  <li key={l.to}>
-                    <Link to={l.to} className="text-neutral-600 hover:text-[var(--brand)] dark:text-neutral-400">
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {newsletter && supabase && (
-            <div className="sm:col-span-2 lg:col-span-1">
-              <NewsletterSignup supabase={supabase} />
-            </div>
-          )}
-        </div>
+      <Container className={cn("relative", layout === "columns" ? "grid gap-10 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col items-center gap-8 text-center", layout === "minimal" && "gap-5")}>
+        {shown.map((id) => <div key={id} className={cn("min-w-0 space-y-3", id === "links" && layout === "columns" && "lg:col-span-2")}>{parts[id]}</div>)}
+        {editor}
       </Container>
       {extra && <Container className="mt-8">{extra}</Container>}
       <Container className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-black/5 pt-6 text-xs text-neutral-500 dark:border-white/10">
@@ -655,9 +701,16 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 /** Page for an unknown address: <Route path="*" element={<NotFound />} />. */
-// ------------------------------------------------------------------ pages created from the site (edit mode → « Pages »)
+// ------------------------------------------------------------------ pages created from the site (edit mode → « Pages et menu »)
 
-export type SitePage = { slug: string; title: string; description?: string; menu?: boolean };
+const LazyServicePage = lazy(() => import("./booking").then((m) => ({ default: m.ServicePage })));
+function CreatedServicePage({ slug, base }: { slug: string; base: string }) {
+  const { get } = useContent();
+  const plan = (get("nav.menu") ?? {}) as MenuPlan;
+  return <Container className="py-10 sm:py-14"><LazyServicePage slug={slug} base={base} bookPath={plan.primary?.to || "/rendez-vous"} /></Container>;
+}
+
+export type SitePage = { slug: string; title: string; description?: string; menu?: boolean; category?: string };
 const RESERVED = /^(admin|gestion|compte|connexion|inscription|login|auth|api|assets|paiement|panier|commande|reset|mot-de-passe|sw\.js|robots\.txt|sitemap\.xml)$/;
 const slugify = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 function useSitePages(): SitePage[] {
@@ -687,63 +740,185 @@ function SitePageView({ page }: { page: SitePage }) {
     </>
   );
 }
-function PagesEditor({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: NavItem[] }) {
+/**
+ * « Pages et menu » (edit mode, or a click on the menu): every page in the menu's order, renamed, hidden or moved;
+ * outside links; the main button; new pages from ready-made models (recommended for the site's style).
+ */
+function SitePanel({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: NavItem[] }) {
   const tr = useT();
-  const { save, get } = useContent();
+  const { save, get, supabase } = useContent();
   const navigate = useNavigate();
   const pages = useSitePages();
-  const [names, setNames] = useState<string[]>([]);
-  const [d, setD] = useState({ title: "", slug: "", description: "", menu: true, model: "" });
+  const plan = (get("nav.menu") ?? {}) as MenuPlan;
+  const [list, setList] = useState<NavItem[]>([]);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const [links, setLinks] = useState<{ to: string; label: string }[]>([]);
+  const [primary, setPrimary] = useState<{ label?: string; to?: string }>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [models, setModels] = useState<{ id: string; name: string; desc: string; reco: boolean; needsCategory?: boolean }[]>([]);
+  const [cats, setCats] = useState<{ key: string; label: string }[] | null>(null);
+  const [d, setD] = useState({ title: "", slug: "", description: "", menu: true, model: "blank", category: "", newCategory: "" });
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (open) void import("./blocks").then((m) => setNames(m.TEMPLATE_NAMES)).catch(() => setNames([]));
+    if (!open) return;
+    setList(applyMenu(nav, plan, true));
+    setHidden(new Set(plan.hidden ?? []));
+    setLabels({ ...(plan.labels ?? {}) });
+    setLinks([...(plan.links ?? [])]);
+    setPrimary({ ...(plan.primary ?? {}) });
+    setErr("");
+    void import("./blocks").then((m) => setModels(m.pageModels())).catch(() => setModels([]));
+    // The service categories, when the site has some (booking or shop).
+    if (supabase) void supabase.from("usin_service_categories").select("key,label").order("sort_order").then(({ data, error }) => setCats(error ? null : ((data ?? []) as { key: string; label: string }[])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const f = "w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-neutral-900 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100";
+  const g = "grid size-9 shrink-0 place-items-center rounded-full border border-black/10 text-sm disabled:opacity-30 dark:border-white/15";
+  const move = (i: number, dir: number) => {
+    const l = [...list];
+    if (i + dir < 0 || i + dir >= l.length) return;
+    [l[i], l[i + dir]] = [l[i + dir], l[i]];
+    setList(l);
+  };
+  const saveMenu = async () => {
+    const cleanLinks = links.filter((l) => l.label.trim() && /^(https?:\/\/|\/)/.test(l.to.trim()));
+    await save("nav.menu", { order: list.map((n) => n.to), hidden: [...hidden], labels: Object.fromEntries(Object.entries(labels).filter(([, v]) => v.trim())), links: cleanLinks, primary: primary.label || primary.to ? primary : undefined }, { translated: false });
+    onClose();
+  };
   const create = async () => {
     const slug = slugify(d.slug || d.title);
     if (!d.title.trim() || !slug) return setErr(tr("pageNeedTitle"));
     if (RESERVED.test(slug) || nav.some((n) => n.to === "/" + slug) || pages.some((p) => p.slug === slug)) return setErr(tr("pageTaken"));
-    if (d.model) {
+    const model = models.find((m) => m.id === d.model);
+    setBusy(true);
+    try {
+      let category = d.category;
+      if (model?.needsCategory && !category) {
+        const name = d.newCategory.trim() || d.title.trim();
+        const cslug = slugify(name);
+        const { error } = await supabase!.from("usin_service_categories").insert({ slug: cslug, label: name, is_published: true, sort_order: 99, path: "/" + slug });
+        if (error) throw new Error(error.message);
+        category = cslug;
+      } else if (model?.needsCategory && category) {
+        // The category's own page becomes this one (one clear address per category).
+        await supabase!.from("usin_service_categories").update({ path: "/" + slug }).eq("key", category).is("path", null);
+      }
       const m = await import("./blocks");
-      await save(`page.${slug}.sections`, m.templatePlan(d.model), { translated: false });
+      await save(`page.${slug}.sections`, m.pagePlan(d.model, { title: d.title.trim(), category }), { translated: false });
+      await save("pages.custom", [...pages, { slug, title: d.title.trim(), description: d.description.trim() || undefined, menu: d.menu, category: category || undefined }], { translated: false });
+      setD({ title: "", slug: "", description: "", menu: true, model: "blank", category: "", newCategory: "" });
+      onClose();
+      navigate("/" + slug);
+    } catch (e) {
+      setErr((e as Error).message);
     }
-    await save("pages.custom", [...pages, { slug, title: d.title.trim(), description: d.description.trim() || undefined, menu: d.menu }], { translated: false });
-    setD({ title: "", slug: "", description: "", menu: true, model: "" });
-    setErr("");
-    onClose();
-    navigate("/" + slug);
+    setBusy(false);
   };
-  const update = (slug: string, patch: Partial<SitePage>) => save("pages.custom", pages.map((p) => (p.slug === slug ? { ...p, ...patch } : p)), { translated: false });
+  const updatePage = (slug: string, patch: Partial<SitePage>) => save("pages.custom", pages.map((p) => (p.slug === slug ? { ...p, ...patch } : p)), { translated: false });
+  const chosen = models.find((m) => m.id === d.model);
+  const sorted = [...models].sort((a, b) => Number(b.reco) - Number(a.reco));
   return (
-    <Sheet open={open} onClose={onClose} title={tr("pages")}>
-      <div className="space-y-5 pb-2">
-        {pages.length > 0 && (
-          <div className="space-y-2">
-            {pages.map((p) => (
-              <div key={p.slug} className="flex flex-wrap items-center gap-2 rounded-2xl border border-black/10 p-2 dark:border-white/15">
-                <Link to={"/" + p.slug} onClick={onClose} className="min-w-0 flex-1 truncate text-sm font-medium underline-offset-4 hover:underline">{p.title} <span className="text-xs opacity-50">/{p.slug}</span></Link>
-                <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={Boolean(p.menu)} onChange={(e) => update(p.slug, { menu: e.target.checked })} /> {tr("inMenu")}</label>
-                <button type="button" className="rounded-full border border-black/10 px-2.5 py-1 text-sm text-red-600 dark:border-white/15" onClick={async () => {
-                  if (!window.confirm(tr("pageDelAsk").replace("{x}", p.title))) return;
-                  await save("pages.custom", pages.filter((x) => x.slug !== p.slug), { translated: false });
-                  if (get(`page.${p.slug}.sections`)) await save(`page.${p.slug}.sections`, null, { translated: false });
-                }}>{tr("delete")}</button>
+    <Sheet open={open} onClose={onClose} title={tr("pagesMenu")} wide>
+      <div className="space-y-6 pb-2">
+        <section className="space-y-2">
+          <p className="text-sm font-semibold">{tr("menuTitle")}</p>
+          <p className="text-xs opacity-70">{tr("menuHint")}</p>
+          {list.map((n, i) => {
+            const page = pages.find((p) => "/" + p.slug === n.to);
+            const link = links.find((l) => l.to === n.to);
+            return (
+              <div key={n.to} className={cn("space-y-2 rounded-2xl border border-black/10 p-2 dark:border-white/15", hidden.has(n.to) && "opacity-60")}>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" className={g} disabled={!i} aria-label={tr("up")} onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" className={g} disabled={i === list.length - 1} aria-label={tr("down")} onClick={() => move(i, 1)}>↓</button>
+                  <input className={f + " min-w-0 flex-1 !py-1.5"} value={labels[n.to] ?? n.label} aria-label={tr("pageTitle")} onChange={(e) => setLabels({ ...labels, [n.to]: e.target.value })} />
+                  <button type="button" className={g} title={hidden.has(n.to) ? tr("hidden") : tr("shown")} aria-label={hidden.has(n.to) ? tr("hidden") : tr("shown")} onClick={() => { const h = new Set(hidden); if (h.has(n.to)) h.delete(n.to); else h.add(n.to); setHidden(h); }}>{hidden.has(n.to) ? "◌" : "◉"}</button>
+                  {(page || link) && <button type="button" className={g} aria-label={tr("pageSettings")} onClick={() => setEditing(editing === n.to ? null : n.to)}>⚙</button>}
+                </div>
+                <p className="truncate pl-1 text-xs opacity-50">{n.to}{hidden.has(n.to) ? ` · ${tr("notInMenu")}` : ""}</p>
+                {editing === n.to && page && (
+                  <div className="space-y-2 rounded-xl bg-black/5 p-2 dark:bg-white/5">
+                    <textarea className={f + " min-h-16"} placeholder={tr("pageDesc")} defaultValue={page.description ?? ""} onBlur={(e) => updatePage(page.slug, { description: e.target.value.trim() || undefined, title: labels[n.to]?.trim() || page.title })} />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="rounded-full border px-3 py-1.5 text-sm" onClick={() => { onClose(); navigate(n.to); }}>{tr("openPage")}</button>
+                      <button type="button" className="rounded-full border px-3 py-1.5 text-sm text-red-600" onClick={async () => {
+                        if (!window.confirm(tr("pageDelAsk").replace("{x}", page.title))) return;
+                        await save("pages.custom", pages.filter((x) => x.slug !== page.slug), { translated: false });
+                        setList(list.filter((x) => x.to !== n.to));
+                      }}>{tr("delete")}</button>
+                    </div>
+                  </div>
+                )}
+                {editing === n.to && link && (
+                  <div className="flex flex-wrap gap-2 rounded-xl bg-black/5 p-2 dark:bg-white/5">
+                    <input className={f + " min-w-0 flex-1"} value={link.to} onChange={(e) => setLinks(links.map((l) => (l === link ? { ...l, to: e.target.value } : l)))} />
+                    <button type="button" className="rounded-full border px-3 py-1.5 text-sm text-red-600" onClick={() => { setLinks(links.filter((l) => l !== link)); setList(list.filter((x) => x.to !== n.to)); }}>{tr("delete")}</button>
+                  </div>
+                )}
               </div>
-            ))}
+            );
+          })}
+          <button type="button" className="rounded-full border border-dashed border-[var(--brand)] px-3 py-1.5 text-sm font-medium text-[var(--brand)]" onClick={() => {
+            const label = window.prompt(tr("linkLabel"));
+            if (!label) return;
+            const to = window.prompt(tr("linkUrl"), "https://");
+            if (!to || !/^(https?:\/\/|\/)/.test(to)) return;
+            setLinks([...links, { to, label }]);
+            setList([...list, { to, label }]);
+          }}>+ {tr("addLink")}</button>
+        </section>
+        <section className="space-y-2">
+          <p className="text-sm font-semibold">{tr("mainButton")}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input className={f} placeholder={tr("mainButtonText")} value={primary.label ?? ""} onChange={(e) => setPrimary({ ...primary, label: e.target.value })} />
+            <input className={f} placeholder="/rendez-vous" value={primary.to ?? ""} onChange={(e) => setPrimary({ ...primary, to: e.target.value.trim() })} />
           </div>
-        )}
-        <div className="space-y-3 rounded-2xl border-2 border-dashed border-[var(--brand)]/40 p-3">
+          <p className="text-xs opacity-60">{tr("mainButtonHint")}</p>
+        </section>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{tr("cancel")}</button>
+          <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={() => void saveMenu()}>{tr("save")}</button>
+        </div>
+        <section className="space-y-3 rounded-2xl border-2 border-dashed border-[var(--brand)]/40 p-3">
           <p className="text-sm font-semibold">{tr("newPage")}</p>
           <input className={f} placeholder={tr("pageTitle")} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value, slug: d.slug && d.slug !== slugify(d.title) ? d.slug : slugify(e.target.value) })} />
-          <label className="block space-y-1 text-sm"><span className="text-xs opacity-70">{tr("pageAddress")}</span><span className="flex items-center gap-1"><span className="opacity-60">/</span><input className={f} value={d.slug} onChange={(e) => setD({ ...d, slug: slugify(e.target.value) })} /></span></label>
-          <textarea className={f + " min-h-20"} placeholder={tr("pageDesc")} maxLength={300} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} />
-          <div className="flex flex-wrap gap-1.5">
-            {["", ...names].map((n) => <button key={n || "empty"} type="button" onClick={() => setD({ ...d, model: n })} className={cn("min-h-10 rounded-full border px-3 text-sm", d.model === n ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-black/10 dark:border-white/15")}>{n || tr("emptyPage")}</button>)}
+          <div className="space-y-1">
+            <p className="text-xs font-medium opacity-70">{tr("startFrom")}</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {sorted.map((m) => (
+                <button key={m.id} type="button" onClick={() => setD({ ...d, model: m.id })} className={cn("rounded-2xl border p-2.5 text-left text-xs transition", d.model === m.id ? "border-[var(--brand)] ring-2 ring-[var(--brand)]" : "border-black/10 dark:border-white/15")}>
+                  <span className="block text-sm font-semibold">{m.name}</span>
+                  <span className="block opacity-70">{m.desc}</span>
+                  {m.reco && <span className="mt-1 inline-block rounded-full bg-[var(--brand)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--brand)]">{tr("reco")}</span>}
+                </button>
+              ))}
+            </div>
           </div>
+          {chosen?.needsCategory && (
+            cats === null ? <p className="text-sm text-amber-700">{tr("noCatalog")}</p> : (
+              <div className="space-y-2 rounded-xl bg-black/5 p-2 dark:bg-white/5">
+                <p className="text-xs font-medium opacity-70">{tr("whichCategory")}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {cats.map((c) => <button key={c.key} type="button" onClick={() => setD({ ...d, category: c.key })} className={cn("min-h-9 rounded-full border px-3 text-sm", d.category === c.key ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-black/10 dark:border-white/15")}>{c.label}</button>)}
+                  <button type="button" onClick={() => setD({ ...d, category: "" })} className={cn("min-h-9 rounded-full border px-3 text-sm", !d.category ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-black/10 dark:border-white/15")}>+ {tr("newCategory")}</button>
+                </div>
+                {!d.category && <input className={f} placeholder={tr("newCategoryName")} value={d.newCategory} onChange={(e) => setD({ ...d, newCategory: e.target.value })} />}
+              </div>
+            )
+          )}
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-medium opacity-70">{tr("moreOptions")}</summary>
+            <div className="mt-2 space-y-2">
+              <label className="block space-y-1"><span className="text-xs opacity-70">{tr("pageAddress")}</span><span className="flex items-center gap-1"><span className="opacity-60">/</span><input className={f} value={d.slug} onChange={(e) => setD({ ...d, slug: slugify(e.target.value) })} /></span></label>
+              <textarea className={f + " min-h-16"} placeholder={tr("pageDesc")} maxLength={300} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} />
+            </div>
+          </details>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.menu} onChange={(e) => setD({ ...d, menu: e.target.checked })} /> {tr("inMenu")}</label>
           {err && <p className="text-sm text-red-600">{err}</p>}
-          <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={() => void create()}>{tr("createPage")}</button>
-        </div>
+          <button type="button" disabled={busy} className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void create()}>{tr("createPage")}</button>
+        </section>
       </div>
     </Sheet>
   );
@@ -752,8 +927,13 @@ function PagesEditor({ open, onClose, nav }: { open: boolean; onClose: () => voi
 export function NotFound() {
   const tr = useT();
   const { pathname } = useLocation();
-  const page = useSitePages().find((p) => "/" + p.slug === pathname.replace(/\/$/, ""));
+  const path = pathname.replace(/\/$/, "");
+  const pages = useSitePages();
+  const page = pages.find((p) => "/" + p.slug === path);
   if (page) return <SitePageView page={page} />;
+  // A service of a category whose page was created from the site: /<page>/<service>.
+  const parent = pages.find((p) => p.category && path.startsWith("/" + p.slug + "/") && path.split("/").length === 3);
+  if (parent) return <Suspense fallback={<PageSkeleton />}><CreatedServicePage slug={path.split("/")[2]} base={"/" + parent.slug} /></Suspense>;
   return <NotFoundView />;
 }
 function NotFoundView() {
@@ -835,7 +1015,9 @@ export function SiteShell({
   // Pages created from the site go into the menu when asked (then ordered like the others).
   const sitePages = useSitePages();
   const allNav = [...nav, ...sitePages.filter((p) => p.menu && !nav.some((n) => n.to === "/" + p.slug)).map((p) => ({ to: "/" + p.slug, label: p.title }))];
-  nav = applyMenu(allNav, get("nav.menu") as MenuPlan | undefined);
+  const menuPlan = get("nav.menu") as MenuPlan | undefined;
+  nav = applyMenu(allNav, menuPlan);
+  if (primary && (menuPlan?.primary?.label || menuPlan?.primary?.to)) primary = { ...primary, label: menuPlan.primary.label || primary.label, to: menuPlan.primary.to || primary.to };
   const ann = useAnnounce(announceLink);
   const [annEdit, setAnnEdit] = useState(false);
   const strip = annShown(ann) || editMode || Boolean(banner);

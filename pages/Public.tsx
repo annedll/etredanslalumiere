@@ -13,6 +13,7 @@ import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, Editable, EditableImage, EditableList, Paragraphs, useOfferings, useSessions, useQuery, money, fmtDate, offerPath, isDemoId } from "../lib/data";
 import { useLocalized, Sections } from "../lib/content";
 import { ShowcaseList } from "../lib/blocks";
+import { ProductList, ProductPage, CartButton } from "../lib/shop";
 import { DEFAULT_POSTS, DEFAULT_EBOOKS } from "../lib/defaults";
 import { Button, ButtonLink, Card, Badge, Container, EmptyState, Field, Input, Textarea, Checkbox, Skeleton, Tabs, cn, H1 } from "../components/ui";
 import { OfferCard, SessionCard, ShareButtons, ModeBadges, PayTerms, OfferWaitlist, HealthNote } from "../components/Offers";
@@ -193,7 +194,7 @@ function OffersByKind({ kinds, titleKey, introKey, extra }: { kinds: string[]; t
     <Sections
       k={page + ".sections"}
       items={[
-        { id: "head", label: "Haut de page", fixed: true, node: <Container><Header titleKey={titleKey} introKey={introKey} />{extra}</Container> },
+        { id: "head", label: "Titre et introduction", fixed: true, node: <Container><Header titleKey={titleKey} introKey={introKey} />{extra}</Container> },
         { id: "list", label: "Liste des offres", block: { type: "services", layout: "cards", category: kinds.join(","), limit: 60 }, node: <Container><ShowcaseList k={page + ".list"} categories={kinds} fallback={q.loading ? <Loading /> : <Grid items={q.data.filter((o) => kinds.includes(o.kind))} />} /></Container> },
       ]}
     />
@@ -392,70 +393,19 @@ export function TestimonialsPage() {
   );
 }
 
-const useEbooks = () => useDbList("ebooks", () => supabase.from("ebooks").select("id,slug,title,description,cover_url,price_cents,i18n").eq("is_published", true).order("title"), DEFAULT_EBOOKS);
 export function EbooksPage() {
   useSeo({ title: "E-books méditation, numérologie et bien-être à télécharger", description: "Guides numériques d'Anne Kételair sur la méditation, la numérologie et les soins énergétiques, disponibles en téléchargement immédiat après un paiement sécurisé." });
-  const { t, lang } = useI18n() as any;
-  const q = useEbooks();
   return (
     <Container>
-      <Header titleKey="ebooks.title" introKey="ebooks.intro" />
-      {q.loading ? <Loading /> : q.data.length ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{q.data.map((e) => (
-        <Link key={e.id} to={`/e-books/${e.slug}`} className="group"><Card className="overflow-hidden h-full transition-all group-hover:shadow-xl">
-          {e.cover_url && <img src={e.cover_url} alt={`Couverture de l'e-book ${e.title}`} loading="lazy" width={600} height={800} className="w-full aspect-[3/4] object-cover" />}
-          <div className="p-5 space-y-2"><h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{e.title}</h2><p className="text-sm text-neutral-600 dark:text-neutral-400">{e.description}</p><p className="font-semibold text-[var(--brand)]">{money(e.price_cents, lang)}</p></div>
-        </Card></Link>
-      ))}</div> : <EmptyState icon={<BookOpen />} title={t("eb.empty")} />}
+      <div className="flex items-start justify-between gap-4"><Header titleKey="ebooks.title" introKey="ebooks.intro" /><div className="pt-10 sm:pt-14"><CartButton /></div></div>
+      <ProductList category="e-books" base="/e-books" />
     </Container>
   );
 }
 
+/** Un e-book : la fiche produit du Catalogue (paiement, carte cadeau, renonciation, téléchargement sécurisé). */
 export function EbookPage() {
-  useSeo({ title: "E-book à télécharger : guide bien-être et spiritualité", description: "Découvrez le contenu et le prix de cet e-book, payez en toute sécurité par carte ou Bancontact et téléchargez-le immédiatement depuis votre espace client." });
-  const { slug } = useParams();
-  const { t, lang } = useI18n() as any;
-  const app = useApp();
-  const nav = useNavigate();
-  const q = useEbooks();
-  const [waiver, setWaiver] = useState(false);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [gift, setGift] = useState("");
-  const e = q.data.find((x) => x.slug === slug);
-  if (q.loading) return <Container className="py-14"><Skeleton className="h-96" /></Container>;
-  if (!e) return <Container className="py-14"><EmptyState title={t("eb.empty")} action={<ButtonLink to="/e-books">{t("common.back")}</ButtonLink>} /></Container>;
-  const buy = async () => {
-    setErr("");
-    if (!waiver) { setErr(t("eb.waiverRequired")); return; }
-    if (!app.session) { nav("/compte?next=" + encodeURIComponent(location.pathname)); return; }
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.rpc("create_order", { p_item_type: "ebook", p_ebook_id: e.id, p_price_id: null, p_waiver: true, p_gift: gift || null });
-      if (error) throw new Error(/gift/i.test(error.message) ? "Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée)." : error.message);
-      if (data.paid) { nav("/compte?onglet=ord"); return; }
-      await startCheckout({ amount: data.amount_cents / 100, description: "E-book : " + e.title, reference: "ord:" + data.id, accessToken: app.session?.access_token });
-    } catch (x: any) { setErr(x.message || t("common.error")); }
-    setBusy(false);
-  };
-  const ld = { "@context": "https://schema.org", "@type": "Product", name: e.title, description: e.description, image: e.cover_url, offers: { "@type": "Offer", price: (e.price_cents / 100).toFixed(2), priceCurrency: "EUR", availability: "https://schema.org/InStock" } };
-  return (
-    <Container className="py-10 sm:py-14 grid grid-cols-1 md:grid-cols-2 gap-10 items-start">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      {e.cover_url && <img src={e.cover_url} alt={`Couverture de l'e-book ${e.title}`} width={600} height={800} className="w-full max-w-sm mx-auto rounded-[2rem] shadow-xl" />}
-      <div className="space-y-5">
-        <Link to="/e-books" className="text-sm text-[var(--brand)]">← {t("nav.ebooks")}</Link>
-        <H1 className={h1}>{e.title}</H1>
-        <p className={lead}>{e.description}</p>
-        <p className="text-2xl font-bold text-[var(--brand)]">{money(e.price_cents, lang)}</p>
-        <Checkbox checked={waiver} onChange={setWaiver}>{t("eb.waiver")}</Checkbox>
-        <GiftCodeField value={gift} total={e.price_cents} onChange={(code) => setGift(code)} />
-        {err && <p className="text-sm text-red-600">{err}</p>}
-        <Button size="lg" className="w-full sm:w-auto" loading={busy} disabled={isDemoId(e.id)} onClick={buy}><Download className="h-5 w-5" />{t("eb.buy")}</Button>
-        <PayTerms />
-        <ShareButtons title={e.title} />
-      </div>
-    </Container>
-  );
+  return <Container className="py-10 sm:py-14"><ProductPage base="/e-books" /></Container>;
 }
 
 const cSchema = z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(200), phone: z.string().trim().max(30).regex(/^[+\d\s./()-]*$/), subject: z.string().trim().max(150), message: z.string().trim().min(5).max(3000) });

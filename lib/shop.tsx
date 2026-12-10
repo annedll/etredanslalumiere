@@ -9,6 +9,7 @@ import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Se
 import { startCheckout, confirmPayment } from "./payments";
 import { notify } from "./notify";
 import { useSeo } from "./seo";
+import { env } from "./env";
 import { GiftCodeField } from "./gift";
 
 const T: Record<string, Record<string, string>> = {
@@ -23,6 +24,7 @@ const T: Record<string, Record<string, string>> = {
     unpaid: "Cette commande n'est pas encore payée.", payRest: "Payer {x}", notFound: "Commande introuvable", orderN: "Commande n° {n}",
     download: "Télécharger", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
     s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_done: "Terminée", s_cancelled: "Annulée",
+    waiver: "J'accepte que le téléchargement soit disponible tout de suite et je renonce ainsi à mon droit de rétractation pour ce contenu numérique.", waiverNeeded: "Cochez la case pour pouvoir télécharger tout de suite.",
     all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique",
   },
   en: {
@@ -36,6 +38,7 @@ const T: Record<string, Record<string, string>> = {
     unpaid: "This order is not paid yet.", payRest: "Pay {x}", notFound: "Order not found", orderN: "Order #{n}",
     download: "Download", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
     s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_done: "Completed", s_cancelled: "Cancelled",
+    waiver: "I agree that the download is available right away and I therefore give up my right of withdrawal for this digital content.", waiverNeeded: "Tick the box to download right away.",
     all: "All", noProducts: "No products yet.", back: "Back to the shop",
   },
   nl: {
@@ -49,6 +52,7 @@ const T: Record<string, Record<string, string>> = {
     unpaid: "Deze bestelling is nog niet betaald.", payRest: "{x} betalen", notFound: "Bestelling niet gevonden", orderN: "Bestelling nr. {n}",
     download: "Downloaden", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
     s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_done: "Afgerond", s_cancelled: "Geannuleerd",
+    waiver: "Ik ga ermee akkoord dat de download meteen beschikbaar is en zie daarmee af van mijn herroepingsrecht voor deze digitale inhoud.", waiverNeeded: "Vink het vakje aan om meteen te downloaden.",
     all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel",
   },
 };
@@ -64,7 +68,7 @@ export type Product = {
   id: string; slug: string; title: string; summary: string | null; body: string | null; image_url: string | null; category: string | null;
   price_cents: number; compare_cents: number | null; kind: "physical" | "digital"; stock: number | null; is_published: boolean; sort_order: number;
 };
-export type OrderItem = { product_id: string; title: string; price_cents: number; qty: number; kind: string; image_url: string | null; file_url?: string | null };
+export type OrderItem = { product_id: string; title: string; price_cents: number; qty: number; kind: string; image_url: string | null; file_url?: string | null; has_file?: boolean };
 export type Order = {
   id: string; number: number; name: string; email: string; status: "pending" | "paid" | "preparing" | "shipped" | "done" | "cancelled"; delivery: "none" | "pickup" | "shipping";
   address: string | null; subtotal_cents: number; shipping_cents: number; total_cents: number; gift_cents: number; due_cents?: number; created_at: string; items: OrderItem[];
@@ -338,6 +342,7 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
   const [delivery, setDelivery] = useState<"pickup" | "shipping">(modes === "shipping" ? "shipping" : "pickup");
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", note: "" });
   const [gift, setGift] = useState({ code: "", balance: 0 });
+  const [waiver, setWaiver] = useState(false);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -352,6 +357,7 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
     }
   }, [loading, products]);
   const physical = rows.some((r) => r.p.kind === "physical");
+  const digital = rows.some((r) => r.p.kind === "digital");
   const subtotal = rows.reduce((s, r) => s + r.p.price_cents * (r.p.kind === "digital" ? 1 : r.qty), 0);
   const shipping = physical && delivery === "shipping" ? (freeFrom > 0 && subtotal >= freeFrom ? 0 : shipFee) : 0;
   const total = subtotal + shipping;
@@ -363,18 +369,19 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
     if (!f.name.trim()) e.name = t("required");
     if (!EMAIL.test(f.email.trim())) e.email = t("badEmail");
     if (physical && delivery === "shipping" && !f.address.trim()) e.address = t("required");
+    if (digital && !waiver) e.waiver = t("waiverNeeded");
     setErrs(e);
     if (Object.keys(e).length || !supabase || !rows.length) return;
     setBusy(true);
     const { data, error } = await supabase.rpc("usin_shop_checkout", {
       p_items: rows.map((r) => ({ product_id: r.id, qty: r.qty })), p_name: f.name, p_email: f.email, p_phone: f.phone,
-      p_delivery: physical ? delivery : "none", p_address: f.address, p_note: f.note, p_gift: gift.code || null,
+      p_delivery: physical ? delivery : "none", p_address: f.address, p_note: f.note, p_gift: gift.code || null, p_waiver: digital ? waiver : false,
     });
     if (error) {
       setBusy(false);
       const m = /out of stock: (.*)/.exec(error.message);
       if (/unavailable/.test(error.message)) invalidate("shop:products");
-      return setErrs({ pay: m ? t("outOfStock", { x: m[1] }) : /unavailable/.test(error.message) ? t("unavailable") : t("error") });
+      return setErrs({ pay: m ? t("outOfStock", { x: m[1] }) : /unavailable/.test(error.message) ? t("unavailable") : /waiver/.test(error.message) ? t("waiverNeeded") : t("error") });
     }
     const r = data as { id: string; due_cents: number; paid: boolean };
     const summary = rows.map((x) => `${x.qty} × ${x.p.title}`).join(", ");
@@ -495,6 +502,13 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
               <dd className="tabular-nums">{money(due, lang)}</dd>
             </div>
           </dl>
+          {digital && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={waiver} onChange={(e) => setWaiver(e.target.checked)} />
+              <span>{t("waiver")}</span>
+            </label>
+          )}
+          {errs.waiver && <p className="text-sm text-red-600">{errs.waiver}</p>}
           {giftsOn && total > 0 && <GiftCodeField value={gift.code} total={total} onChange={(code, balance) => setGift({ code, balance })} />}
           {errs.pay && <p className="text-sm text-red-600">{errs.pay}</p>}
           <Button size="lg" className="w-full" loading={busy} onClick={pay}>
@@ -506,6 +520,49 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
         </Card>
       </aside>
     </div>
+  );
+}
+
+const notifyBase = env.paymentsUrl ? env.paymentsUrl.replace("/api/pay/", "/api/app-notify/") : "";
+/** A private file bought: a short-lived link asked to Usin (checked against the paid order), then opened. */
+function DownloadButton({ order, product }: { order: string; product: string }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button size="sm" variant="secondary" loading={busy} onClick={async () => {
+      setBusy(true);
+      const res = await fetch(notifyBase + "/shop/file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order, product }) }).catch(() => null);
+      setBusy(false);
+      const j = res?.ok ? ((await res.json()) as { url: string }) : null;
+      if (!j?.url) return toast(t("error"), "error");
+      window.location.href = j.url;
+    }}>
+      <Download className="size-4" /> {t("download")}
+    </Button>
+  );
+}
+
+/** Sends the file of a product « à télécharger » to the app's private storage (sold, never public). */
+export function ProductFileButton({ row, reload }: { row: { id: string; file_path?: string | null; kind?: string }; reload: () => void }) {
+  const { supabase } = useContent();
+  const [busy, setBusy] = useState(false);
+  if (row.kind !== "digital" || !supabase) return null;
+  return (
+    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 px-3 text-sm dark:border-white/15">
+      <input type="file" className="sr-only" disabled={busy} onChange={async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setBusy(true);
+        const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+        const { error } = await supabase.storage.from("usin-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
+        if (!error) await supabase.from("usin_products").update({ file_path: "usin-files/" + path }).eq("id", row.id);
+        setBusy(false);
+        if (error) return toast("Envoi du fichier impossible, réessayez.", "error");
+        toast("Fichier enregistré ✓");
+        reload();
+      }} />
+      <Download className="size-4 rotate-180" /> {busy ? "…" : row.file_path ? "Remplacer le fichier" : "Envoyer le fichier"}
+    </label>
   );
 }
 
@@ -521,7 +578,7 @@ function OrderSummary({ o }: { o: Order }) {
               {i.qty} × {i.title}
             </span>
             <span className="flex items-center gap-2">
-              {i.file_url && (
+              {i.has_file ? <DownloadButton order={o.id} product={i.product_id} /> : i.file_url && (
                 <ButtonLink to={i.file_url} size="sm" variant="secondary" target="_blank" rel="noopener">
                   <Download className="size-4" /> {t("download")}
                 </ButtonLink>
@@ -685,9 +742,10 @@ export function ShopProducts() {
         { key: "category", label: "Catégorie", hint: "Ex. Bougies, Livres… (filtres de la boutique)" },
         { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
         { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "À télécharger" }] },
-        { key: "file_url", label: "Lien du fichier (si à télécharger)", type: "url" },
+        { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit, il reste privé et n'est donné qu'aux acheteurs." },
         { key: "sort_order", label: "Ordre", type: "number" },
       ]}
+      actions={(r, reload) => <ProductFileButton row={r as never} reload={reload} />}
     />
   );
 }

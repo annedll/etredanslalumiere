@@ -12,6 +12,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { useSeo } from "./seo";
 import { startCheckout } from "./payments";
 import { GiftCodeField } from "./gift";
+import { ProductFileButton } from "./shop";
 
 // ------------------------------------------------------------------ texts
 
@@ -1429,6 +1430,168 @@ export function BookingServices({ categories: given }: { categories?: { value: s
   );
 }
 
+
+/**
+ * The catalogue: categories on one side, what each one holds on the other (services with their prices, and products
+ * when the app has a shop), in one place. Categories are added, renamed, hidden and reordered right here.
+ */
+export function Catalogue() {
+  const { supabase } = useContent();
+  const cats = useCategories();
+  const services = useServices();
+  const [sel, setSel] = useState<string>("");
+  const hasShop = useData<boolean>("catalogue:shop", async () => {
+    if (!supabase) return { data: false, error: null };
+    const { error } = await supabase.from("usin_products").select("id").limit(1);
+    return { data: !error, error: null };
+  }).data === true;
+  const list = cats.data ?? [];
+  const current = list.find((c) => c.key === sel);
+  const count = (k: string) => (services.data ?? []).filter((x) => x.category === k).length;
+  const options = list.map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
+  const addCategory = async () => {
+    const name = window.prompt("Nom de la nouvelle catégorie ?");
+    if (!name?.trim() || !supabase) return;
+    const slug = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+    const { error } = await supabase.from("usin_service_categories").insert({ slug, label: name.trim(), is_published: true, sort_order: list.length + 1 });
+    if (error) return toast(/duplicate|unique/.test(error.message) ? "Cette catégorie existe déjà." : error.message, "error");
+    invalidate("booking:categories");
+    invalidate("admin:usin_service_categories");
+    setSel(slug);
+  };
+  const move = async (i: number, d: number) => {
+    const a = list[i], b = list[i + d];
+    if (!a || !b || !supabase) return;
+    await supabase.from("usin_service_categories").update({ sort_order: i + d }).eq("id", a.id);
+    await supabase.from("usin_service_categories").update({ sort_order: i }).eq("id", b.id);
+    invalidate("booking:categories");
+  };
+  const pill = (on: boolean) => cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-sm transition", on ? "bg-[var(--brand)] text-white" : "hover:bg-black/5 dark:hover:bg-white/10");
+  const ids = (services.data ?? []).filter((x) => !sel || x.category === sel).map((x) => x.id);
+  return (
+    <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+      <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
+        <SectionTitle title="Catalogue" hint="Choisissez une catégorie pour voir et modifier ce qu'elle contient." />
+        <div className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:flex-col lg:overflow-visible">
+          <button type="button" className={cn(pill(!sel), "shrink-0 lg:shrink")} onClick={() => setSel("")}>
+            <span>Tout</span>
+            <span className="text-xs opacity-70">{services.data?.length ?? 0}</span>
+          </button>
+          {list.map((c, i) => (
+            <div key={c.id} className="group flex shrink-0 items-center gap-1 lg:shrink">
+              <button type="button" className={pill(sel === c.key)} onClick={() => setSel(c.key)}>
+                <span className={cn("truncate", !c.is_published && "line-through opacity-70")}>{c.label}</span>
+                <span className="text-xs opacity-70">{count(c.key)}</span>
+              </button>
+              <span className="hidden flex-col lg:flex">
+                <button type="button" aria-label="Monter" className="px-1 text-xs opacity-50 hover:opacity-100 disabled:opacity-20" disabled={!i} onClick={() => void move(i, -1)}>▲</button>
+                <button type="button" aria-label="Descendre" className="px-1 text-xs opacity-50 hover:opacity-100 disabled:opacity-20" disabled={i === list.length - 1} onClick={() => void move(i, 1)}>▼</button>
+              </span>
+            </div>
+          ))}
+        </div>
+        <Button variant="secondary" size="sm" onClick={() => void addCategory()}>+ Catégorie</Button>
+      </aside>
+      <div className="min-w-0 space-y-8">
+        {current && (
+          <CrudTable
+            key={"cat-" + current.key}
+            table="usin_service_categories"
+            title={`Catégorie « ${current.label} »`}
+            hint="Nom, visibilité, photo, introduction, adresse et texte pour Google. Une catégorie qui contient encore des éléments ne se supprime pas : masquez-la."
+            noCreate
+            filter={(q) => q.eq("key", current.key)}
+            columns={[
+              { key: "label", label: "Nom", required: true, list: true },
+              { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
+              { key: "image_url", label: "Photo", type: "image" },
+              { key: "intro", label: "Texte d'introduction", type: "textarea" },
+              { key: "slug", label: "Adresse de la page", type: "slug", from: "label", required: true },
+              { key: "seo_title", label: "Titre dans Google" },
+              { key: "seo_description", label: "Description dans Google", type: "textarea" },
+              { key: "path", label: "Page du site (avancé)", hint: "Vide = page automatique" },
+            ]}
+          />
+        )}
+        <CrudTable
+          key={"svc-" + sel}
+          table="usin_services"
+          title={current ? `Prestations · ${current.label}` : "Toutes les prestations"}
+          hint="Cliquez sur une prestation pour tout modifier. Pour la changer de catégorie, choisissez-en une autre dans sa fiche."
+          orderBy="sort_order"
+          ascending
+          where={sel ? { category: sel } : undefined}
+          defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
+          columns={[
+            { key: "image_url", label: "Photo", type: "image", list: true },
+            { key: "title", label: "Nom", required: true, list: true },
+            { key: "category", label: "Catégorie", type: "select", options },
+            { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
+            { key: "kind", label: "Type", type: "select", options: [{ value: "appointment", label: "Rendez-vous" }, { value: "session", label: "Groupe (places)" }] },
+            { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
+            { key: "body", label: "Texte complet de la page", type: "textarea" },
+            { key: "duration_min", label: "Durée (minutes)", type: "number" },
+            { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends" },
+            { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
+            { key: "places", label: "Lieux", type: "tags" },
+            { key: "payment", label: "Paiement", type: "select", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
+            { key: "deposit_cents", label: "Acompte en ligne", type: "money" },
+            { key: "slug", label: "Adresse", type: "slug" },
+            { key: "sort_order", label: "Ordre", type: "number" },
+          ]}
+        />
+        <CrudTable
+          key={"prc-" + sel + ids.length}
+          table="usin_service_prices"
+          title="Tarifs"
+          hint="Un ou plusieurs tarifs par prestation, avec acompte et paiement en plusieurs fois."
+          orderBy="sort_order"
+          ascending
+          filter={sel ? (q) => q.in("service_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : undefined}
+          defaults={{ installments: 1 }}
+          label={(r) => `${(services.data ?? []).find((x) => x.id === r.service_id)?.title ?? "—"} · ${r.label || "Tarif"}`}
+          columns={[
+            { key: "service_id", label: "Prestation", type: "select", required: true, options: (services.data ?? []).filter((x) => !sel || x.category === sel).map((x) => ({ value: x.id, label: x.title })) },
+            { key: "label", label: "Nom du tarif" },
+            { key: "amount_cents", label: "Prix", type: "money", required: true, list: true },
+            { key: "deposit_cents", label: "Acompte", type: "money" },
+            { key: "installments", label: "Solde payable en", type: "select", list: true, options: [{ value: "1", label: "1 fois" }, { value: "2", label: "2 fois" }, { value: "3", label: "3 fois" }] },
+            { key: "sort_order", label: "Ordre", type: "number" },
+          ]}
+        />
+        {hasShop && (
+          <CrudTable
+            key={"prd-" + sel}
+            table="usin_products"
+            title={current ? `Produits · ${current.label}` : "Tous les produits"}
+            hint="Objets à envoyer ou fichiers à télécharger (e-books…). Stock vide = illimité."
+            orderBy="sort_order"
+            ascending
+            where={sel ? { category: sel } : undefined}
+            defaults={{ is_published: true, kind: "physical" }}
+            columns={[
+              { key: "image_url", label: "Photo", type: "image", list: true },
+              { key: "title", label: "Nom", required: true, list: true },
+              { key: "price_cents", label: "Prix", type: "money", required: true, list: true },
+              { key: "is_published", label: "En vente", type: "boolean", list: true },
+              { key: "category", label: "Catégorie", type: "select", options },
+              { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "À télécharger" }] },
+              { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit : il reste privé, seuls les acheteurs le reçoivent." },
+              { key: "stock", label: "Stock", type: "number", hint: "Vide = illimité" },
+              { key: "summary", label: "Résumé", type: "textarea" },
+              { key: "body", label: "Description", type: "textarea" },
+              { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
+              { key: "slug", label: "Adresse de la page", type: "slug" },
+              { key: "sort_order", label: "Ordre", type: "number" },
+            ]}
+            actions={(r, reload) => <ProductFileButton row={r as never} reload={reload} />}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 const orDefault = (v: unknown, d: string) => (v === undefined || v === null || v === "" ? d : String(v));
 
 /**
@@ -1529,8 +1692,7 @@ export function bookingSections(group = "Réservations"): AdminSection[] {
   return [
     { id: "agenda", label: "Agenda", icon: <CalendarDays className="size-4" />, element: <BookingAgenda />, group },
     { id: "reservations", label: "Réservations", icon: <ListChecks className="size-4" />, element: <BookingList />, group },
-    { id: "prestations", label: "Prestations et tarifs", icon: <Sparkles className="size-4" />, element: <BookingServices />, group },
-    { id: "categories", label: "Catégories", icon: <FolderTree className="size-4" />, element: <BookingCategories />, group },
+    { id: "catalogue", label: "Catalogue", icon: <FolderTree className="size-4" />, element: <Catalogue />, group },
     { id: "reglages-reservations", label: "Réglages", icon: <Settings2 className="size-4" />, element: <BookingSettings />, group },
   ];
 }

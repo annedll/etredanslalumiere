@@ -13,8 +13,8 @@ import { useProducts, AddToCartButton } from "./shop";
 
 // ------------------------------------------------------------------ model
 
-export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed" | "gallery" | "map" | "stats" | "newsletter" | "quiz" | "team" | "steps" | "pricing" | "posts" | "products" | "float" | "contact";
-type Texts = { kicker?: string; title?: string; text?: string; label?: string };
+export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed" | "gallery" | "map" | "stats" | "newsletter" | "quiz" | "team" | "steps" | "pricing" | "posts" | "products" | "float" | "contact" | "hero";
+type Texts = { kicker?: string; title?: string; text?: string; label?: string; label2?: string };
 export type BlockItem = { q?: string; a?: string; name?: string; logo?: string; url?: string; text?: string; role?: string; value?: string; caption?: string; price?: string; features?: string; featured?: boolean };
 export type Block = Texts & {
   id: string;
@@ -22,6 +22,8 @@ export type Block = Texts & {
   layout: string;
   image?: string;
   to?: string;
+  /** Second button (hero). */
+  to2?: string;
   /** services / dates: a category key, or chosen services (ids). */
   category?: string;
   ids?: string[];
@@ -69,6 +71,7 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Appel à l'action", d_cta: "Une phrase forte et un bouton", t_faq: "Questions fréquentes", d_faq: "Les réponses aux questions qu'on vous pose",
     t_video: "Vidéos", d_video: "Une vidéo, ou les dernières de votre chaîne YouTube", t_partner: "Partenaires", d_partner: "Un partenaire, un site ami, un lien extérieur",
     t_embed: "Intégration", d_embed: "Playlist, brochure, formulaire, billetterie, carte…",
+    t_hero: "Haut de page", d_hero: "Le grand titre du début de page, avec photo et boutons", button2: "Second bouton (facultatif)", link2: "Lien du second bouton",
     t_contact: "Contact rapide", d_contact: "Un formulaire court, vos coordonnées à côté", sent: "Merci ! Votre message est bien parti, nous vous répondons vite.", yourName: "Votre nom", yourEmail: "Votre email", yourPhone: "Votre téléphone (facultatif)", yourMessage: "Votre message", sendMsg: "Envoyer", formError: "Vérifiez votre nom, votre email et votre message.",
     originalLayout: "D'origine (comme maintenant)", originalHint: "La section garde son design d'origine. Choisissez une autre mise en page pour la transformer ; vous pourrez toujours revenir à « D'origine ».",
     whichCats: "Quelles catégories montrer (dans l'ordre où vous les cochez)", pageHint: "Pour mettre en avant une autre page du site (cartes cadeaux, e-books, contact…), utilisez plutôt « Mise en avant » ou « Texte et image » avec un bouton vers cette page.",
@@ -99,6 +102,7 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Call to action", d_cta: "A strong sentence and a button", t_faq: "FAQ", d_faq: "Answers to the questions you are asked", t_video: "Videos",
     d_video: "A video, or the latest of your YouTube channel", t_partner: "Partners", d_partner: "A partner, a friendly site, an outside link", t_embed: "Embed",
     d_embed: "Playlist, brochure, form, ticketing, map…",
+    t_hero: "Top of page", d_hero: "The big title at the start of the page, with photo and buttons", button2: "Second button (optional)", link2: "Second button link",
     t_contact: "Quick contact", d_contact: "A short form, your details beside it", sent: "Thank you! Your message is on its way, we will reply soon.", yourName: "Your name", yourEmail: "Your email", yourPhone: "Your phone (optional)", yourMessage: "Your message", sendMsg: "Send", formError: "Check your name, email and message.",
     originalLayout: "Original (as now)", originalHint: "The section keeps its original design. Choose another layout to change it; you can always go back to « Original ».",
     whichCats: "Which categories to show (in the order you tick them)", pageHint: "To highlight another page of the site (gift cards, e-books, contact…), use « Highlight » or « Text and image » with a button to that page.",
@@ -129,6 +133,7 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Oproep tot actie", d_cta: "Een sterke zin en een knop", t_faq: "Veelgestelde vragen", d_faq: "Antwoorden op de vragen die u krijgt", t_video: "Video's",
     d_video: "Een video, of de laatste van uw YouTube-kanaal", t_partner: "Partners", d_partner: "Een partner, een bevriende site, een externe link", t_embed: "Insluiten",
     d_embed: "Playlist, brochure, formulier, ticketverkoop, kaart…",
+    t_hero: "Bovenaan de pagina", d_hero: "De grote titel bovenaan, met foto en knoppen", button2: "Tweede knop (optioneel)", link2: "Link van de tweede knop",
     t_contact: "Snel contact", d_contact: "Een kort formulier, uw gegevens ernaast", sent: "Bedankt! Uw bericht is verstuurd, we antwoorden snel.", yourName: "Uw naam", yourEmail: "Uw e-mail", yourPhone: "Uw telefoon (optioneel)", yourMessage: "Uw bericht", sendMsg: "Versturen", formError: "Controleer uw naam, e-mail en bericht.",
     originalLayout: "Oorspronkelijk (zoals nu)", originalHint: "De sectie behoudt haar oorspronkelijk ontwerp. Kies een andere opmaak om ze te veranderen; u kunt altijd terug naar « Oorspronkelijk ».",
     whichCats: "Welke categorieën tonen (in de volgorde waarin u ze aanvinkt)", pageHint: "Om een andere pagina van de site in de kijker te zetten (cadeaubonnen, e-books, contact…), gebruik « In de kijker » of « Tekst en afbeelding » met een knop naar die pagina.",
@@ -154,6 +159,13 @@ const cx = (...c: (string | false | null | undefined | 0)[]) => c.filter(Boolean
 type Style = "epure" | "moderne" | "chaleureux";
 type Layout = { id: string; label: string; styles: Style[]; sketch: string };
 export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<Block> }[] = [
+  { type: "hero", make: () => ({ kicker: "Bienvenue", title: "Le titre principal de la page", text: "Une phrase qui dit ce que vous faites, pour qui, et où.", label: "Prendre rendez-vous", to: "/", label2: "Découvrir", to2: "/" }), layouts: [
+    { id: "split", label: "Titre et photo côte à côte", styles: ["moderne", "epure"], sketch: "split" },
+    { id: "round", label: "Photo ronde, halo doux", styles: ["chaleureux"], sketch: "organic" },
+    { id: "full", label: "Grande photo plein écran", styles: ["moderne", "chaleureux"], sketch: "overlay" },
+    { id: "minimal", label: "Grand titre seul, très épuré", styles: ["epure"], sketch: "center" },
+    { id: "arch", label: "Photo en arche, titre manuscrit", styles: ["chaleureux", "epure"], sketch: "organic" },
+  ] },
   { type: "text", make: () => ({ title: "Un titre qui donne envie", text: "Quelques phrases pour présenter, raconter ou annoncer." }), layouts: [
     { id: "split", label: "Image et texte côte à côte", styles: ["epure", "moderne", "chaleureux"], sketch: "split" },
     { id: "center", label: "Centré, aéré", styles: ["epure"], sketch: "center" },
@@ -292,6 +304,9 @@ export function siteTitleFont(): string | undefined {
 /** The style of the site, read from its title font (script → warm, serif → clean, else modern). */
 function siteStyle(): Style {
   if (typeof document === "undefined") return "moderne";
+  // The mood chosen in « Style du site » wins.
+  const amb = document.documentElement.dataset.ambiance;
+  if (amb) return amb === "elegant" || amb === "epure" ? "epure" : amb === "moderne" ? "moderne" : "chaleureux";
   // The font of the page's main title (what the visitor sees), else the theme's title font.
   const h = document.querySelector("main h1, h1");
   const f = ((h ? getComputedStyle(h).fontFamily : "") + " " + getComputedStyle(document.documentElement).getPropertyValue("--font-title")).toLowerCase();
@@ -1213,6 +1228,49 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
 }
 
 
+
+function HeroBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const btns = (light = dark) => (
+    <div className={cx("flex flex-wrap gap-3", b.align === "center" && "justify-center")}>
+      {b.label && b.to && <SmartLink to={b.to} className={btnCls(light)}>{b.label} <span aria-hidden>→</span></SmartLink>}
+      {b.label2 && b.to2 && <SmartLink to={b.to2} className={cx("inline-flex min-h-11 items-center rounded-full border px-6 font-medium transition hover:-translate-y-0.5", light ? "border-white/60 text-white" : "border-current/20")}>{b.label2}</SmartLink>}
+    </div>
+  );
+  const words = (big = "text-4xl sm:text-6xl", light = dark) => (
+    <div className={cx("space-y-5", b.align === "center" && "text-center")}>
+      {b.kicker && <p className="inline-block rounded-full bg-[var(--brand)]/10 px-4 py-1.5 text-sm font-medium text-[var(--brand)] [[data-dark]_&]:bg-white/15 [[data-dark]_&]:text-white">{b.kicker}</p>}
+      <h1 className={cx(big, "font-semibold leading-[1.05]")} style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h1>
+      {b.text && <p className="max-w-2xl whitespace-pre-line text-lg leading-relaxed opacity-85 sm:text-xl [.text-center_&]:mx-auto">{b.text}</p>}
+      {btns(light)}
+    </div>
+  );
+  if (b.layout === "full")
+    return (
+      <div className="relative -my-14 flex min-h-[80vh] items-end overflow-hidden rounded-[2rem] sm:-my-20">
+        <Img src={b.image} className="absolute inset-0 h-full w-full" sizes="100vw" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
+        <div className="relative w-full p-6 text-white sm:p-12" data-dark>{words("text-4xl sm:text-7xl", true)}</div>
+      </div>
+    );
+  if (b.layout === "minimal") return <div className="mx-auto max-w-4xl py-10 text-center sm:py-16">{words("text-5xl sm:text-8xl tracking-tight")}</div>;
+  if (b.layout === "round" || b.layout === "arch")
+    return (
+      <div className={cx("grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]", b.flip && "lg:[&>*:first-child]:order-2")}>
+        {words("text-5xl sm:text-6xl lg:text-7xl")}
+        <div className="relative mx-auto w-full max-w-md">
+          <div aria-hidden className="absolute -inset-6 rounded-full bg-gradient-to-tr from-[var(--brand)]/30 via-white/40 to-[var(--brand-accent,var(--brand))]/60 blur-2xl dark:opacity-40" />
+          <Img src={b.image} className={cx("relative aspect-square w-full shadow-2xl", b.layout === "round" ? "rounded-full ring-8 ring-white/70" : "aspect-[4/5] rounded-t-full rounded-b-[2rem]")} sizes="(min-width: 1024px) 40vw, 90vw" />
+        </div>
+      </div>
+    );
+  return (
+    <div className={cx("grid items-center gap-10 lg:grid-cols-2", b.flip && "lg:[&>*:first-child]:order-2")}>
+      {words("text-4xl sm:text-6xl")}
+      <Img src={b.image} className="aspect-[4/3] w-full rounded-[2rem] shadow-xl" sizes="(min-width: 1024px) 50vw, 100vw" />
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ more bricks
 
 function GalleryBlock({ b }: { b: Block; dark: boolean }) {
@@ -1580,7 +1638,7 @@ function FloatButton({ b }: { b: Block }) {
 
 const VIEWS: Record<BlockType, (p: { b: Block; dark: boolean }) => ReactNode> = {
   text: TextBlock, services: ServicesBlock, categories: CategoriesBlock, reviews: ReviewsBlock, dates: DatesBlock, promo: PromoBlock, cta: CtaBlock, faq: FaqBlock, video: VideoBlock, partner: PartnerBlock, embed: EmbedBlock,
-  gallery: GalleryBlock, map: MapBlock, stats: StatsBlock, newsletter: NewsletterBlock, quiz: QuizBlock, team: TeamBlock, steps: StepsBlock, pricing: PricingBlock, posts: PostsBlock, products: ProductsBlock, float: () => null, contact: ContactBlock,
+  gallery: GalleryBlock, map: MapBlock, stats: StatsBlock, newsletter: NewsletterBlock, quiz: QuizBlock, team: TeamBlock, steps: StepsBlock, pricing: PricingBlock, posts: PostsBlock, products: ProductsBlock, float: () => null, contact: ContactBlock, hero: HeroBlock,
 };
 const FULL: Partial<Record<BlockType, string[]>> = { embed: ["full"] };
 
@@ -1711,6 +1769,96 @@ const TEMPLATES: { name: string; blocks: Partial<Block>[] }[] = [
     { type: "cta", layout: "big", title: "Envie de commencer ?", label: "Prendre rendez-vous", to: "/" },
   ] },
 ];
+/** The layout recommended for the site's style for a kind of brick (so a ready-made page fits the site). */
+function recoLayout(type: BlockType, style: Style, prefer?: string) {
+  const def = CATALOG.find((c) => c.type === type)!;
+  const pref = prefer ? def.layouts.find((l) => l.id === prefer) : undefined;
+  if (pref && pref.styles.includes(style)) return pref.id;
+  return (def.layouts.find((l) => l.styles.includes(style)) ?? pref ?? def.layouts[0]).id;
+}
+type PageModel = { id: string; name: string; desc: string; styles: Style[]; needsCategory?: boolean; make: (o: { title: string; category?: string }) => Partial<Block>[] };
+const CTA = (title = "Envie d'en savoir plus ?"): Partial<Block> => ({ type: "cta", title, label: "Me contacter", to: "/contact" });
+/** Ready-made pages: each one a set of sections whose layouts follow the site's style. */
+const PAGE_MODELS: PageModel[] = [
+  { id: "blank", name: "Page vide", desc: "Vous ajoutez vos sections une à une", styles: ["epure", "moderne", "chaleureux"], make: () => [] },
+  { id: "catalog", name: "Prestations ou produits", desc: "Une catégorie, présentée joliment, toujours à jour", styles: ["epure", "moderne", "chaleureux"], needsCategory: true, make: ({ category }) => [{ type: "services", category, limit: 60 }, CTA("Une question avant de choisir ?")] },
+  { id: "service", name: "Présenter un soin ou un service", desc: "Pour qui, déroulement, tarifs, avis, questions", styles: ["chaleureux", "epure", "moderne"], make: ({ title }) => [
+    { type: "text", layout: "sticky", title, text: "À qui s'adresse ce soin, ce qu'il apporte, comment vous vous sentirez après." },
+    { type: "steps", title: "Comment se passe une séance", items: [{ name: "Accueil", text: "On fait le point ensemble." }, { name: "Le soin", text: "Un moment pour vous." }, { name: "Après", text: "Conseils pour prolonger les bienfaits." }] },
+    { type: "pricing", title: "Tarifs", items: [{ name: "Séance", price: "60 €", features: "1 h\nAu cabinet ou à distance", url: "/" }, { name: "Forfait 3 séances", price: "160 €", features: "Suivi entre les séances", url: "/", featured: true }] },
+    { type: "reviews", title: "Ils l'ont vécu" },
+    { type: "faq", title: "Questions fréquentes", items: [{ q: "Combien de séances faut-il ?", a: "Cela dépend de chacun : nous en parlons à la première séance." }] },
+    { type: "cta", title: "Réserver ma séance", label: "Prendre rendez-vous", to: "/" },
+  ] },
+  { id: "event", name: "Atelier ou événement", desc: "Programme, dates et places, questions, inscription", styles: ["moderne", "chaleureux"], make: ({ title }) => [
+    { type: "text", layout: "overlay", kicker: "Atelier", title, text: "Ce que vous allez vivre, pour qui, ce que vous emportez." },
+    { type: "dates", title: "Prochaines dates", limit: 6 },
+    { type: "steps", title: "Le programme", items: [{ name: "Matin" }, { name: "Après-midi" }, { name: "Clôture" }] },
+    { type: "faq", title: "Bon à savoir", items: [{ q: "Que faut-il apporter ?", a: "Une tenue confortable et de quoi noter." }] },
+    { type: "cta", layout: "giant", title: "Je réserve ma place", label: "Réserver", to: "/" },
+  ] },
+  { id: "about", name: "À propos", desc: "Votre histoire, vos chiffres, vos valeurs", styles: ["chaleureux", "epure"], make: () => [
+    { type: "text", layout: "organic", title: "Ce qui m'anime", text: "Votre histoire, votre approche, ce que vous souhaitez apporter." },
+    { type: "stats", items: [{ value: "15", name: "ans d'expérience" }, { value: "800", name: "personnes accompagnées" }] },
+    { type: "steps", layout: "vertical", title: "Mon parcours", items: [{ name: "Les débuts" }, { name: "Les formations" }, { name: "Aujourd'hui" }] },
+    { type: "reviews", title: "Ils en parlent" },
+    CTA("Faisons connaissance"),
+  ] },
+  { id: "contact", name: "Contact et accès", desc: "Formulaire, coordonnées, carte, horaires", styles: ["epure", "moderne", "chaleureux"], make: () => [
+    { type: "contact", title: "Une question ?", text: "Écrivez-moi, je réponds rapidement." },
+    { type: "map", title: "Où me trouver", url: "" },
+    { type: "faq", title: "Questions fréquentes", items: [{ q: "Y a-t-il un parking ?", a: "Oui, juste devant." }] },
+  ] },
+  { id: "gifts", name: "Fêtes et cartes cadeaux", desc: "Une période festive, à programmer", styles: ["chaleureux", "moderne"], make: () => [
+    { type: "promo", layout: "season", season: "snow", kicker: "Pour les fêtes", title: "Offrez un moment de bien-être", text: "Une carte cadeau valable un an, à imprimer ou à envoyer le jour de votre choix.", label: "Offrir une carte", to: "/offrir" },
+    { type: "steps", title: "Comment ça marche", items: [{ name: "Choisissez un montant ou un soin" }, { name: "Ajoutez un petit mot" }, { name: "Elle part par email, le jour voulu" }] },
+    { type: "faq", title: "Questions", items: [{ q: "Combien de temps est-elle valable ?", a: "Un an à partir de l'achat." }] },
+  ] },
+  { id: "launch", name: "Nouveauté ou lancement", desc: "Compte à rebours, présentation, inscription", styles: ["moderne", "chaleureux"], make: ({ title }) => [
+    { type: "promo", layout: "card3d", kicker: "Nouveau", title, text: "Annoncez la nouveauté en une phrase.", label: "Découvrir", to: "/" },
+    { type: "text", title: "Pourquoi c'est pour vous", text: "Les bénéfices, concrètement." },
+    { type: "newsletter", title: "Être prévenu(e) en premier" },
+  ] },
+  { id: "landing", name: "Page de vente d'une offre", desc: "Tout pour convaincre et réserver", styles: ["moderne", "epure"], make: ({ title }) => [
+    { type: "text", layout: "overlay", kicker: "Offre", title, text: "La promesse de l'offre en une ou deux phrases." },
+    { type: "stats", items: [{ value: "95 %", name: "de personnes satisfaites" }, { value: "3", name: "séances en moyenne" }] },
+    { type: "steps", title: "Comment ça marche", items: [{ name: "Je réserve" }, { name: "On se voit" }, { name: "Je ressens les effets" }] },
+    { type: "pricing", title: "Formules", items: [{ name: "Découverte", price: "60 €", features: "1 séance", url: "/" }, { name: "Accompagnement", price: "160 €", features: "3 séances\nSuivi", url: "/", featured: true }] },
+    { type: "reviews", layout: "marquee", title: "Ils l'ont fait" },
+    { type: "faq", title: "Vos questions", items: [{ q: "Et si ça ne me convient pas ?", a: "Parlons-en : on ajuste ensemble." }] },
+    { type: "cta", title: "On commence ?", label: "Prendre rendez-vous", to: "/" },
+  ] },
+  { id: "pricing", name: "Tarifs", desc: "Formules claires et questions", styles: ["epure", "moderne"], make: () => [
+    { type: "pricing", title: "Tarifs", items: [{ name: "Séance", price: "60 €", features: "1 h", url: "/" }, { name: "Forfait", price: "160 €", features: "3 séances", url: "/", featured: true }, { name: "Suivi", price: "220 €", features: "5 séances", url: "/" }] },
+    { type: "faq", title: "Questions sur les tarifs", items: [{ q: "Quels moyens de paiement ?", a: "Carte, virement ou sur place." }] },
+    CTA(),
+  ] },
+  { id: "gallery", name: "Galerie ou réalisations", desc: "Vos photos en grand", styles: ["moderne", "chaleureux", "epure"], make: ({ title }) => [{ type: "text", layout: "center", title, text: "Quelques mots pour présenter ces images." }, { type: "gallery", items: [] }, CTA()] },
+  { id: "reviews", name: "Avis et témoignages", desc: "Ce que disent vos clients", styles: ["chaleureux", "moderne"], make: () => [{ type: "reviews", layout: "wall", title: "Ils en parlent", limit: 30 }, { type: "stats", items: [{ value: "4,9/5", name: "note moyenne" }] }, CTA("À votre tour ?")] },
+  { id: "faq", name: "Questions fréquentes", desc: "Toutes les réponses au même endroit", styles: ["epure", "moderne"], make: () => [{ type: "faq", layout: "twocol", title: "Questions fréquentes", items: [{ q: "Une question ?", a: "Sa réponse." }] }, { type: "contact", layout: "simple", title: "Votre question n'y est pas ?" }] },
+  { id: "guide", name: "Quel soin est fait pour moi ?", desc: "Aider à choisir, puis réserver", styles: ["chaleureux", "moderne"], make: () => [
+    { type: "quiz", title: "Quel soin est fait pour moi ?", items: [{ name: "J'ai besoin de me détendre", text: "Un soin énergétique vous aidera à relâcher les tensions.", url: "/" }, { name: "Je veux comprendre ce que je vis", text: "Une consultation pour faire le point.", url: "/" }] },
+    { type: "services", title: "Tous les soins", limit: 6 },
+  ] },
+  { id: "team", name: "Équipe", desc: "Les personnes derrière le projet", styles: ["epure", "chaleureux"], make: () => [{ type: "team", title: "L'équipe", items: [{ name: "Prénom Nom", role: "Rôle" }] }, CTA()] },
+  { id: "partners", name: "Partenaires", desc: "Sites amis et collaborations", styles: ["epure", "moderne"], make: () => [{ type: "partner", layout: "grid", title: "Nos partenaires", items: [{ name: "Partenaire", url: "https://" }] }] },
+  { id: "news", name: "Actualités", desc: "Derniers articles et newsletter", styles: ["epure", "moderne"], make: () => [{ type: "posts", layout: "magazine", title: "Actualités", limit: 7 }, { type: "newsletter", title: "Recevoir les nouvelles" }] },
+  { id: "videos", name: "Vidéos", desc: "Votre chaîne YouTube", styles: ["moderne"], make: () => [{ type: "video", layout: "feature", title: "Mes vidéos", limit: 7, url: "" }, { type: "newsletter", title: "Ne rien manquer" }] },
+  { id: "shop", name: "Boutique", desc: "Vos produits, avec panier", styles: ["moderne", "epure", "chaleureux"], make: () => [{ type: "products", title: "La boutique", limit: 24 }] },
+];
+/** The ready-made pages, recommended first for the site's style. */
+export function pageModels() {
+  const style = siteStyle();
+  return PAGE_MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, reco: m.styles.includes(style) && m.id !== "blank", needsCategory: m.needsCategory }));
+}
+/** The sections of a ready-made page (layouts recommended for the site's style), as « page.<slug>.sections ». */
+export function pagePlan(id: string, o: { title: string; category?: string }): { order: string[]; custom: Record<string, Block> } {
+  const style = siteStyle();
+  const m = PAGE_MODELS.find((x) => x.id === id) ?? PAGE_MODELS[0];
+  const list = m.make(o).map((x) => ({ space: "m", ...x, layout: recoLayout(x.type!, style, x.layout), id: newId() }) as Block);
+  return { order: list.map((b) => b.id), custom: Object.fromEntries(list.map((b) => [b.id, b])) };
+}
+
 /** Names of the ready-made sets (also used to start a whole new page). */
 export const TEMPLATE_NAMES = TEMPLATES.map((x) => x.name);
 /** The sections of a ready-made set, ready to save as a page's « <page>.sections » (order + bricks). */
@@ -1804,8 +1952,8 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
           {<Label text={t("kicker")}><input className={field} value={tx("kicker")} onChange={(e) => setTx("kicker", e.target.value)} /></Label>}
           <Label text={t("title")}><input className={field} value={tx("title")} onChange={(e) => setTx("title", e.target.value)} /></Label>
           {!["faq", "float", "stats", "steps"].includes(b.type) && <Label text={b.type === "map" ? t("hoursText") : t("text")}><textarea className={field + " min-h-24"} value={tx("text")} onChange={(e) => setTx("text", e.target.value)} /></Label>}
-          {["text", "promo", "partner", "newsletter"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
-          {["text", "promo", "partner"].includes(b.type) && b.image && ["split", "organic", "card"].includes(b.layout) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(b.flip)} onChange={(e) => set({ flip: e.target.checked })} /> {t("flip")}</label>}
+          {["text", "promo", "partner", "newsletter", "hero"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
+          {["text", "promo", "partner", "hero"].includes(b.type) && b.image && ["split", "organic", "card", "round", "arch", "sticky"].includes(b.layout) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(b.flip)} onChange={(e) => set({ flip: e.target.checked })} /> {t("flip")}</label>}
           {(b.type === "services" || b.type === "dates") && main && (
             <div className="space-y-2">
               <span className="text-xs font-medium opacity-70">{t("source")}</span>
@@ -1889,6 +2037,8 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
               <Label text={t("button")}><input className={field} value={tx("label")} onChange={(e) => setTx("label", e.target.value)} /></Label>
               {main && <Label text={t("link")}><input className={field} placeholder="/offrir" list="usin-pages" value={b.to ?? ""} onChange={(e) => set({ to: e.target.value })} /></Label>}
               <datalist id="usin-pages">{cats.filter((c) => c.is_published).map((c) => <option key={c.key} value={categoryUrl(c)}>{c.label}</option>)}{services.map((s) => <option key={s.id} value={serviceUrl(s, cats)}>{s.title}</option>)}</datalist>
+              {b.type === "hero" && <Label text={t("button2")}><input className={field} value={tx("label2")} onChange={(e) => setTx("label2", e.target.value)} /></Label>}
+              {b.type === "hero" && main && <Label text={t("link2")}><input className={field} list="usin-pages" value={b.to2 ?? ""} onChange={(e) => set({ to2: e.target.value })} /></Label>}
               <p className="text-xs opacity-60 sm:col-span-2">{t("linkHint")}</p>
             </div>
           )}

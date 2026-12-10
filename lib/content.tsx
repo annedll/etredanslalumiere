@@ -20,9 +20,9 @@ const VIEW_AS = "usin:view-as";
 const TIMEOUT = 8000;
 
 const UI: Record<string, Record<string, string>> = {
-  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", sections: "Sections de la page", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
-  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", sections: "Page sections", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
-  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", sections: "Secties van de pagina", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
+  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", ambiance: "Ambiance du site", ambianceHint: "Change d'un coup les polices et l'en-tête ; les sections recommandées suivent l'ambiance. Vos couleurs restent.", headerStyle: "En-tête", header_floating: "Flottant", header_bar: "Barre pleine", header_clean: "Épuré", sections: "Sections de la page", allSections: "Toutes les sections", addHere: "Section ici", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
+  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", ambiance: "Site mood", ambianceHint: "Changes the fonts and header at once; recommended sections follow the mood. Your colors stay.", headerStyle: "Header", header_floating: "Floating", header_bar: "Full bar", header_clean: "Clean", sections: "Page sections", allSections: "All sections", addHere: "Section here", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
+  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", ambiance: "Sfeer van de site", ambianceHint: "Verandert in één keer de lettertypes en de kop; aanbevolen secties volgen de sfeer. Uw kleuren blijven.", headerStyle: "Kop", header_floating: "Zwevend", header_bar: "Volle balk", header_clean: "Sober", sections: "Secties van de pagina", allSections: "Alle secties", addHere: "Sectie hier", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
   de: { save: "Speichern", cancel: "Abbrechen", image: "Bild ändern", list: "Liste bearbeiten", add: "Hinzufügen", remove: "Entfernen", up: "Nach oben", down: "Nach unten", empty: "Text schreiben", bg: "Hintergrund des Abschnitts", bgPick: "Bild wählen", bgStrength: "Intensität", bgNone: "Hintergrund entfernen", bgHint: "Je geringer die Intensität, desto blasser das Bild und desto besser lesbar der Text.", sections: "Abschnitte der Seite", shown: "Sichtbar", hiddenS: "Ausgeblendet", fixedS: "Immer oben", sectionsHint: "Blenden Sie einen Abschnitt aus oder ändern Sie die Reihenfolge: nichts wird gelöscht, alles kann wieder angezeigt werden.", style: "Stil der Website", colorMain: "Hauptfarbe", colorAccent: "Akzentfarbe", fontTitle: "Schrift der Ziertitel", fontText: "Textschrift", reset: "Zurück zum ursprünglichen Stil" },
   es: { save: "Guardar", cancel: "Cancelar", image: "Cambiar imagen", list: "Editar lista", add: "Añadir", remove: "Quitar", up: "Subir", down: "Bajar", empty: "Texto por escribir", bg: "Fondo de la sección", bgPick: "Elegir una imagen", bgStrength: "Intensidad", bgNone: "Quitar el fondo", bgHint: "Cuanto más baja la intensidad, más pálida la imagen y más legible el texto.", sections: "Secciones de la página", shown: "Visible", hiddenS: "Oculta", fixedS: "Siempre arriba", sectionsHint: "Oculte una sección o cambie el orden: nada se borra, todo puede volver a mostrarse.", style: "Estilo del sitio", colorMain: "Color principal", colorAccent: "Color de acento", fontTitle: "Fuente de los títulos decorativos", fontText: "Fuente del texto", reset: "Volver al estilo original" },
 };
@@ -100,6 +100,11 @@ type ContentCtx = {
   editMode: boolean;
   setEditMode: (b: boolean) => void;
   lang: string;
+  /** Undo / redo the last changes of edit mode. */
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  canUndo: boolean;
+  canRedo: boolean;
 };
 const Ctx = createContext<ContentCtx | null>(null);
 
@@ -138,7 +143,7 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
   });
   const [editMode, setEditModeState] = useState(false);
   // Style chosen by the admin (colors, fonts): applied on top of the design, nothing changes until one is chosen.
-  useEffect(() => applyTheme(settings), [settings["theme.brand"], settings["brand_color"], settings["theme.accent"], settings["theme.titleFont"], settings["theme.textFont"], settings["theme.textScale"]]);
+  useEffect(() => applyTheme(settings), [settings["theme.brand"], settings["brand_color"], settings["theme.accent"], settings["theme.titleFont"], settings["theme.textFont"], settings["theme.textScale"], settings["theme.ambiance"]]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -202,8 +207,20 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     const own = translate(key);
     return own !== key ? own : "";
   };
-  const save = async (key: string, value: unknown, opts: { translated?: boolean } = {}) => {
-    const target = opts.translated !== false && typeof value === "string" && lang !== main ? `${key}.${lang}` : key;
+  // Undo / redo of what the manager changes in edit mode (texts, images, sections, pages, menu, style…).
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  type Step = { key: string; before: unknown; existed: boolean };
+  const undoStack = useRef<Step[]>([]);
+  const redoStack = useRef<Step[]>([]);
+  const [, setHistory] = useState(0);
+  const snapshot = (key: string): Step => ({ key, before: settingsRef.current[key], existed: key in settingsRef.current });
+  const record = (step: Step) => {
+    undoStack.current = [...undoStack.current.slice(-49), step];
+    redoStack.current = [];
+    setHistory((n) => n + 1);
+  };
+  const rawSave = async (target: string, value: unknown) => {
     setSettings((s) => {
       const next = { ...s, [target]: value };
       persist(next);
@@ -212,6 +229,32 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     if (!supabase) return;
     const { error } = await supabase.from("app_settings").upsert({ key: target, value });
     if (error) throw new Error(error.message);
+  };
+  const rawRemove = async (target: string) => {
+    setSettings((s) => {
+      const next = { ...s };
+      delete next[target];
+      persist(next);
+      return next;
+    });
+    if (!supabase) return;
+    const { error } = await supabase.from("app_settings").delete().eq("key", target);
+    if (error) throw new Error(error.message);
+  };
+  const travel = async (from: typeof undoStack, to: typeof undoStack) => {
+    const step = from.current[from.current.length - 1];
+    if (!step) return;
+    from.current = from.current.slice(0, -1);
+    to.current = [...to.current, snapshot(step.key)];
+    setHistory((n) => n + 1);
+    if (step.existed) await rawSave(step.key, step.before);
+    else await rawRemove(step.key);
+    if (!step.key.match(/\.[a-z]{2}$/)) autoTranslate(step.key);
+  };
+  const save = async (key: string, value: unknown, opts: { translated?: boolean } = {}) => {
+    const target = opts.translated !== false && typeof value === "string" && lang !== main ? `${key}.${lang}` : key;
+    record(snapshot(target));
+    await rawSave(target, value);
     if (target === key) autoTranslate(key);
   };
   // A text written in the main language is translated by Usin into the other languages of the app, on its own, a moment after saving.
@@ -235,21 +278,27 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
           body: JSON.stringify({ accessToken, keys }),
           keepalive: true,
         });
+        // The translations land a few seconds later: shown without reloading the page.
+        for (const wait of [6000, 12000]) {
+          setTimeout(async () => {
+            const { data: rows } = await supabase.from("app_settings").select("key,value");
+            if (!Array.isArray(rows)) return;
+            setSettings((s) => {
+              const next = { ...s };
+              for (const r of rows as { key: string; value: unknown }[]) if (/\.[a-z]{2}$/.test(r.key) || r.key.endsWith(".sections") || r.key === "announce") next[r.key] = r.value;
+              persist(next);
+              return next;
+            });
+          }, wait);
+        }
       } catch {
         // Translated next time.
       }
     }, 2000);
   };
   const remove = async (key: string) => {
-    setSettings((s) => {
-      const next = { ...s };
-      delete next[key];
-      persist(next);
-      return next;
-    });
-    if (!supabase) return;
-    const { error } = await supabase.from("app_settings").delete().eq("key", key);
-    if (error) throw new Error(error.message);
+    record(snapshot(key));
+    await rawRemove(key);
   };
   const setViewAs = (v: ViewAs) => {
     try {
@@ -279,6 +328,10 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     editMode: isAdmin && editMode,
     setEditMode: (b) => setEditModeState(b && isAdmin),
     lang,
+    undo: () => travel(undoStack, redoStack),
+    redo: () => travel(redoStack, undoStack),
+    canUndo: undoStack.current.length > 0,
+    canRedo: redoStack.current.length > 0,
   };
   return (
     <Ctx.Provider value={value}>
@@ -294,6 +347,15 @@ const PALETTE = ["#4f46e5", "#7c3aed", "#9333ea", "#db2777", "#e11d48", "#ea580c
 const ACCENTS = ["#fde68a", "#fbcfe8", "#ddd6fe", "#bfdbfe", "#a7f3d0", "#fed7aa", "#e5e7eb", "#fef3c7"];
 const TITLE_FONTS = ["Great Vibes", "Dancing Script", "Playfair Display", "Cormorant Garamond", "Lora", "Montserrat", "Poppins", "Nunito"];
 const TEXT_FONTS = ["Inter", "Nunito", "Lato", "Poppins", "Source Sans 3", "Lora", "Merriweather"];
+/** Ready-made moods of the whole site (fonts, header): the bricks then recommend the layouts that go with it. */
+const AMBIANCES: { id: string; name: string; desc: string; set: Record<string, string> }[] = [
+  { id: "epure", name: "Épuré", desc: "Sobre, aéré, élégant", set: { "theme.ambiance": "epure", "theme.titleFont": "Cormorant Garamond", "theme.textFont": "Lato", "theme.header": "clean" } },
+  { id: "moderne", name: "Moderne", desc: "Net, dynamique, actuel", set: { "theme.ambiance": "moderne", "theme.titleFont": "Montserrat", "theme.textFont": "Inter", "theme.header": "floating" } },
+  { id: "chaleureux", name: "Chaleureux", desc: "Doux, humain, manuscrit", set: { "theme.ambiance": "chaleureux", "theme.titleFont": "Great Vibes", "theme.textFont": "Nunito", "theme.header": "floating" } },
+  { id: "elegant", name: "Élégant", desc: "Classique, raffiné", set: { "theme.ambiance": "elegant", "theme.titleFont": "Playfair Display", "theme.textFont": "Source Sans 3", "theme.header": "bar" } },
+  { id: "ludique", name: "Ludique", desc: "Joyeux, rond, accessible", set: { "theme.ambiance": "ludique", "theme.titleFont": "Dancing Script", "theme.textFont": "Poppins", "theme.header": "floating" } },
+  { id: "nature", name: "Naturel", desc: "Calme, chaleureux, posé", set: { "theme.ambiance": "nature", "theme.titleFont": "Lora", "theme.textFont": "Nunito", "theme.header": "clean" } },
+];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function loadFont(name: string) {
@@ -316,6 +378,9 @@ function applyTheme(settings: Settings) {
   const accent = pick("theme.accent");
   if (HEX.test(accent)) root.setProperty("--brand-accent", accent);
   else root.removeProperty("--brand-accent");
+  const amb = pick("theme.ambiance");
+  if (amb) document.documentElement.dataset.ambiance = amb;
+  else delete document.documentElement.dataset.ambiance;
   const title = pick("theme.titleFont");
   if (TITLE_FONTS.includes(title)) {
     loadFont(title);
@@ -366,6 +431,28 @@ export function StylePanel({ open, onClose }: { open: boolean; onClose: () => vo
     <Sheet open={open} onClose={onClose} title={ui(lang, "style")}>
       <div className="space-y-5 pb-2">
         <div className="space-y-2">
+          <p className={h}>{ui(lang, "ambiance")}</p>
+          <p className="text-xs opacity-70">{ui(lang, "ambianceHint")}</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {AMBIANCES.map((a) => (
+              <button key={a.id} type="button" onClick={async () => { for (const [k, v] of Object.entries(a.set)) await set(k, v); }} className={"rounded-2xl border p-3 text-left transition " + (current("theme.ambiance") === a.id ? "border-[var(--brand)] ring-2 ring-[var(--brand)]" : "border-black/10 dark:border-white/15")}>
+                <span className="block text-xl leading-tight" style={{ fontFamily: `'${a.set["theme.titleFont"]}'` }}>{a.name}</span>
+                <span className="block text-xs opacity-70" style={{ fontFamily: `'${a.set["theme.textFont"]}'` }}>{a.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className={h}>{ui(lang, "headerStyle")}</p>
+          <div className="grid grid-cols-3 gap-2">
+            {(["floating", "bar", "clean"] as const).map((v) => (
+              <button key={v} type="button" onClick={() => set("theme.header", v)} className={"rounded-xl border px-3 py-2 text-sm " + ((current("theme.header") || "floating") === v ? "border-[var(--brand)] bg-[var(--brand)]/10" : "border-black/10 dark:border-white/15")}>
+                {ui(lang, "header_" + v)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2">
           <p className={h}>{ui(lang, "colorMain")}</p>
           <div className="flex flex-wrap items-center gap-2">
             {PALETTE.map((c) => swatch("theme.brand", c))}
@@ -399,7 +486,7 @@ export function StylePanel({ open, onClose }: { open: boolean; onClose: () => vo
           type="button"
           className="w-full rounded-xl border px-4 py-2.5 text-sm"
           onClick={async () => {
-            for (const k of ["theme.brand", "brand_color", "theme.accent", "theme.titleFont", "theme.textFont", "theme.textScale"]) await remove(k);
+            for (const k of ["theme.brand", "brand_color", "theme.accent", "theme.titleFont", "theme.textFont", "theme.textScale", "theme.ambiance", "theme.header"]) await remove(k);
           }}
         >
           {ui(lang, "reset")}
@@ -1148,7 +1235,7 @@ const activeOn = (w?: When) => !w || ((!w.from || today() >= w.from) && (!w.to |
 export function Sections({ k, items }: { k: string; items: PageSection[] }) {
   const { get, save, editMode, lang } = useContent();
   const [open, setOpen] = useState(false);
-  const [studio, setStudio] = useState<{ id: string | null } | null>(null);
+  const [studio, setStudio] = useState<{ id: string | null; at?: number } | null>(null);
   const [datesOf, setDatesOf] = useState<string | null>(null);
   const raw = get(k) as Plan | undefined;
   const saved: Plan = raw && typeof raw === "object" ? raw : {};
@@ -1185,7 +1272,10 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     else hidden.add(id);
     setDraft({ ...draft, hidden });
   };
-  const label = (i: PageSection) => (draft.custom[i.id] ? String(draft.custom[i.id].title || i.label) : i.label);
+  const label = (i: PageSection) => {
+    const c = (open ? draft : current).custom[i.id];
+    return c && !items.some((x) => x.id === i.id) ? String(c.title || i.label || c.type) : i.label;
+  };
   const status = (id: string, w = draft.when[id]) => (!w || activeOn(w) ? null : w.from && today() < w.from ? ui(lang, "soonS") : ui(lang, "pastS"));
   const ghost = "rounded-full border border-black/10 px-2.5 py-1 text-sm disabled:opacity-30 dark:border-white/15";
   const editBlock = (id: string | null) => {
@@ -1194,6 +1284,33 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     setStudio({ id });
   };
   const studioBase = open ? draft : current;
+  const visible = current.list.filter((i) => i.fixed || (!current.hidden.has(i.id) && !current.removed.has(i.id) && activeOn(current.when[i.id])));
+  type D = typeof current;
+  // Changes made from the page itself are saved at once (Annuler brings them back).
+  const act = async (f: (d: D) => D) => persist(f(plan(saved)));
+  const swap = (d: D, i: number, dir: number): D => {
+    const list = [...d.list];
+    let j = i + dir;
+    // Skips the sections hidden, removed or out of their dates (not visible here).
+    while (j >= 0 && j < list.length && (d.hidden.has(list[j].id) || d.removed.has(list[j].id) || !activeOn(d.when[list[j].id]))) j += dir;
+    if (j < 0 || j >= list.length || list[j].fixed) return d;
+    [list[i], list[j]] = [list[j], list[i]];
+    return { ...d, list };
+  };
+  const duplicate = (d: D, id: string): D => {
+    const nid = "b" + Math.random().toString(36).slice(2, 9);
+    const list = [...d.list];
+    list.splice(list.findIndex((x) => x.id === id) + 1, 0, { id: nid, label: "", node: null });
+    return { ...d, list, custom: { ...d.custom, [nid]: { ...d.custom[id], id: nid } }, when: d.when[id] ? { ...d.when, [nid]: d.when[id] } : d.when };
+  };
+  const drop = (d: D, id: string): D => {
+    if (d.custom[id] && !items.some((x) => x.id === id)) {
+      const custom = { ...d.custom };
+      delete custom[id];
+      return { ...d, list: d.list.filter((x) => x.id !== id), custom };
+    }
+    return { ...d, removed: new Set([...d.removed, id]) };
+  };
   // The brick of an original section, filled with its current content, shown first with its own design.
   const brickOf = (id: string) => {
     const it = items.find((x) => x.id === id);
@@ -1201,36 +1318,54 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
   };
   return (
     <>
-      {current.list
-        .filter((i) => i.fixed || (!current.hidden.has(i.id) && !current.removed.has(i.id) && activeOn(current.when[i.id])))
-        .map((i) => {
-          const c = current.custom[i.id];
-          // A brick (added, or an original section given another layout).
-          if (c && c.layout !== "original")
-            return (
-              <Suspense key={i.id} fallback={null}>
-                <BlockView block={c as never} onEdit={editMode ? () => editBlock(i.id) : undefined} />
-              </Suspense>
-            );
-          // The section's own design; in edit mode, its brick can be opened (other layout, background, dates…).
-          if (editMode && i.block && !i.fixed)
-            return (
-              <div key={i.id} className="relative">
-                {i.node}
-                <button type="button" onClick={() => editBlock(i.id)} className="absolute right-3 top-3 z-20 rounded-full bg-[var(--brand,#111)] px-3 py-1.5 text-xs font-medium text-white shadow">
-                  ✎ {ui(lang, "editSection")}
-                </button>
-              </div>
-            );
-          return <Fragment key={i.id}>{i.node}</Fragment>;
-        })}
+      {visible.map((i, idx) => {
+        const c = current.custom[i.id];
+        const isBrick = Boolean(c && c.layout !== "original");
+        const body = isBrick ? (
+          <Suspense fallback={null}>
+            <BlockView block={c as never} />
+          </Suspense>
+        ) : (
+          i.node
+        );
+        if (!editMode) return <Fragment key={i.id}>{body}</Fragment>;
+        const pos = current.list.findIndex((x) => x.id === i.id);
+        const editable = Boolean(c) || Boolean(i.block);
+        const tb = "grid size-8 place-items-center rounded-full transition hover:bg-white/20 disabled:opacity-30";
+        return (
+          <div key={i.id} className="relative outline-dashed outline-1 -outline-offset-1 outline-[var(--brand,#111)]/30">
+            {body}
+            {/* The section's own toolbar, on the page itself. */}
+            <div className="absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-0.5 rounded-full bg-neutral-900/90 py-1 pl-3 pr-1 text-xs text-white shadow-lg backdrop-blur">
+              <span className="mr-1 max-w-[9rem] truncate font-medium sm:max-w-[14rem]">{label(i)}</span>
+              {!i.fixed && <button type="button" className={tb} title={ui(lang, "up")} aria-label={ui(lang, "up")} disabled={pos <= 0 || current.list[pos - 1]?.fixed} onClick={() => act((d) => swap(d, pos, -1))}>↑</button>}
+              {!i.fixed && <button type="button" className={tb} title={ui(lang, "down")} aria-label={ui(lang, "down")} disabled={pos >= current.list.length - 1} onClick={() => act((d) => swap(d, pos, 1))}>↓</button>}
+              {editable && <button type="button" className={tb + " w-auto px-2.5"} onClick={() => editBlock(i.id)}>✎ {ui(lang, "editS")}</button>}
+              {c && !i.node && <button type="button" className={tb} title={ui(lang, "dupS")} aria-label={ui(lang, "dupS")} onClick={() => act((d) => duplicate(d, i.id))}>⧉</button>}
+              {!i.fixed && (
+                <button type="button" className={tb} title={ui(lang, "delS")} aria-label={ui(lang, "delS")} onClick={() => {
+                  if (!window.confirm((c && !i.node ? ui(lang, "delAsk") : ui(lang, "delOrigAsk")).replace("{x}", label(i)))) return;
+                  void act((d) => drop(d, i.id));
+                }}>🗑</button>
+              )}
+            </div>
+            {/* Add a section right here. */}
+            <div className="absolute inset-x-0 -bottom-4 z-20 flex justify-center">
+              <button type="button" onClick={() => setStudio({ id: null, at: pos })} className="rounded-full bg-[var(--brand,#111)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg ring-4 ring-white transition hover:scale-105 dark:ring-neutral-900">
+                + {ui(lang, "addHere")}
+              </button>
+            </div>
+            {idx === visible.length - 1 && null}
+          </div>
+        );
+      })}
       {editMode && (
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] left-3 z-40 rounded-full bg-[var(--brand,#111)] px-4 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-6 md:left-6"
         >
-          ☰ {ui(lang, "sections")}
+          ☰ {ui(lang, "allSections")}
         </button>
       )}
       {editMode && (
@@ -1332,7 +1467,9 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
             onClose={() => setStudio(null)}
             onSaveMany={async (blocks) => {
               const base = studioBase;
-              const next = { ...base, list: [...base.list, ...blocks.map((b) => ({ id: b.id, label: String(b.title || b.type), node: null }))], custom: { ...base.custom, ...Object.fromEntries(blocks.map((b) => [b.id, b as unknown as SavedBlock])) } };
+              const list = [...base.list];
+              list.splice(studio.at !== undefined ? studio.at + 1 : list.length, 0, ...blocks.map((b) => ({ id: b.id, label: String(b.title || b.type), node: null })));
+              const next = { ...base, list, custom: { ...base.custom, ...Object.fromEntries(blocks.map((b) => [b.id, b as unknown as SavedBlock])) } };
               setDraft(next);
               if (!open) await persist(next);
               setStudio(null);
@@ -1343,7 +1480,9 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
               const when = { ...base.when };
               if (w) when[b.id] = w;
               else delete when[b.id];
-              const next = { ...base, list: isNew ? [...base.list, { id: b.id, label: String(b.title || b.type), node: null }] : base.list, custom: { ...base.custom, [b.id]: b as unknown as SavedBlock }, when };
+              const list = [...base.list];
+              if (isNew) list.splice(studio.at !== undefined ? studio.at + 1 : list.length, 0, { id: b.id, label: String(b.title || b.type), node: null });
+              const next = { ...base, list, custom: { ...base.custom, [b.id]: b as unknown as SavedBlock }, when };
               setDraft(next);
               // Edited from the page: saved at once. From the list: saved with the list (« Enregistrer »).
               if (!open) await persist(next);

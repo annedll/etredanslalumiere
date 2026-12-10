@@ -1303,3 +1303,20 @@ end $$;
 
 -- ===== Ajout du 2026-12-10 08:32 =====
 
+
+
+-- ===== E-books dans le Catalogue (bloc Boutique d'Usin) =====
+-- Repris avec leur fichier privé (bucket « ebooks », lien temporaire après paiement), leur prix et leur traduction.
+-- Les anciennes commandes et leurs téléchargements restent dans « orders » (historique). Rejouable.
+do $eb$ begin
+  if to_regclass('public.usin_products') is not null and to_regclass('public.usin_service_categories') is not null and to_regclass('public.ebooks') is not null then
+    insert into public.usin_service_categories (slug, label, path, sort_order) values ('e-books', 'E-books', '/e-books', 50) on conflict do nothing;
+    insert into public.usin_products (slug, title, summary, image_url, category, price_cents, kind, file_path, is_published, legacy_id, i18n)
+    select e.slug, e.title, e.description, e.cover_url, 'e-books', e.price_cents, 'digital', case when coalesce(e.file_path, '') <> '' then 'ebooks/' || e.file_path end,
+      coalesce(e.is_published, false), e.id, e.i18n
+    from public.ebooks e
+    where e.slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+      and not exists (select 1 from public.usin_products p where p.legacy_id = e.id or p.slug = e.slug);
+    comment on table public.ebooks is 'usin:archive — e-books repris dans usin_products (Catalogue)';
+  end if;
+end $eb$;
