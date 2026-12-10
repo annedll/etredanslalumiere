@@ -1,6 +1,6 @@
 import React, { lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { Home, Sparkles, CalendarDays, CalendarPlus, User, LayoutDashboard, ShoppingBag, ShoppingCart } from "lucide-react";
+import { Home, Sparkles, CalendarDays, CalendarPlus, User, LayoutDashboard } from "lucide-react";
 import { registerMessages, useI18n } from "./lib/i18n";
 import { messages } from "./lib/messages";
 import { contentMessages } from "./lib/messages-content";
@@ -13,7 +13,6 @@ import { SiteShell, NotFound } from "./lib/shell";
 import { AuthPage, ResetPasswordPage, RequireAuth } from "./lib/auth";
 import { ReviewForm, Reviews } from "./lib/engage";
 import { GiftPage, GiftCardPage } from "./lib/gift";
-import { ProductList, ProductPage, CartPage, OrderPage } from "./lib/shop";
 import { CategoryPage, useCategories, categoryUrl } from "./lib/booking";
 import { Editable as TextBlock } from "./lib/content";
 import { useOfferings, useApp } from "./lib/data";
@@ -118,23 +117,6 @@ function GiftCard() {
   useSeo({ title: "Votre carte cadeau", noindex: true } as any);
   return <Container className="py-10 sm:py-14"><GiftCardPage bookPath="/rendez-vous" /></Container>;
 }
-function ShopPage() {
-  useSeo({ title: "Boutique : guides et fichiers à télécharger à Bailleul", description: "Guides, fichiers à télécharger et ressources à emporter chez soi, proposés par Anne Kételair à Bailleul (Estaimpuis). Paiement sécurisé en ligne." });
-  return (
-    <Container className="py-10 sm:py-14 space-y-8">
-      <TextBlock k="shop.title" as="h1" fallback="Boutique" className="font-script text-4xl sm:text-5xl text-[var(--brand)]" />
-      <ProductList />
-    </Container>
-  );
-}
-function CartRoute() {
-  useSeo({ title: "Votre panier", noindex: true } as any);
-  return <Container className="py-10 sm:py-14"><CartPage /></Container>;
-}
-function OrderRoute() {
-  useSeo({ title: "Votre commande", noindex: true } as any);
-  return <Container className="py-10 sm:py-14"><OrderPage /></Container>;
-}
 function Legal({ kind }: { kind: "mentions" | "confidentialite" | "cgv" | "cgu" }) {
   const { settings } = useApp();
   return <LegalPage kind={kind} custom={(settings["legal_" + kind] as string) || null} />;
@@ -161,15 +143,13 @@ function Site() {
   const nav = [
     ...MAIN.filter(([to]) => shown(to)).map(([to, k]) => ({ to, label: labelOf(to, k) })),
     ...extraCats,
-    { to: "/boutique", label: t("nav.shop"), icon: <ShoppingBag />, description: t("nav.desc.shop") },
-    { to: "/panier", label: t("nav.cart"), icon: <ShoppingCart />, description: t("nav.desc.cart") },
     ...EXTRA.filter(([to]) => !MAIN.some(([m]) => m === to)).map(([to, k, d, Icon]) => ({ to, label: t(k), description: t(d), icon: <Icon /> })),
   ];
   const tabs = [
     { to: "/", label: t("nav.home"), icon: <Home />, end: true },
     { to: "/soins", label: t("nav.offers"), icon: <Sparkles /> },
     { to: "/agenda", label: t("nav.agenda"), icon: <CalendarDays /> },
-    { to: "/reserver", label: t("nav.bookShort"), icon: <CalendarPlus /> },
+    { to: "/rendez-vous", label: t("nav.bookShort"), icon: <CalendarPlus /> },
     app.isAdmin ? { to: "/gestion", label: manageLabel(lang), icon: <LayoutDashboard /> } : { to: "/compte", label: app.user ? t("nav.account") : t("nav.login"), icon: <User /> },
   ];
   return (
@@ -178,7 +158,7 @@ function Site() {
       <SiteShell
         nav={nav}
         maxInBar={6}
-        primary={{ to: "/reserver", label: t("nav.book") }}
+        primary={{ to: "/rendez-vous", label: t("nav.book") }}
         tabs={tabs}
         logo={<Logo />}
         logoCompact={<Logo compact />}
@@ -207,7 +187,7 @@ function Site() {
           <Route path="/e-books/:slug" element={<EbookPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/rendez-vous" element={<BookPage />} />
-          <Route path="/reserver" element={<BookPage />} />
+          <Route path="/reserver" element={<Navigate to="/rendez-vous" replace />} />
           <Route path="/inscription/:id" element={<RegisterPage />} />
           <Route path="/paiement/merci" element={<ThanksPage />} />
           <Route path="/connexion" element={<AuthPage />} />
@@ -215,10 +195,6 @@ function Site() {
           <Route path="/compte" element={<RequireAuth><AccountPage /></RequireAuth>} />
           <Route path="/avis" element={<ReviewsPage />} />
           <Route path="/offrir" element={<GiftOfferPage />} />
-          <Route path="/boutique" element={<ShopPage />} />
-          <Route path="/boutique/:slug" element={<Container className="py-10 sm:py-14"><ProductPage /></Container>} />
-          <Route path="/panier" element={<CartRoute />} />
-          <Route path="/commande/:id" element={<OrderRoute />} />
           <Route path="/carte-cadeau/:code" element={<GiftCard />} />
           <Route path="/gestion" element={<RequireAuth admin><GestionPage /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />

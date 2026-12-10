@@ -650,9 +650,9 @@ export type TextStyle = { font?: string; size?: string; color?: string; bold?: b
 const SIZES: [string, number][] = [["xs", 0.75], ["sm", 0.875], ["md", 1], ["lg", 1.25], ["xl", 1.5], ["2xl", 1.875]];
 const COLORS: [string, string][] = [["brand", "var(--brand)"], ["accent", "var(--brand-accent, var(--brand))"], ["ink", "#171717"], ["muted", "#525252"], ["white", "#ffffff"]];
 const SU: Record<string, Record<string, string>> = {
-  fr: { style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
-  en: { style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
-  nl: { style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
+  fr: { now: "Actuellement", px: "px", style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
+  en: { now: "Currently", px: "px", style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
+  nl: { now: "Nu", px: "px", style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
 };
 const su = (lang: string, key: string) => (SU[lang] ?? SU.en)[key] ?? SU.en[key] ?? key;
 
@@ -752,7 +752,17 @@ function Styled({ st, children }: { st: TextStyle; children: ReactNode }) {
   );
 }
 
-function StyleEditor({ value, onChange, lang, anchor }: { value: TextStyle; onChange: (s: TextStyle) => void; lang: string; anchor: Element | null }) {
+/** What the visitor sees on a text now (font, size, color, bold, italic), read from the page. */
+export type SeenStyle = { font: string; px: number; color: string; bold: boolean; italic: boolean };
+function seenOf(el: Element): SeenStyle {
+  const target = el.querySelector(":scope > span[style]") ?? el;
+  const cs = getComputedStyle(target);
+  const c = rgbOf(cs.color) ?? [0, 0, 0, 1];
+  const hex = "#" + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  return { font: (cs.fontFamily.split(",")[0] || "").replace(/["']/g, "").trim(), px: Math.round(parseFloat(cs.fontSize) || 16), color: hex, bold: Number(cs.fontWeight) >= 600, italic: cs.fontStyle === "italic" };
+}
+
+function StyleEditor({ value, onChange, lang, anchor, seen }: { value: TextStyle; onChange: (s: TextStyle) => void; lang: string; anchor: Element | null; seen?: SeenStyle | null }) {
   const chip = (on: boolean) => "min-h-10 rounded-full border px-3 text-sm transition " + (on ? "border-[var(--brand,#111)] bg-[var(--brand,#111)] text-white" : "border-black/10 dark:border-white/15");
   const set = (patch: Partial<TextStyle>) => onChange({ ...value, ...patch });
   const color = colorOf(value.color);
@@ -762,6 +772,21 @@ function StyleEditor({ value, onChange, lang, anchor }: { value: TextStyle; onCh
     <details className="rounded-xl border border-black/10 p-3 dark:border-white/15" open={Object.keys(value).length > 0}>
       <summary className="cursor-pointer text-sm font-semibold">{su(lang, "style")}</summary>
       <div className="mt-3 space-y-3">
+        {seen && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-black/5 px-3 py-2 text-sm dark:bg-white/10">
+            <span className="font-medium opacity-70">{su(lang, "now")} :</span>
+            <span style={{ fontFamily: `'${seen.font}'` }}>{seen.font}</span>
+            <span>
+              {seen.px} {su(lang, "px")}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block size-4 rounded-full border border-black/20 dark:border-white/30" style={{ background: seen.color }} />
+              <span className="font-mono text-xs">{seen.color}</span>
+            </span>
+            {seen.bold && <span className="font-bold">{su(lang, "bold")}</span>}
+            {seen.italic && <span className="italic">{su(lang, "italic")}</span>}
+          </p>
+        )}
         <div className="space-y-1.5">
           <p className="text-xs font-medium opacity-70">{su(lang, "size")}</p>
           <div className="flex flex-wrap gap-1.5">
@@ -779,7 +804,7 @@ function StyleEditor({ value, onChange, lang, anchor }: { value: TextStyle; onCh
               <button key={k} type="button" title={su(lang, "c_" + k)} aria-label={su(lang, "c_" + k)} onClick={() => set({ color: value.color === k ? undefined : k })} className={"size-9 rounded-full border-2 shadow " + (value.color === k ? "border-neutral-900 ring-2 ring-[var(--brand,#111)] dark:border-white" : "border-white dark:border-neutral-700")} style={{ background: css }} />
             ))}
             <label className="inline-flex items-center gap-2 text-sm">
-              <input type="color" aria-label={su(lang, "c_custom")} value={HEX.test(value.color ?? "") ? value.color : "#4f46e5"} onChange={(e) => set({ color: e.target.value })} className="size-9 cursor-pointer rounded-full border-0 bg-transparent p-0" />
+              <input type="color" aria-label={su(lang, "c_custom")} value={HEX.test(value.color ?? "") ? value.color : seen?.color ?? "#4f46e5"} onChange={(e) => set({ color: e.target.value })} className="size-9 cursor-pointer rounded-full border-0 bg-transparent p-0" />
               <span className="opacity-70">{su(lang, "c_custom")}</span>
             </label>
           </div>
@@ -795,7 +820,7 @@ function StyleEditor({ value, onChange, lang, anchor }: { value: TextStyle; onCh
         <div className="space-y-1.5">
           <p className="text-xs font-medium opacity-70">{su(lang, "font")}</p>
           <select className={field} value={value.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
-            <option value="">—</option>
+            <option value="">{seen ? `${su(lang, "original")}${value.font ? "" : ` (${seen.font})`}` : "—"}</option>
             <option value="title">{su(lang, "fTitle")}</option>
             <option value="text">{su(lang, "fText")}</option>
             {fonts.map((f) => (
@@ -835,6 +860,7 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [draftStyle, setDraftStyle] = useState<TextStyle>(st);
+  const [seen, setSeen] = useState<SeenStyle | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
@@ -852,7 +878,7 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
         ) : (
           <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
         )}
-        <StyleEditor value={draftStyle} onChange={setDraftStyle} lang={lang} anchor={anchor.current?.parentElement ?? null} />
+        <StyleEditor value={draftStyle} onChange={setDraftStyle} lang={lang} anchor={anchor.current?.parentElement ?? null} seen={seen} />
         {Object.keys(draftStyle).length > 0 && (
           <div className="overflow-hidden rounded-xl border border-black/10 p-3 dark:border-white/15">
             <p className="mb-1 text-xs opacity-60">{su(lang, "preview")}</p>
@@ -895,8 +921,13 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
     <Tag
       className={(className ?? "") + " cursor-text rounded " + outline}
       style={align}
-      onClick={(e: { preventDefault: () => void }) => {
+      onClick={(e: { preventDefault: () => void; currentTarget: Element }) => {
         e.preventDefault();
+        try {
+          setSeen(seenOf(e.currentTarget));
+        } catch {
+          setSeen(null);
+        }
         setDraft(value);
         setDraftStyle(st);
         setEditing(true);
