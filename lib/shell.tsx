@@ -334,8 +334,9 @@ function EditBar() {
     <div className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.25rem)] z-30 mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-4 py-2 text-sm text-white shadow-lg md:top-[5.25rem]">
       <span className="min-w-0 truncate">✎ {tr("editing")}</span>
       <div className="flex shrink-0 items-center gap-1.5">
-        <button type="button" onClick={() => setStyle(true)} className="rounded-full bg-white/20 px-3 py-1.5 font-medium">
-          🎨 {lang === "fr" ? "Style" : lang === "nl" ? "Stijl" : "Style"}
+        <button type="button" onClick={() => setStyle(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22Z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="10.5" r="1" /></svg>
+          {lang === "fr" ? "Style" : lang === "nl" ? "Stijl" : "Style"}
         </button>
         <button type="button" onClick={() => setEditMode(false)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
           <X className="size-4" /> {tr("stopEdit")}

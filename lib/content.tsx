@@ -1,5 +1,5 @@
 // Injected by Usin (content engine: texts, images and lists editable with the pencil, data cache, visits). Do not edit.
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
@@ -138,7 +138,7 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
   });
   const [editMode, setEditModeState] = useState(false);
   // Style chosen by the admin (colors, fonts): applied on top of the design, nothing changes until one is chosen.
-  useEffect(() => applyTheme(settings), [settings["theme.brand"], settings["brand_color"], settings["theme.accent"], settings["theme.titleFont"], settings["theme.textFont"]]);
+  useEffect(() => applyTheme(settings), [settings["theme.brand"], settings["brand_color"], settings["theme.accent"], settings["theme.titleFont"], settings["theme.textFont"], settings["theme.textScale"]]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -321,6 +321,10 @@ function applyTheme(settings: Settings) {
     loadFont(title);
     root.setProperty("--font-title", `'${title}', ${/Vibes|Script/.test(title) ? "cursive" : "serif"}`);
   } else root.removeProperty("--font-title");
+  // Size of the whole site's text (like the browser zoom: spacing follows, the layout keeps its proportions).
+  const scale = Number(pick("theme.textScale"));
+  if ([100, 106, 112].includes(scale) && scale !== 100) document.documentElement.style.fontSize = scale + "%";
+  else document.documentElement.style.removeProperty("font-size");
   const text = pick("theme.textFont");
   // The text font wins over the design's own (set on the page, the fields and the buttons).
   let tag = document.getElementById("usin-text-font");
@@ -341,7 +345,9 @@ function applyTheme(settings: Settings) {
 
 /** Panel « Style du site » (edit mode): main and accent colors, fonts, back to the original. */
 export function StylePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { get, save, remove, lang } = useContent();
+  const { get, save, remove, lang, settings } = useContent();
+  // Texts given their own style with the pencil (police, taille, couleur…).
+  const styled = Object.keys(settings).filter((k) => k.endsWith(".style"));
   useEffect(() => {
     if (open) [...TITLE_FONTS, ...TEXT_FONTS].forEach(loadFont);
   }, [open]);
@@ -378,15 +384,38 @@ export function StylePanel({ open, onClose }: { open: boolean; onClose: () => vo
           <p className={h}>{ui(lang, "fontText")}</p>
           <div className="grid grid-cols-2 gap-2">{TEXT_FONTS.map((f) => fontBtn("theme.textFont", f))}</div>
         </div>
+        <div className="space-y-2">
+          <p className={h}>{su(lang, "siteSize")}</p>
+          <div className="grid grid-cols-3 gap-2">
+            {(["100", "106", "112"] as const).map((v, i) => (
+              <button key={v} type="button" onClick={() => set("theme.textScale", v)} className={"rounded-xl border px-3 py-2 text-sm " + ((current("theme.textScale") || "100") === v ? "border-[var(--brand)] bg-[var(--brand)]/10" : "border-black/10 dark:border-white/15")}>
+                {su(lang, ["sizeNormal", "sizeBig", "sizeBigger"][i])}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs opacity-70">{su(lang, "siteSizeHint")}</p>
+        </div>
         <button
           type="button"
           className="w-full rounded-xl border px-4 py-2.5 text-sm"
           onClick={async () => {
-            for (const k of ["theme.brand", "brand_color", "theme.accent", "theme.titleFont", "theme.textFont"]) await remove(k);
+            for (const k of ["theme.brand", "brand_color", "theme.accent", "theme.titleFont", "theme.textFont", "theme.textScale"]) await remove(k);
           }}
         >
           {ui(lang, "reset")}
         </button>
+        {styled.length > 0 && (
+          <button
+            type="button"
+            className="w-full rounded-xl border px-4 py-2.5 text-sm"
+            onClick={async () => {
+              if (!window.confirm(su(lang, "resetTextsAsk").replace("{n}", String(styled.length)))) return;
+              for (const k of styled) await remove(k);
+            }}
+          >
+            {su(lang, "resetTexts")} ({styled.length})
+          </button>
+        )}
       </div>
     </Sheet>
   );
@@ -402,7 +431,7 @@ export function useContent(): ContentCtx {
  * For the pieces other socle parts show (newsletter, reviews, images…): in an app without the content engine they show
  * their text as written instead of crashing the whole site.
  */
-const NO_CONTENT = { text: () => "", save: async () => undefined, editMode: false, lang: "fr", supabase: null } as unknown as ContentCtx;
+const NO_CONTENT = { text: () => "", get: () => undefined, save: async () => undefined, remove: async () => undefined, editMode: false, lang: "fr", supabase: null } as unknown as ContentCtx;
 function useContentSoft(): ContentCtx {
   return useContext(Ctx) ?? NO_CONTENT;
 }
@@ -611,24 +640,226 @@ export function Paragraphs({ text, className }: { text: string; className?: stri
  * A text of the site, in the visitor's language, editable in place by an admin in edit mode:
  * <Editable k="home.hero.title" as="h1" className="…" />. multiline: paragraphs.
  */
+// ------------------------------------------------------------------ style of one text (pencil)
+
+/**
+ * Style an admin gives one text with the pencil: preset sizes relative to the design (so it stays responsive), the
+ * site's fonts, the brand colors (or a free one), bold, italic, alignment. Stored as « <key>.style ».
+ */
+export type TextStyle = { font?: string; size?: string; color?: string; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right" };
+const SIZES: [string, number][] = [["xs", 0.75], ["sm", 0.875], ["md", 1], ["lg", 1.25], ["xl", 1.5], ["2xl", 1.875]];
+const COLORS: [string, string][] = [["brand", "var(--brand)"], ["accent", "var(--brand-accent, var(--brand))"], ["ink", "#171717"], ["muted", "#525252"], ["white", "#ffffff"]];
+const SU: Record<string, Record<string, string>> = {
+  fr: { style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
+  en: { style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
+  nl: { style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
+};
+const su = (lang: string, key: string) => (SU[lang] ?? SU.en)[key] ?? SU.en[key] ?? key;
+
+function parseStyle(raw: unknown): TextStyle {
+  if (raw && typeof raw === "object") return raw as TextStyle;
+  if (typeof raw === "string" && raw.startsWith("{")) {
+    try {
+      return JSON.parse(raw) as TextStyle;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+function fontOf(font?: string) {
+  if (!font) return undefined;
+  if (font === "title") return "var(--font-title, inherit)";
+  if (font === "text") return "var(--font-sans, inherit)";
+  if ([...TITLE_FONTS, ...TEXT_FONTS].includes(font)) {
+    loadFont(font);
+    return `'${font}', ${/Vibes|Script/.test(font) ? "cursive" : "serif"}`;
+  }
+  return undefined;
+}
+function colorOf(color?: string) {
+  if (!color) return undefined;
+  const named = COLORS.find(([k]) => k === color);
+  if (named) return named[1];
+  return HEX.test(color) ? color : undefined;
+}
+/** Inherited properties only: set on a box-less wrapper, the design's own layout is never touched. */
+function inner(st: TextStyle): CSSProperties {
+  const size = SIZES.find(([k]) => k === st.size)?.[1];
+  return {
+    display: "contents",
+    // Larger than the design: capped on phones (a long word never runs off the screen).
+    ...(size && size !== 1 ? { fontSize: size > 1 ? `max(1em, min(${size}em, 13vw))` : size + "em", overflowWrap: "break-word" as const } : {}),
+    ...(fontOf(st.font) ? { fontFamily: fontOf(st.font) } : {}),
+    ...(colorOf(st.color) ? { color: colorOf(st.color) } : {}),
+    ...(st.bold !== undefined ? { fontWeight: st.bold ? 700 : 400 } : {}),
+    ...(st.italic !== undefined ? { fontStyle: st.italic ? "italic" : "normal" } : {}),
+  };
+}
+
+// Readability: relative luminance contrast (WCAG) between a color and the background really behind the text.
+function rgbOf(css: string): [number, number, number, number] | null {
+  const m = css.match(/rgba?\(([^)]+)\)/);
+  if (!m) return null;
+  const [r, g, b, a = "1"] = m[1].split(/[\s,/]+/).filter(Boolean);
+  return [Number(r), Number(g), Number(b), Number(a)];
+}
+function lum([r, g, b]: number[]) {
+  const c = [r, g, b].map((v) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function backgroundOf(el: Element | null): [number, number, number] {
+  for (let e = el; e; e = e.parentElement) {
+    const c = rgbOf(getComputedStyle(e).backgroundColor);
+    if (c && c[3] > 0.5) return [c[0], c[1], c[2]];
+  }
+  return document.documentElement.classList.contains("dark") ? [10, 10, 10] : [255, 255, 255];
+}
+function contrastOf(color: string, el: Element | null): number {
+  const probe = document.createElement("span");
+  probe.style.color = color;
+  (el ?? document.body).appendChild(probe);
+  const c = rgbOf(getComputedStyle(probe).color);
+  probe.remove();
+  if (!c) return 21;
+  const a = lum(c);
+  const b = lum(backgroundOf(el));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** The text with its style; a color that would be unreadable here (dark mode, another background) is not applied. */
+function Styled({ st, children }: { st: TextStyle; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [readable, setReadable] = useState(true);
+  const color = colorOf(st.color);
+  useEffect(() => {
+    if (!color) return;
+    const check = () => setReadable(contrastOf(color, ref.current?.parentElement ?? null) >= 2.5);
+    check();
+    const obs = new MutationObserver(check);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, [color]);
+  const style = inner(st);
+  if (!readable) delete style.color;
+  return (
+    <span ref={ref} style={style}>
+      {children}
+    </span>
+  );
+}
+
+function StyleEditor({ value, onChange, lang, anchor }: { value: TextStyle; onChange: (s: TextStyle) => void; lang: string; anchor: Element | null }) {
+  const chip = (on: boolean) => "min-h-10 rounded-full border px-3 text-sm transition " + (on ? "border-[var(--brand,#111)] bg-[var(--brand,#111)] text-white" : "border-black/10 dark:border-white/15");
+  const set = (patch: Partial<TextStyle>) => onChange({ ...value, ...patch });
+  const color = colorOf(value.color);
+  const low = color && anchor ? contrastOf(color, anchor) < 3 : false;
+  const fonts = [...new Set([...TITLE_FONTS, ...TEXT_FONTS])];
+  return (
+    <details className="rounded-xl border border-black/10 p-3 dark:border-white/15" open={Object.keys(value).length > 0}>
+      <summary className="cursor-pointer text-sm font-semibold">{su(lang, "style")}</summary>
+      <div className="mt-3 space-y-3">
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium opacity-70">{su(lang, "size")}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {SIZES.map(([k]) => (
+              <button key={k} type="button" className={chip((value.size ?? "md") === k)} onClick={() => set({ size: k === "md" ? undefined : k })}>
+                {su(lang, "s_" + k)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium opacity-70">{su(lang, "color")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {COLORS.map(([k, css]) => (
+              <button key={k} type="button" title={su(lang, "c_" + k)} aria-label={su(lang, "c_" + k)} onClick={() => set({ color: value.color === k ? undefined : k })} className={"size-9 rounded-full border-2 shadow " + (value.color === k ? "border-neutral-900 ring-2 ring-[var(--brand,#111)] dark:border-white" : "border-white dark:border-neutral-700")} style={{ background: css }} />
+            ))}
+            <label className="inline-flex items-center gap-2 text-sm">
+              <input type="color" aria-label={su(lang, "c_custom")} value={HEX.test(value.color ?? "") ? value.color : "#4f46e5"} onChange={(e) => set({ color: e.target.value })} className="size-9 cursor-pointer rounded-full border-0 bg-transparent p-0" />
+              <span className="opacity-70">{su(lang, "c_custom")}</span>
+            </label>
+          </div>
+          {low && (
+            <p className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-500/15 p-2 text-sm text-amber-800 dark:text-amber-200">
+              {su(lang, "low")}
+              <button type="button" className="underline" onClick={() => set({ color: contrastOf("#171717", anchor) >= contrastOf("#ffffff", anchor) ? "ink" : "white" })}>
+                {su(lang, "fix")}
+              </button>
+            </p>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium opacity-70">{su(lang, "font")}</p>
+          <select className={field} value={value.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
+            <option value="">—</option>
+            <option value="title">{su(lang, "fTitle")}</option>
+            <option value="text">{su(lang, "fText")}</option>
+            {fonts.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={chip(value.bold === true) + " font-bold"} onClick={() => set({ bold: value.bold === true ? undefined : true })}>
+            {su(lang, "bold")}
+          </button>
+          <button type="button" className={chip(value.italic === true) + " italic"} onClick={() => set({ italic: value.italic === true ? undefined : true })}>
+            {su(lang, "italic")}
+          </button>
+          {(["left", "center", "right"] as const).map((a) => (
+            <button key={a} type="button" className={chip(value.align === a)} onClick={() => set({ align: value.align === a ? undefined : a })}>
+              {su(lang, a)}
+            </button>
+          ))}
+        </div>
+        {Object.keys(value).length > 0 && (
+          <button type="button" className={ghost} onClick={() => onChange({})}>
+            {su(lang, "original")}
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function Editable({ k, as = "span", className, multiline, fallback }: { k: string; as?: any; className?: string; multiline?: boolean; /** Text shown until the admin writes their own. */ fallback?: string }) {
-  const { text, save, editMode, lang } = useContentSoft();
+  const { text, get, save, remove, editMode, lang } = useContentSoft();
   const value = text(k) || fallback || "";
+  const st = parseStyle(get(k + ".style"));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [draftStyle, setDraftStyle] = useState<TextStyle>(st);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const anchor = useRef<HTMLDivElement>(null);
   // Several paragraphs: a block (the dashed frame then surrounds the whole text).
   const Tag = multiline && as === "span" ? "div" : as;
   const content = multiline ? <Paragraphs text={value} /> : value;
-  if (!editMode) return <Tag className={className}>{content}</Tag>;
+  const align = st.align ? { textAlign: st.align } : undefined;
+  const has = Object.keys(st).length > 0;
+  if (!editMode) return <Tag className={className} style={align}>{has ? <Styled st={st}>{content}</Styled> : content}</Tag>;
   if (editing)
     return (
-      <div className="space-y-2 rounded-2xl border-2 border-dashed border-[var(--brand)] bg-white p-2 text-left text-base font-normal tracking-normal text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
+      <div ref={anchor} className="space-y-2 rounded-2xl border-2 border-dashed border-[var(--brand)] bg-white p-2 text-left text-base font-normal tracking-normal text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
         {multiline ? (
           <textarea className={field + " min-h-32"} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
         ) : (
           <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+        )}
+        <StyleEditor value={draftStyle} onChange={setDraftStyle} lang={lang} anchor={anchor.current?.parentElement ?? null} />
+        {Object.keys(draftStyle).length > 0 && (
+          <div className="overflow-hidden rounded-xl border border-black/10 p-3 dark:border-white/15">
+            <p className="mb-1 text-xs opacity-60">{su(lang, "preview")}</p>
+            <Tag className={className} style={draftStyle.align ? { textAlign: draftStyle.align } : undefined}>
+              <Styled st={draftStyle}>{multiline ? <Paragraphs text={draft} /> : draft}</Styled>
+            </Tag>
+          </div>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex flex-wrap gap-2">
@@ -640,7 +871,11 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
               setBusy(true);
               setError(null);
               try {
-                await save(k, draft.trim());
+                if (draft.trim() !== value) await save(k, draft.trim());
+                if (JSON.stringify(draftStyle) !== JSON.stringify(st)) {
+                  if (Object.keys(draftStyle).length) await save(k + ".style", draftStyle, { translated: false });
+                  else await remove(k + ".style");
+                }
                 setEditing(false);
               } catch (e) {
                 setError((e as Error).message);
@@ -659,13 +894,15 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
   return (
     <Tag
       className={(className ?? "") + " cursor-text rounded " + outline}
+      style={align}
       onClick={(e: { preventDefault: () => void }) => {
         e.preventDefault();
         setDraft(value);
+        setDraftStyle(st);
         setEditing(true);
       }}
     >
-      {content || ui(lang, "empty")}
+      {has ? <Styled st={st}>{content || ui(lang, "empty")}</Styled> : content || ui(lang, "empty")}
     </Tag>
   );
 }
