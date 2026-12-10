@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FolderTree, Hourglass, Megaphone, Cookie, UserCog, BarChart3, FileText, Sparkles, CalendarDays, Clock, PhoneCall, BookOpen, Newspaper, Quote, MapPin, Bell, Share2, Scale, Shield, Star, Mail, Plus, Pencil, Trash2, Copy, Download, XCircle, Phone, Ticket, Image as ImageIcon, RotateCcw, ChevronRight, ChevronDown, ArrowUp, ArrowDown } from "lucide-react";
+import { FolderTree, Settings2, Hourglass, Megaphone, Cookie, UserCog, BarChart3, FileText, Sparkles, CalendarDays, Clock, PhoneCall, BookOpen, Newspaper, Quote, MapPin, Bell, Share2, Scale, Shield, Star, Mail, Plus, Pencil, Trash2, Copy, Download, XCircle, Phone, Ticket, Image as ImageIcon, RotateCcw, ChevronRight, ChevronDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useSeo } from "../lib/seo";
 import { LEGAL_PAGES, legalDefaultText, type LegalKind } from "../lib/legal";
 import { NotificationSettings, notify } from "../lib/notify";
@@ -12,7 +12,7 @@ import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, Weekly
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
-import { BookingServices, BookingCategories } from "../lib/booking";
+import { BookingServices, BookingCategories, BookingSettings } from "../lib/booking";
 
 type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
 
@@ -311,7 +311,7 @@ function Rgpd() {
 }
 
 const SECTIONS = [
-  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Offres & tarifs", Sparkles, "Activité"], ["cats", "Catégories", FolderTree, "Activité"], ["places", "Lieux", MapPin, "Activité"],
+  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Offres & tarifs", Sparkles, "Activité"], ["cats", "Catégories", FolderTree, "Activité"], ["booking", "Réservations : options", Settings2, "Activité"], ["places", "Lieux", MapPin, "Activité"],
   ["regs", "Ventes (e-books, packs)", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
   ["posts", "Blog", Newspaper, "Contenus"], ["ebooks", "E-books", BookOpen, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
   ["news", "Newsletter", Megaphone, "Communication"], ["social", "Réseaux sociaux", Share2, "Communication"], ["notif", "Notifications", Bell, "Communication"],
@@ -327,6 +327,7 @@ export function AdminPage() {
     content: <Content />,
     offers: <Offers />,
     cats: <BookingCategories />,
+    booking: <BookingSettings />,
     regs: <div className="space-y-10">
           <Crud table="orders" title="Commandes" noCreate select="*, ebook:ebooks(title), profile:profiles(email)" label={(r) => `${r.item_type === "ebook" ? "E-book " + (r.ebook?.title || "") : r.item_type === "meditation_card" ? "Carnet de méditations" : "Pack"} · ${r.profile?.email || ""}`} cols={["status", "amount_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["paid", "Payée"], ["refunded", "Remboursée"]] }, { k: "amount_cents", label: "Montant", type: "money" }]} />
         </div>,

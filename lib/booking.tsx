@@ -223,10 +223,13 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 const MODE_ICON: Record<string, ReactNode> = { onsite: <MapPin className="size-4" />, online: <Video className="size-4" />, home: <MapPin className="size-4" />, distance: <Sparkles className="size-4" /> };
 
+/** An option of the booking settings (on unless the manager switched it off). */
+const isOn = (v: unknown) => v !== false && v !== "false";
+
 /** Gift cards installed in this app (the gift cards block is used): the « J'ai une carte cadeau » field is offered. */
 function useGiftsOn() {
-  const { supabase } = useContent();
-  return (
+  const { supabase, get } = useContent();
+  return isOn(get("booking.gifts")) && (
     useData<boolean>("booking:gifts-on", async () => {
       if (!supabase) return { data: false, error: null };
       const { error } = await supabase.rpc("usin_gift_check", { p_code: "" });
@@ -350,7 +353,7 @@ export function BookingPage({
       </Card>
     );
 
-  const withCallback = callback ?? get("booking.callback") !== false;
+  const withCallback = callback ?? isOn(get("booking.callback"));
   const isCallback = withCallback && tab === "callback";
   const submit = async () => {
     const e: Record<string, string> = {};
@@ -669,7 +672,7 @@ export function ServiceList({ category, path, limit = 50, base = "/prestations" 
  */
 export function ServicePage({ slug: given, bookPath = "/reserver", base = "/prestations" }: { slug?: string; bookPath?: string; base?: string }) {
   const t = useT();
-  const { supabase, lang } = useContent();
+  const { supabase, lang, get } = useContent();
   const params = useParams();
   const slug = given ?? params.slug ?? "";
   const services = useServices();
@@ -757,15 +760,15 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
                     <ButtonLink size="sm" to={`${book}&creneau=${d.id}`}>
                       {t("book")}
                     </ButtonLink>
-                  ) : (
+                  ) : isOn(get("booking.waitlist")) ? (
                     <WaitlistButton supabase={supabase} waitlistKey={d.id} />
-                  )}
+                  ) : null}
                 </div>
               ))
             ) : (
               <>
                 <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("noDates")}</p>
-                <WaitlistButton supabase={supabase} waitlistKey={"service:" + s.id} label={t("notifyDates")} />
+                {isOn(get("booking.waitlist")) && <WaitlistButton supabase={supabase} waitlistKey={"service:" + s.id} label={t("notifyDates")} />}
               </>
             )}
           </Card>
@@ -1464,6 +1467,9 @@ export function BookingSettings() {
     deposit: orDefault(get("booking.deposit_percent"), "0"),
     balance: orDefault(get("booking.balance_days"), "7"),
     cancel: orDefault(get("booking.cancel_hours"), "24"),
+    callback: isOn(get("booking.callback")),
+    waitlist: isOn(get("booking.waitlist")),
+    gifts: isOn(get("booking.gifts")),
   });
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -1473,6 +1479,9 @@ export function BookingSettings() {
       await save("booking.deposit_percent", Math.min(100, Math.max(0, Number(v.deposit) || 0)));
       await save("booking.balance_days", Math.max(0, Number(v.balance) || 0));
       await save("booking.cancel_hours", Math.max(0, Number(v.cancel) || 0));
+      await save("booking.callback", v.callback);
+      await save("booking.waitlist", v.waitlist);
+      await save("booking.gifts", v.gifts);
       toast("Enregistré ✓");
     } catch (e) {
       toast((e as Error).message, "error");
@@ -1500,6 +1509,12 @@ export function BookingSettings() {
           <Input type="number" min={0} value={v.cancel} onChange={(e) => setV({ ...v, cancel: e.target.value })} />
         </Field>
       </FormGrid>
+      <div className="space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+        <p className="text-sm font-semibold">Options proposées aux clients</p>
+        <Switch checked={v.callback} onChange={(x) => setV({ ...v, callback: x })} label="« Être rappelé(e) » : le client laisse son numéro au lieu de choisir un créneau" />
+        <Switch checked={v.waitlist} onChange={(x) => setV({ ...v, waitlist: x })} label="« Me prévenir des prochaines dates » quand un atelier est complet ou sans date" />
+        <Switch checked={v.gifts} onChange={(x) => setV({ ...v, gifts: x })} label="Paiement avec une carte cadeau (si vous vendez des cartes cadeaux)" />
+      </div>
       <Button loading={busy} onClick={submit}>
         Enregistrer
       </Button>

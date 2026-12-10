@@ -20,9 +20,9 @@ const VIEW_AS = "usin:view-as";
 const TIMEOUT = 8000;
 
 const UI: Record<string, Record<string, string>> = {
-  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", sections: "Sections de la page", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates ou ajoutez vos propres sections. Les sections d'origine ne se suppriment pas : masquez-les.", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
-  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", sections: "Page sections", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
-  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", sections: "Secties van de pagina", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
+  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", sections: "Sections de la page", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
+  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", sections: "Page sections", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
+  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", sections: "Secties van de pagina", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
   de: { save: "Speichern", cancel: "Abbrechen", image: "Bild ändern", list: "Liste bearbeiten", add: "Hinzufügen", remove: "Entfernen", up: "Nach oben", down: "Nach unten", empty: "Text schreiben", bg: "Hintergrund des Abschnitts", bgPick: "Bild wählen", bgStrength: "Intensität", bgNone: "Hintergrund entfernen", bgHint: "Je geringer die Intensität, desto blasser das Bild und desto besser lesbar der Text.", sections: "Abschnitte der Seite", shown: "Sichtbar", hiddenS: "Ausgeblendet", fixedS: "Immer oben", sectionsHint: "Blenden Sie einen Abschnitt aus oder ändern Sie die Reihenfolge: nichts wird gelöscht, alles kann wieder angezeigt werden.", style: "Stil der Website", colorMain: "Hauptfarbe", colorAccent: "Akzentfarbe", fontTitle: "Schrift der Ziertitel", fontText: "Textschrift", reset: "Zurück zum ursprünglichen Stil" },
   es: { save: "Guardar", cancel: "Cancelar", image: "Cambiar imagen", list: "Editar lista", add: "Añadir", remove: "Quitar", up: "Subir", down: "Bajar", empty: "Texto por escribir", bg: "Fondo de la sección", bgPick: "Elegir una imagen", bgStrength: "Intensidad", bgNone: "Quitar el fondo", bgHint: "Cuanto más baja la intensidad, más pálida la imagen y más legible el texto.", sections: "Secciones de la página", shown: "Visible", hiddenS: "Oculta", fixedS: "Siempre arriba", sectionsHint: "Oculte una sección o cambie el orden: nada se borra, todo puede volver a mostrarse.", style: "Estilo del sitio", colorMain: "Color principal", colorAccent: "Color de acento", fontTitle: "Fuente de los títulos decorativos", fontText: "Fuente del texto", reset: "Volver al estilo original" },
 };
@@ -1123,14 +1123,18 @@ export function SectionBackground({ k }: { k: string }) {
   );
 }
 
-export type PageSection = { id: string; label: string; node: ReactNode; fixed?: boolean };
+/**
+ * A section of a page. block: the brick it corresponds to (type and its current content), so the manager can give it
+ * another layout, background or dates; its own design stays the « D'origine » layout until they choose another one.
+ */
+export type PageSection = { id: string; label: string; node: ReactNode; fixed?: boolean; block?: { type: string; [k: string]: unknown } };
 
 // The bricks (./blocks): loaded only when a page has added sections or the manager edits (no weight for the others).
 const BlockView = lazy(() => import("./blocks").then((m) => ({ default: m.BlockView })));
 const BlockStudio = lazy(() => import("./blocks").then((m) => ({ default: m.BlockStudio })));
 type SavedBlock = { id: string; type: string; layout: string; title?: string; [k: string]: unknown };
 type When = { from?: string; to?: string };
-type Plan = { order?: string[]; hidden?: string[]; custom?: Record<string, SavedBlock>; when?: Record<string, When> };
+type Plan = { order?: string[]; hidden?: string[]; removed?: string[]; custom?: Record<string, SavedBlock>; when?: Record<string, When> };
 const today = () => new Date().toLocaleDateString("en-CA");
 const activeOn = (w?: When) => !w || ((!w.from || today() >= w.from) && (!w.to || today() <= w.to));
 
@@ -1150,7 +1154,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
   const saved: Plan = raw && typeof raw === "object" ? raw : {};
   const plan = (o: Plan) => {
     const custom = o.custom ?? {};
-    const mine: PageSection[] = Object.values(custom).map((b) => ({ id: b.id, label: String(b.title || b.type), node: null }));
+    const mine: PageSection[] = Object.values(custom).filter((b) => !items.some((i) => i.id === b.id)).map((b) => ({ id: b.id, label: String(b.title || b.type), node: null }));
     const fixed = items.filter((i) => i.fixed);
     const movable = [...items.filter((i) => !i.fixed), ...mine];
     const known = (o.order ?? []).map((id) => movable.find((i) => i.id === id)).filter(Boolean) as PageSection[];
@@ -1159,7 +1163,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
       const before = movable[movable.indexOf(item) - 1];
       known.splice(before && known.includes(before) ? known.indexOf(before) + 1 : custom[item.id] ? known.length : 0, 0, item);
     }
-    return { list: [...fixed, ...known], hidden: new Set(o.hidden ?? []), custom, when: { ...(o.when ?? {}) } };
+    return { list: [...fixed, ...known], hidden: new Set(o.hidden ?? []), removed: new Set(o.removed ?? []), custom, when: { ...(o.when ?? {}) } };
   };
   const current = plan(saved);
   const [draft, setDraft] = useState(current);
@@ -1167,7 +1171,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     if (open) setDraft(plan(saved));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const persist = (d: typeof draft) => save(k, { order: d.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...d.hidden], custom: d.custom, when: d.when }, { translated: false });
+  const persist = (d: typeof draft) => save(k, { order: d.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...d.hidden], removed: [...d.removed], custom: d.custom, when: d.when }, { translated: false });
   const move = (i: number, d: number) => {
     const list = [...draft.list];
     const j = i + d;
@@ -1190,19 +1194,36 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     setStudio({ id });
   };
   const studioBase = open ? draft : current;
+  // The brick of an original section, filled with its current content, shown first with its own design.
+  const brickOf = (id: string) => {
+    const it = items.find((x) => x.id === id);
+    return it?.block ? { space: "m", ...it.block, id, layout: "original", title: it.block.title ?? it.label } : null;
+  };
   return (
     <>
       {current.list
-        .filter((i) => i.fixed || (!current.hidden.has(i.id) && activeOn(current.when[i.id])))
-        .map((i) =>
-          current.custom[i.id] ? (
-            <Suspense key={i.id} fallback={null}>
-              <BlockView block={current.custom[i.id] as never} onEdit={editMode ? () => editBlock(i.id) : undefined} />
-            </Suspense>
-          ) : (
-            <Fragment key={i.id}>{i.node}</Fragment>
-          ),
-        )}
+        .filter((i) => i.fixed || (!current.hidden.has(i.id) && !current.removed.has(i.id) && activeOn(current.when[i.id])))
+        .map((i) => {
+          const c = current.custom[i.id];
+          // A brick (added, or an original section given another layout).
+          if (c && c.layout !== "original")
+            return (
+              <Suspense key={i.id} fallback={null}>
+                <BlockView block={c as never} onEdit={editMode ? () => editBlock(i.id) : undefined} />
+              </Suspense>
+            );
+          // The section's own design; in edit mode, its brick can be opened (other layout, background, dates…).
+          if (editMode && i.block && !i.fixed)
+            return (
+              <div key={i.id} className="relative">
+                {i.node}
+                <button type="button" onClick={() => editBlock(i.id)} className="absolute right-3 top-3 z-20 rounded-full bg-[var(--brand,#111)] px-3 py-1.5 text-xs font-medium text-white shadow">
+                  ✎ {ui(lang, "editSection")}
+                </button>
+              </div>
+            );
+          return <Fragment key={i.id}>{i.node}</Fragment>;
+        })}
       {editMode && (
         <button
           type="button"
@@ -1217,7 +1238,9 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
           <div className="space-y-3 pb-2">
             <p className="text-sm opacity-70">{ui(lang, "sectionsHint")}</p>
             {draft.list.map((item, i) => {
-              const mine = Boolean(draft.custom[item.id]);
+              if (draft.removed.has(item.id)) return null;
+              const mine = Boolean(draft.custom[item.id]) && !items.some((x) => x.id === item.id);
+              const brick = mine || Boolean(items.find((x) => x.id === item.id)?.block);
               const st = status(item.id);
               const w = draft.when[item.id];
               return (
@@ -1236,7 +1259,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
                         <button type="button" className={ghost} aria-label={ui(lang, "down")} disabled={i === draft.list.length - 1} onClick={() => move(i, 1)}>↓</button>
                         <button type="button" className={ghost + " min-w-24"} onClick={() => toggle(item.id)}>{draft.hidden.has(item.id) ? ui(lang, "hiddenS") : ui(lang, "shown")}</button>
                         <button type="button" className={ghost + (w ? " border-[var(--brand,#111)]" : "")} onClick={() => setDatesOf(datesOf === item.id ? null : item.id)}>{ui(lang, "datesS")}</button>
-                        {mine && <button type="button" className={ghost} onClick={() => editBlock(item.id)}>{ui(lang, "editS")}</button>}
+                        {brick && <button type="button" className={ghost} onClick={() => editBlock(item.id)}>{ui(lang, "editS")}</button>}
                         {mine && (
                           <button type="button" className={ghost} onClick={() => {
                             const id = "b" + Math.random().toString(36).slice(2, 9);
@@ -1244,6 +1267,12 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
                             list.splice(i + 1, 0, { id, label: item.label, node: null });
                             setDraft({ ...draft, list, custom: { ...draft.custom, [id]: { ...draft.custom[item.id], id } }, when: w ? { ...draft.when, [id]: w } : draft.when });
                           }}>{ui(lang, "dupS")}</button>
+                        )}
+                        {!mine && (
+                          <button type="button" className={ghost + " text-red-600"} onClick={() => {
+                            if (!window.confirm(ui(lang, "delOrigAsk").replace("{x}", label(item)))) return;
+                            setDraft({ ...draft, removed: new Set([...draft.removed, item.id]) });
+                          }}>{ui(lang, "delS")}</button>
                         )}
                         {mine && (
                           <button type="button" className={ghost + " text-red-600"} onClick={() => {
@@ -1268,6 +1297,19 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
                 </div>
               );
             })}
+            {draft.removed.size > 0 && (
+              <details className="rounded-2xl border border-black/10 p-2 text-sm dark:border-white/15">
+                <summary className="cursor-pointer font-medium">{ui(lang, "removedS")} ({draft.list.filter((x) => draft.removed.has(x.id)).length})</summary>
+                <div className="mt-2 space-y-1.5">
+                  {draft.list.filter((x) => draft.removed.has(x.id)).map((x) => (
+                    <div key={x.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate opacity-70">{label(x)}</span>
+                      <button type="button" className={ghost} onClick={() => { const r = new Set(draft.removed); r.delete(x.id); setDraft({ ...draft, removed: r }); }}>{ui(lang, "restoreS")}</button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
             <button type="button" className="w-full rounded-2xl border-2 border-dashed border-[var(--brand,#111)]/50 px-4 py-3 text-sm font-semibold text-[var(--brand,#111)]" onClick={() => setStudio({ id: null })}>
               + {ui(lang, "addS")}
             </button>
@@ -1284,7 +1326,8 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
         <Suspense fallback={null}>
           <BlockStudio
             open
-            block={studio.id ? (studioBase.custom[studio.id] as never) : null}
+            block={studio.id ? ((studioBase.custom[studio.id] ?? brickOf(studio.id)) as never) : null}
+            original={Boolean(studio.id && items.find((x) => x.id === studio.id && x.node))}
             when={studio.id ? studioBase.when[studio.id] : undefined}
             onClose={() => setStudio(null)}
             onSaveMany={async (blocks) => {
@@ -1296,7 +1339,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
             }}
             onSave={async (b, w) => {
               const base = studioBase;
-              const isNew = !base.custom[b.id];
+              const isNew = !base.custom[b.id] && !items.some((x) => x.id === b.id);
               const when = { ...base.when };
               if (w) when[b.id] = w;
               else delete when[b.id];

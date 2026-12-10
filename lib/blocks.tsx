@@ -2,17 +2,18 @@
 // dates). Do not edit. Used by <Sections> of ./content: « Sections de la page » → « + Ajouter une section ».
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useContent, useData, imgProps, getConsent, ImagePicker } from "./content";
+import { useContent, useData, imgProps, getConsent, ImagePicker, useContact as useContactInfo } from "./content";
 import { Sheet } from "./mobile";
 import { languages } from "./i18n";
 import { env } from "./env";
 import { useServices, useCategories, serviceUrl, categoryUrl, money, type BookingService, type OpenSlot } from "./booking";
 import { NewsletterSignup } from "./engage";
+import { notify } from "./notify";
 import { useProducts, AddToCartButton } from "./shop";
 
 // ------------------------------------------------------------------ model
 
-export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed" | "gallery" | "map" | "stats" | "newsletter" | "quiz" | "team" | "steps" | "pricing" | "posts" | "products" | "float";
+export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed" | "gallery" | "map" | "stats" | "newsletter" | "quiz" | "team" | "steps" | "pricing" | "posts" | "products" | "float" | "contact";
 type Texts = { kicker?: string; title?: string; text?: string; label?: string };
 export type BlockItem = { q?: string; a?: string; name?: string; logo?: string; url?: string; text?: string; role?: string; value?: string; caption?: string; price?: string; features?: string; featured?: boolean };
 export type Block = Texts & {
@@ -68,6 +69,8 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Appel à l'action", d_cta: "Une phrase forte et un bouton", t_faq: "Questions fréquentes", d_faq: "Les réponses aux questions qu'on vous pose",
     t_video: "Vidéos", d_video: "Une vidéo, ou les dernières de votre chaîne YouTube", t_partner: "Partenaires", d_partner: "Un partenaire, un site ami, un lien extérieur",
     t_embed: "Intégration", d_embed: "Playlist, brochure, formulaire, billetterie, carte…",
+    t_contact: "Contact rapide", d_contact: "Un formulaire court, vos coordonnées à côté", sent: "Merci ! Votre message est bien parti, nous vous répondons vite.", yourName: "Votre nom", yourEmail: "Votre email", yourPhone: "Votre téléphone (facultatif)", yourMessage: "Votre message", sendMsg: "Envoyer", formError: "Vérifiez votre nom, votre email et votre message.",
+    originalLayout: "D'origine (comme maintenant)", originalHint: "La section garde son design d'origine. Choisissez une autre mise en page pour la transformer ; vous pourrez toujours revenir à « D'origine ».",
     whichCats: "Quelles catégories montrer (dans l'ordre où vous les cochez)", pageHint: "Pour mettre en avant une autre page du site (cartes cadeaux, e-books, contact…), utilisez plutôt « Mise en avant » ou « Texte et image » avec un bouton vers cette page.",
     t_gallery: "Galerie photo", d_gallery: "Mosaïque, carrousel, avant / après", t_map: "Carte du lieu", d_map: "Adresse, horaires et itinéraire, sans cookie",
     t_stats: "Chiffres clés", d_stats: "Ans d'expérience, personnes accompagnées…", t_newsletter: "Newsletter", d_newsletter: "Inscription, avec un petit cadeau si vous voulez",
@@ -96,6 +99,8 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Call to action", d_cta: "A strong sentence and a button", t_faq: "FAQ", d_faq: "Answers to the questions you are asked", t_video: "Videos",
     d_video: "A video, or the latest of your YouTube channel", t_partner: "Partners", d_partner: "A partner, a friendly site, an outside link", t_embed: "Embed",
     d_embed: "Playlist, brochure, form, ticketing, map…",
+    t_contact: "Quick contact", d_contact: "A short form, your details beside it", sent: "Thank you! Your message is on its way, we will reply soon.", yourName: "Your name", yourEmail: "Your email", yourPhone: "Your phone (optional)", yourMessage: "Your message", sendMsg: "Send", formError: "Check your name, email and message.",
+    originalLayout: "Original (as now)", originalHint: "The section keeps its original design. Choose another layout to change it; you can always go back to « Original ».",
     whichCats: "Which categories to show (in the order you tick them)", pageHint: "To highlight another page of the site (gift cards, e-books, contact…), use « Highlight » or « Text and image » with a button to that page.",
     t_gallery: "Photo gallery", d_gallery: "Mosaic, carousel, before / after", t_map: "Map", d_map: "Address, hours and directions, no cookie",
     t_stats: "Key figures", d_stats: "Years of experience, people helped…", t_newsletter: "Newsletter", d_newsletter: "Sign-up, with a small gift if you like",
@@ -124,6 +129,8 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Oproep tot actie", d_cta: "Een sterke zin en een knop", t_faq: "Veelgestelde vragen", d_faq: "Antwoorden op de vragen die u krijgt", t_video: "Video's",
     d_video: "Een video, of de laatste van uw YouTube-kanaal", t_partner: "Partners", d_partner: "Een partner, een bevriende site, een externe link", t_embed: "Insluiten",
     d_embed: "Playlist, brochure, formulier, ticketverkoop, kaart…",
+    t_contact: "Snel contact", d_contact: "Een kort formulier, uw gegevens ernaast", sent: "Bedankt! Uw bericht is verstuurd, we antwoorden snel.", yourName: "Uw naam", yourEmail: "Uw e-mail", yourPhone: "Uw telefoon (optioneel)", yourMessage: "Uw bericht", sendMsg: "Versturen", formError: "Controleer uw naam, e-mail en bericht.",
+    originalLayout: "Oorspronkelijk (zoals nu)", originalHint: "De sectie behoudt haar oorspronkelijk ontwerp. Kies een andere opmaak om ze te veranderen; u kunt altijd terug naar « Oorspronkelijk ».",
     whichCats: "Welke categorieën tonen (in de volgorde waarin u ze aanvinkt)", pageHint: "Om een andere pagina van de site in de kijker te zetten (cadeaubonnen, e-books, contact…), gebruik « In de kijker » of « Tekst en afbeelding » met een knop naar die pagina.",
     t_gallery: "Fotogalerij", d_gallery: "Mozaïek, carrousel, voor / na", t_map: "Kaart", d_map: "Adres, uren en route, zonder cookies",
     t_stats: "Kerncijfers", d_stats: "Jaren ervaring, begeleide mensen…", t_newsletter: "Nieuwsbrief", d_newsletter: "Inschrijving, met een klein geschenk als u wilt",
@@ -251,6 +258,10 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "cards", label: "Cartes avec bouton panier", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
     { id: "carousel", label: "Carrousel", styles: ["moderne"], sketch: "carousel" },
   ] },
+  { type: "contact", make: () => ({ title: "Une question ?", text: "Écrivez-nous, nous répondons rapidement." }), layouts: [
+    { id: "split", label: "Coordonnées et formulaire", styles: ["epure", "moderne", "chaleureux"], sketch: "split" },
+    { id: "simple", label: "Formulaire centré", styles: ["epure"], sketch: "center" },
+  ] },
   { type: "float", make: () => ({ label: "Prendre rendez-vous", to: "/", space: "s" }), layouts: [
     { id: "pill", label: "Bouton arrondi en bas à droite", styles: ["epure", "moderne", "chaleureux"], sketch: "float" },
     { id: "whatsapp", label: "Bulle WhatsApp", styles: ["moderne", "chaleureux"], sketch: "float" },
@@ -260,6 +271,23 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "full", label: "Pleine largeur", styles: ["moderne"], sketch: "overlay" },
   ] },
 ];
+
+/**
+ * The site's title font: the theme's, else the font of a main title that differs from the text (remembered, so a new
+ * page without such a title still uses it).
+ */
+export function siteTitleFont(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  if (getComputedStyle(document.documentElement).getPropertyValue("--font-title").trim()) return undefined;
+  const body = getComputedStyle(document.body).fontFamily;
+  const h = [...document.querySelectorAll("main h1, main h2")].map((x) => getComputedStyle(x).fontFamily).find((f) => f && f !== body);
+  try {
+    if (h) localStorage.setItem("usin:titleFont", h);
+    return h ?? localStorage.getItem("usin:titleFont") ?? undefined;
+  } catch {
+    return h;
+  }
+}
 
 /** The style of the site, read from its title font (script → warm, serif → clean, else modern). */
 function siteStyle(): Style {
@@ -315,6 +343,7 @@ function Sketch({ s }: { s: string }) {
     round: <div className="flex h-full items-center justify-around">{[0, 1, 2].map((i) => <div key={i} className={cx(b, "size-7 rounded-full opacity-60")} />)}</div>,
     vline: <div className="relative h-full space-y-1.5 pl-3"><div className="absolute inset-y-0 left-1 w-px bg-current opacity-30" />{[0, 1, 2].map((i) => <div key={i} className="flex items-center gap-1"><div className={cx(b, "size-1.5 rounded-full")} />{l("w-3/4")}</div>)}</div>,
     pricing: <div className="grid h-full grid-cols-3 items-end gap-1">{[0, 1, 2].map((i) => <div key={i} className={cx("rounded border border-current/20", i === 1 ? "h-full bg-[var(--brand)]/40" : "h-4/5")} />)}</div>,
+    original: <div className="flex h-full items-center justify-center rounded border-2 border-dashed border-[var(--brand)] text-[10px] font-semibold text-[var(--brand)]">✓</div>,
     float: <div className="relative h-full rounded border border-current/20"><div className={cx(b, "absolute bottom-1 right-1 h-3 w-10 rounded-full")} /></div>,
   };
   return <div className="h-12 w-full text-neutral-700 dark:text-neutral-300">{map[s] ?? map.center}</div>;
@@ -1487,6 +1516,56 @@ function ProductsBlock({ b, dark }: { b: Block; dark: boolean }) {
   return <div><Head b={b} center={b.align === "center"} /><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{list.map((p) => tile(p))}</div><div className="mt-8 text-center"><Btn b={b} dark={dark} /></div></div>;
 }
 
+function ContactBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const t = useW();
+  const { supabase, user } = useContent();
+  const [f, setF] = useState({ name: "", email: user?.email ?? "", phone: "", message: "" });
+  const [state, setState] = useState<"" | "busy" | "sent" | "error">("");
+  const send = async () => {
+    if (!f.name.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim()) || f.message.trim().length < 3) return setState("error");
+    setState("busy");
+    // Kept in the app's messages when it has them (Gestion), and always sent to the manager by email and notification.
+    if (supabase) await supabase.from("contact_messages").insert({ name: f.name.trim(), email: f.email.trim(), message: f.message.trim() }).then(() => undefined, () => undefined);
+    const ok = await notify("contact.new", { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), message: f.message.trim() }, supabase);
+    setState(ok ? "sent" : "error");
+  };
+  const fld = cx("w-full rounded-xl border px-4 py-3 text-base", dark ? "border-white/25 bg-white/10 text-white placeholder:text-white/60" : "border-black/10 bg-white text-neutral-900 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100");
+  const form =
+    state === "sent" ? (
+      <p className={cx("rounded-3xl p-6 text-center text-lg font-medium", card(dark))}>✓ {t("sent")}</p>
+    ) : (
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input className={fld} autoComplete="name" placeholder={t("yourName")} aria-label={t("yourName")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <input className={fld} type="email" inputMode="email" autoComplete="email" placeholder={t("yourEmail")} aria-label={t("yourEmail")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        </div>
+        <input className={fld} type="tel" autoComplete="tel" placeholder={t("yourPhone")} aria-label={t("yourPhone")} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        <textarea className={fld + " min-h-32"} placeholder={t("yourMessage")} aria-label={t("yourMessage")} maxLength={2000} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
+        {state === "error" && <p className="text-sm text-red-600">{t("formError")}</p>}
+        <button type="submit" disabled={state === "busy"} className={cx(btnCls(dark), "w-full sm:w-auto disabled:opacity-60")}>{t("sendMsg")}</button>
+      </form>
+    );
+  if (b.layout === "simple") return <div className="mx-auto max-w-2xl"><Head b={b} center />{form}</div>;
+  return <ContactSplit b={b} form={form} />;
+}
+function ContactSplit({ b, form }: { b: Block; form: ReactNode }) {
+  const c = useContactInfo();
+  return (
+    <div className="grid gap-10 md:grid-cols-5">
+      <div className="space-y-4 md:col-span-2">
+        {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
+        {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+        <ul className="space-y-2">
+          {c.phone && <li><a href={c.phoneHref} className="font-medium underline-offset-4 hover:underline">☎ {c.phone}</a></li>}
+          {c.email && <li><a href={c.emailHref} className="font-medium underline-offset-4 hover:underline">✉ {c.email}</a></li>}
+          {c.address && <li className="opacity-80">⌂ {c.address}</li>}
+        </ul>
+      </div>
+      <div className="md:col-span-3">{form}</div>
+    </div>
+  );
+}
+
 /** A button fixed at the bottom of the screen on this page (booking, WhatsApp…). */
 function FloatButton({ b }: { b: Block }) {
   const wa = b.layout === "whatsapp";
@@ -1501,7 +1580,7 @@ function FloatButton({ b }: { b: Block }) {
 
 const VIEWS: Record<BlockType, (p: { b: Block; dark: boolean }) => ReactNode> = {
   text: TextBlock, services: ServicesBlock, categories: CategoriesBlock, reviews: ReviewsBlock, dates: DatesBlock, promo: PromoBlock, cta: CtaBlock, faq: FaqBlock, video: VideoBlock, partner: PartnerBlock, embed: EmbedBlock,
-  gallery: GalleryBlock, map: MapBlock, stats: StatsBlock, newsletter: NewsletterBlock, quiz: QuizBlock, team: TeamBlock, steps: StepsBlock, pricing: PricingBlock, posts: PostsBlock, products: ProductsBlock, float: () => null,
+  gallery: GalleryBlock, map: MapBlock, stats: StatsBlock, newsletter: NewsletterBlock, quiz: QuizBlock, team: TeamBlock, steps: StepsBlock, pricing: PricingBlock, posts: PostsBlock, products: ProductsBlock, float: () => null, contact: ContactBlock,
 };
 const FULL: Partial<Record<BlockType, string[]>> = { embed: ["full"] };
 
@@ -1516,11 +1595,7 @@ export function BlockView({ block, onEdit }: { block: Block; onEdit?: () => void
   const [empty, setEmpty] = useState(false);
   // Titles in the site's title font: the theme's, else the one of the page's main title (coherent with the design).
   const [titleFont, setTitleFont] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    if (getComputedStyle(document.documentElement).getPropertyValue("--font-title").trim()) return;
-    const h = document.querySelector("main h1");
-    if (h) setTitleFont(getComputedStyle(h).fontFamily);
-  }, []);
+  useEffect(() => setTitleFont(siteTitleFont()), []);
   useEffect(() => {
     // A brick with nothing to show (no data yet) leaves no empty space; the manager is told why in edit mode.
     const el = ref.current?.querySelector("section > div");
@@ -1636,13 +1711,20 @@ const TEMPLATES: { name: string; blocks: Partial<Block>[] }[] = [
     { type: "cta", layout: "big", title: "Envie de commencer ?", label: "Prendre rendez-vous", to: "/" },
   ] },
 ];
+/** Names of the ready-made sets (also used to start a whole new page). */
+export const TEMPLATE_NAMES = TEMPLATES.map((x) => x.name);
+/** The sections of a ready-made set, ready to save as a page's « <page>.sections » (order + bricks). */
+export function templatePlan(name: string): { order: string[]; custom: Record<string, Block> } {
+  const list = (TEMPLATES.find((x) => x.name === name)?.blocks ?? []).map((x) => ({ space: "m", ...x, id: newId() }) as Block);
+  return { order: list.map((b) => b.id), custom: Object.fromEntries(list.map((b) => [b.id, b])) };
+}
 const newId = () => "b" + Math.random().toString(36).slice(2, 9);
 
 /**
  * Adds or edits a brick: kind (new one), layout (recommended first, as small drawings), content linked to the site's
  * data, look (background, edge, spacing) and dates. onSave gets the brick and its dates.
  */
-export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: { open: boolean; block: Block | null; when?: When; onClose: () => void; onSave: (b: Block, w: When | undefined) => void; onSaveMany?: (list: Block[]) => void }) {
+export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, original }: { open: boolean; block: Block | null; when?: When; onClose: () => void; onSave: (b: Block, w: When | undefined) => void; onSaveMany?: (list: Block[]) => void; /** An original section of the page: its own design is the « D'origine » layout. */ original?: boolean }) {
   const t = useW();
   const { lang, get, save } = useContent();
   const models = (Array.isArray(get("blocks.models")) ? get("blocks.models") : []) as { name: string; block: Block }[];
@@ -1694,7 +1776,8 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: 
         </div>
       </Sheet>
     );
-  const def = CATALOG.find((c) => c.type === b.type)!;
+  const def0 = CATALOG.find((c) => c.type === b.type)!;
+  const def = original ? { ...def0, layouts: [{ id: "original", label: t("originalLayout"), styles: ["epure", "moderne", "chaleureux"] as Style[], sketch: "original" }, ...def0.layouts] } : def0;
   const reco = def.layouts.filter((l) => l.styles.includes(style));
   const shown = allLayouts || reco.length === def.layouts.length ? def.layouts : reco.length ? reco : def.layouts;
   const items = (main ? b.items : b.i18n?.[lang]?.items ?? b.items) ?? [];
@@ -1801,7 +1884,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: 
           {b.type === "map" && main && (
             <Label text={t("address")}><input className={field} autoComplete="street-address" value={b.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></Label>
           )}
-          {!["faq", "map", "newsletter", "gallery", "team", "stats"].includes(b.type) && (
+          {!["faq", "map", "newsletter", "gallery", "team", "stats", "contact"].includes(b.type) && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Label text={t("button")}><input className={field} value={tx("label")} onChange={(e) => setTx("label", e.target.value)} /></Label>
               {main && <Label text={t("link")}><input className={field} placeholder="/offrir" list="usin-pages" value={b.to ?? ""} onChange={(e) => set({ to: e.target.value })} /></Label>}
@@ -1811,7 +1894,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: 
           )}
         </section>
 
-        {main && (
+        {main && b.layout !== "original" && (
           <section className="space-y-3">
             <p className={h}>{t("look")}</p>
             <div className="flex flex-wrap gap-2">
@@ -1850,7 +1933,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: 
         <section className="space-y-2">
           <p className={h}>{t("preview")}</p>
           <div className="pointer-events-none max-h-[26rem] overflow-hidden rounded-2xl border border-black/10 dark:border-white/15">
-            <div className="origin-top-left scale-[0.6] [width:166.66%]"><BlockView block={b} /></div>
+            {b.layout === "original" ? <p className="p-6 text-center text-sm opacity-70">{t("originalHint")}</p> : <div className="origin-top-left scale-[0.6] [width:166.66%]"><BlockView block={b} /></div>}
           </div>
         </section>
 

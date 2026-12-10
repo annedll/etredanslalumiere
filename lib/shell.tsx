@@ -5,7 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, LayoutGrid, LogOut, Menu, Pencil, Settings, Shield, User, X } from "lucide-react";
 import { brand } from "./brand";
 import { LanguageSwitcher, useI18n } from "./i18n";
-import { StylePanel, useContent, useContact, getConsent, setConsent, usePreloadPages } from "./content";
+import { StylePanel, useContent, useContact, getConsent, setConsent, usePreloadPages, Sections } from "./content";
 import { Button, ButtonLink, Container, Skeleton, UiRoot, cn, toast, useBadge } from "./ui";
 import { ViewAsSwitch } from "./admin";
 import { TabBar, Sheet, type TabItem } from "./mobile";
@@ -20,6 +20,7 @@ const T: Record<string, Record<string, string>> = {
   fr: {
     signout: "Se déconnecter",
     more: "Plus", menu: "Menu", account: "Mon compte", signin: "Connexion", admin: "Administration", manage: "Gestion", settings: "Réglages du site",
+    pages: "Pages", newPage: "Nouvelle page", pageTitle: "Titre de la page", pageAddress: "Adresse de la page", pageDesc: "Description pour Google (facultatif)", emptyPage: "Page vide", inMenu: "Dans le menu", createPage: "Créer la page", pageNeedTitle: "Donnez un titre à la page.", pageTaken: "Cette adresse est déjà utilisée : choisissez-en une autre.", pageDelAsk: "Supprimer la page « {x} » et ses sections ?", delete: "Supprimer",
     menuEdit: "Menu", menuHint: "L'ordre du menu : les premiers sont dans la barre, les suivants sous « Plus ». Un onglet masqué reste accessible par son adresse.", shown: "Affiché", hidden: "Masqué", save: "Enregistrer", cancel: "Annuler", ann: "Bandeau", annTitle: "Bandeau d'annonce", annOn: "Afficher le bandeau", annText: "Texte", annLink: "Lien au clic (facultatif)", annLinkHint: "Une page du site (ex. /agenda) ou une adresse complète (https://…), qui s'ouvre alors dans un nouvel onglet.", annTone: "Couleur", annDates: "Seulement entre deux dates", annFrom: "Du", annTo: "Au", annAdd: "+ Ajouter un bandeau d'annonce",
     edit: "Modifier la page", stopEdit: "Quitter l'édition", editing: "Mode édition : touchez un texte ou une image pour le modifier.", cookies: "Gérer les cookies",
     cookieText: "Nous utilisons des cookies de mesure d'audience anonymes pour améliorer le site.", accept: "Accepter", refuse: "Refuser", privacy: "En savoir plus",
@@ -29,6 +30,7 @@ const T: Record<string, Record<string, string>> = {
   en: {
     signout: "Sign out",
     more: "More", menu: "Menu", account: "My account", signin: "Sign in", admin: "Administration", manage: "Management", settings: "Site settings",
+    pages: "Pages", newPage: "New page", pageTitle: "Page title", pageAddress: "Page address", pageDesc: "Description for Google (optional)", emptyPage: "Empty page", inMenu: "In the menu", createPage: "Create the page", pageNeedTitle: "Give the page a title.", pageTaken: "This address is already used: choose another one.", pageDelAsk: "Delete the page « {x} » and its sections?", delete: "Delete",
     menuEdit: "Menu", menuHint: "Menu order: the first ones are in the bar, the next ones under « More ». A hidden tab stays reachable by its address.", shown: "Shown", hidden: "Hidden", save: "Save", cancel: "Cancel", ann: "Banner", annTitle: "Announcement banner", annOn: "Show the banner", annText: "Text", annLink: "Link on click (optional)", annLinkHint: "A page of the site (e.g. /agenda) or a full address (https://…), which then opens in a new tab.", annTone: "Color", annDates: "Only between two dates", annFrom: "From", annTo: "To", annAdd: "+ Add an announcement banner",
     edit: "Edit the page", stopEdit: "Stop editing", editing: "Edit mode: tap a text or an image to change it.", cookies: "Manage cookies",
     cookieText: "We use anonymous audience measurement cookies to improve the site.", accept: "Accept", refuse: "Decline", privacy: "Learn more",
@@ -38,6 +40,7 @@ const T: Record<string, Record<string, string>> = {
   nl: {
     signout: "Afmelden",
     more: "Meer", menu: "Menu", account: "Mijn account", signin: "Inloggen", admin: "Beheer", manage: "Beheer", settings: "Instellingen van de site",
+    pages: "Pagina's", newPage: "Nieuwe pagina", pageTitle: "Titel van de pagina", pageAddress: "Adres van de pagina", pageDesc: "Beschrijving voor Google (optioneel)", emptyPage: "Lege pagina", inMenu: "In het menu", createPage: "Pagina aanmaken", pageNeedTitle: "Geef de pagina een titel.", pageTaken: "Dit adres wordt al gebruikt: kies een ander.", pageDelAsk: "De pagina « {x} » en haar secties verwijderen?", delete: "Verwijderen",
     menuEdit: "Menu", menuHint: "Volgorde van het menu: de eerste staan in de balk, de volgende onder « Meer ». Een verborgen tab blijft bereikbaar via zijn adres.", shown: "Zichtbaar", hidden: "Verborgen", save: "Opslaan", cancel: "Annuleren", ann: "Banner", annTitle: "Aankondigingsbanner", annOn: "Banner tonen", annText: "Tekst", annLink: "Link bij klik (optioneel)", annLinkHint: "Een pagina van de site (bv. /agenda) of een volledig adres (https://…), dat dan in een nieuw tabblad opent.", annTone: "Kleur", annDates: "Alleen tussen twee data", annFrom: "Van", annTo: "Tot", annAdd: "+ Aankondigingsbanner toevoegen",
     edit: "Pagina bewerken", stopEdit: "Bewerken stoppen", editing: "Bewerkingsmodus: tik op een tekst of afbeelding om ze te wijzigen.", cookies: "Cookies beheren",
     cookieText: "We gebruiken anonieme cookies voor bezoekersstatistieken om de site te verbeteren.", accept: "Aanvaarden", refuse: "Weigeren", privacy: "Meer weten",
@@ -441,11 +444,12 @@ function EditBar({ nav }: { nav: NavItem[] }) {
   const { editMode, setEditMode, lang } = useContent();
   const [style, setStyle] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [pages, setPages] = useState(false);
   if (!editMode) return null;
   return (
-    <div className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.25rem)] z-30 mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-4 py-2 text-sm text-white shadow-lg md:top-[5.25rem]">
-      <span className="min-w-0 truncate">✎ {tr("editing")}</span>
-      <div className="flex shrink-0 items-center gap-1.5">
+    <div className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.25rem)] z-30 mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-3 py-2 text-sm text-white shadow-lg md:top-[5.25rem] md:px-4">
+      <span className="hidden min-w-0 truncate lg:inline">✎ {tr("editing")}</span>
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 overflow-x-auto lg:flex-none lg:justify-end [&>button]:shrink-0">
         <button type="button" onClick={() => setStyle(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22Z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="10.5" r="1" /></svg>
           {lang === "fr" ? "Style" : lang === "nl" ? "Stijl" : "Style"}
@@ -455,12 +459,16 @@ function EditBar({ nav }: { nav: NavItem[] }) {
             <Menu className="size-4" /> {tr("menuEdit")}
           </button>
         )}
+        <button type="button" onClick={() => setPages(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
+          + {tr("pages")}
+        </button>
         <button type="button" onClick={() => setEditMode(false)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
-          <X className="size-4" /> {tr("stopEdit")}
+          <X className="size-4" /><span className="sr-only sm:not-sr-only">{tr("stopEdit")}</span>
         </button>
       </div>
       <StylePanel open={style} onClose={() => setStyle(false)} />
       <MenuEditor open={menu} onClose={() => setMenu(false)} nav={nav} />
+      <PagesEditor open={pages} onClose={() => setPages(false)} nav={nav} />
     </div>
   );
 }
@@ -639,7 +647,108 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 /** Page for an unknown address: <Route path="*" element={<NotFound />} />. */
+// ------------------------------------------------------------------ pages created from the site (edit mode → « Pages »)
+
+export type SitePage = { slug: string; title: string; description?: string; menu?: boolean };
+const RESERVED = /^(admin|gestion|compte|connexion|inscription|login|auth|api|assets|paiement|panier|commande|reset|mot-de-passe|sw\.js|robots\.txt|sitemap\.xml)$/;
+const slugify = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+function useSitePages(): SitePage[] {
+  const { get } = useContent();
+  const v = get("pages.custom");
+  return Array.isArray(v) ? (v as SitePage[]).filter((p) => p && p.slug && p.title) : [];
+}
+/** A page created by the manager: its title, then its sections (bricks), all editable in edit mode. */
+function SitePageView({ page }: { page: SitePage }) {
+  useSeo({ title: page.title, description: page.description || undefined });
+  // The site's title font, as on its other pages (remembered by the bricks).
+  const [titleFont, setTitleFont] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    try {
+      setTitleFont(localStorage.getItem("usin:titleFont") ?? undefined);
+    } catch {
+      /* private mode */
+    }
+  }, []);
+  return (
+    <>
+      <Container className="pb-2 pt-10 sm:pt-14">
+        <h1 className="text-4xl font-semibold leading-tight text-neutral-900 sm:text-5xl dark:text-neutral-100" style={{ fontFamily: `var(--font-title, ${titleFont ?? "inherit"})` }}>{page.title}</h1>
+        {page.description && <p className="mt-4 max-w-3xl text-lg text-neutral-700 dark:text-neutral-300">{page.description}</p>}
+      </Container>
+      <Sections k={`page.${page.slug}.sections`} items={[]} />
+    </>
+  );
+}
+function PagesEditor({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: NavItem[] }) {
+  const tr = useT();
+  const { save, get } = useContent();
+  const navigate = useNavigate();
+  const pages = useSitePages();
+  const [names, setNames] = useState<string[]>([]);
+  const [d, setD] = useState({ title: "", slug: "", description: "", menu: true, model: "" });
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (open) void import("./blocks").then((m) => setNames(m.TEMPLATE_NAMES)).catch(() => setNames([]));
+  }, [open]);
+  const f = "w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-neutral-900 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100";
+  const create = async () => {
+    const slug = slugify(d.slug || d.title);
+    if (!d.title.trim() || !slug) return setErr(tr("pageNeedTitle"));
+    if (RESERVED.test(slug) || nav.some((n) => n.to === "/" + slug) || pages.some((p) => p.slug === slug)) return setErr(tr("pageTaken"));
+    if (d.model) {
+      const m = await import("./blocks");
+      await save(`page.${slug}.sections`, m.templatePlan(d.model), { translated: false });
+    }
+    await save("pages.custom", [...pages, { slug, title: d.title.trim(), description: d.description.trim() || undefined, menu: d.menu }], { translated: false });
+    setD({ title: "", slug: "", description: "", menu: true, model: "" });
+    setErr("");
+    onClose();
+    navigate("/" + slug);
+  };
+  const update = (slug: string, patch: Partial<SitePage>) => save("pages.custom", pages.map((p) => (p.slug === slug ? { ...p, ...patch } : p)), { translated: false });
+  return (
+    <Sheet open={open} onClose={onClose} title={tr("pages")}>
+      <div className="space-y-5 pb-2">
+        {pages.length > 0 && (
+          <div className="space-y-2">
+            {pages.map((p) => (
+              <div key={p.slug} className="flex flex-wrap items-center gap-2 rounded-2xl border border-black/10 p-2 dark:border-white/15">
+                <Link to={"/" + p.slug} onClick={onClose} className="min-w-0 flex-1 truncate text-sm font-medium underline-offset-4 hover:underline">{p.title} <span className="text-xs opacity-50">/{p.slug}</span></Link>
+                <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={Boolean(p.menu)} onChange={(e) => update(p.slug, { menu: e.target.checked })} /> {tr("inMenu")}</label>
+                <button type="button" className="rounded-full border border-black/10 px-2.5 py-1 text-sm text-red-600 dark:border-white/15" onClick={async () => {
+                  if (!window.confirm(tr("pageDelAsk").replace("{x}", p.title))) return;
+                  await save("pages.custom", pages.filter((x) => x.slug !== p.slug), { translated: false });
+                  if (get(`page.${p.slug}.sections`)) await save(`page.${p.slug}.sections`, null, { translated: false });
+                }}>{tr("delete")}</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="space-y-3 rounded-2xl border-2 border-dashed border-[var(--brand)]/40 p-3">
+          <p className="text-sm font-semibold">{tr("newPage")}</p>
+          <input className={f} placeholder={tr("pageTitle")} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value, slug: d.slug && d.slug !== slugify(d.title) ? d.slug : slugify(e.target.value) })} />
+          <label className="block space-y-1 text-sm"><span className="text-xs opacity-70">{tr("pageAddress")}</span><span className="flex items-center gap-1"><span className="opacity-60">/</span><input className={f} value={d.slug} onChange={(e) => setD({ ...d, slug: slugify(e.target.value) })} /></span></label>
+          <textarea className={f + " min-h-20"} placeholder={tr("pageDesc")} maxLength={300} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} />
+          <div className="flex flex-wrap gap-1.5">
+            {["", ...names].map((n) => <button key={n || "empty"} type="button" onClick={() => setD({ ...d, model: n })} className={cn("min-h-10 rounded-full border px-3 text-sm", d.model === n ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-black/10 dark:border-white/15")}>{n || tr("emptyPage")}</button>)}
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.menu} onChange={(e) => setD({ ...d, menu: e.target.checked })} /> {tr("inMenu")}</label>
+          {err && <p className="text-sm text-red-600">{err}</p>}
+          <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={() => void create()}>{tr("createPage")}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
 export function NotFound() {
+  const tr = useT();
+  const { pathname } = useLocation();
+  const page = useSitePages().find((p) => "/" + p.slug === pathname.replace(/\/$/, ""));
+  if (page) return <SitePageView page={page} />;
+  return <NotFoundView />;
+}
+function NotFoundView() {
   const tr = useT();
   useSeo({ title: tr("notFound"), noindex: true });
   return (
@@ -715,8 +824,10 @@ export function SiteShell({
   const tr = useT();
   const { pathname } = useLocation();
   const { supabase, get, editMode } = useContent();
-  const allNav = nav;
-  nav = applyMenu(nav, get("nav.menu") as MenuPlan | undefined);
+  // Pages created from the site go into the menu when asked (then ordered like the others).
+  const sitePages = useSitePages();
+  const allNav = [...nav, ...sitePages.filter((p) => p.menu && !nav.some((n) => n.to === "/" + p.slug)).map((p) => ({ to: "/" + p.slug, label: p.title }))];
+  nav = applyMenu(allNav, get("nav.menu") as MenuPlan | undefined);
   const ann = useAnnounce(announceLink);
   const [annEdit, setAnnEdit] = useState(false);
   const strip = annShown(ann) || editMode || Boolean(banner);

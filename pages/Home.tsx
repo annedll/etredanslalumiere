@@ -73,7 +73,7 @@ export function HomeModern() {
       </section>
           </>
         ) },
-        { id: "benefits", label: "Bienfaits", node: (
+        { id: "benefits", label: "Bienfaits", block: { type: "steps", layout: "line", title: g("home.benefits.title"), items: (Array.isArray(g("home.benefits")) ? g("home.benefits") : []).map((x: string) => ({ name: x })) }, node: (
           <>
       <Section tone="white" id="bienfaits" bg="home.benefits.bg">
         <Container className="space-y-10">
@@ -93,7 +93,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "energy", label: "Les soins énergétiques", node: (
+        { id: "energy", label: "Les soins énergétiques", block: { type: "text", layout: "split", title: g("home.intro.title"), text: g("home.intro.body"), label: t("nav.care"), to: "/soins" }, node: (
           <>
       <Section tone="tint" bg="home.energy.bg">
         <Container className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
@@ -114,7 +114,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "offers", label: "Offres", node: (
+        { id: "offers", label: "Offres", block: { type: "services", layout: "cards", title: g("home.offersTitle"), ids: shown.map((o: any) => o.id), limit: 6 }, node: (
           <>
       <Section bg="home.offers.bg">
         <Container className="space-y-10">
@@ -129,7 +129,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "agenda", label: "Prochaines dates", node: (
+        { id: "agenda", label: "Prochaines dates", block: { type: "dates", layout: "list", title: g("home.agendaTitle"), limit: 4, label: t("home.allDates"), to: "/agenda" }, node: (
           <>
       <Section tone="white" bg="home.agenda.bg">
         <Container className="space-y-8">
@@ -142,7 +142,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "reviews", label: "Avis", node: (isConfigured && (
+        { id: "reviews", label: "Avis", block: { type: "reviews", layout: "cards", title: g("home.reviewsTitle"), label: t("nav.reviews") || "Avis", to: "/avis" }, node: (isConfigured && (
         <Section tone="tint" bg="home.reviews.bg">
           <Container className="space-y-8">
             <Reveal><Editable settingKey="home.reviewsTitle" as="h2" className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 text-center" /></Reveal>
@@ -150,7 +150,7 @@ export function HomeModern() {
           </Container>
         </Section>
       )) || null },
-        { id: "blog", label: "Blog", node: (
+        { id: "blog", label: "Blog", block: { type: "posts", layout: "cards", title: g("home.postsTitle"), limit: 3 }, node: (
           <>
       <Section bg="home.blog.bg">
         <Container className="space-y-8">
@@ -178,7 +178,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "zone", label: "Zone et accès", node: (
+        { id: "zone", label: "Zone et accès", block: { type: "map", layout: "side", title: g("home.zoneTitle"), url: fullAddress, text: g("home.zone") }, node: (
           <>
       <Section tone="white" bg="home.zone.bg">
         <Container className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
@@ -200,7 +200,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "faq", label: "Questions fréquentes", node: (
+        { id: "faq", label: "Questions fréquentes", block: { type: "faq", layout: "accordion", title: g("home.faqTitle"), items: faq.map((f) => ({ q: f.q, a: f.a })) }, node: (
           <>
       <Section tone="tint" bg="home.faq.bg">
         <Container className="max-w-3xl space-y-8">
@@ -222,7 +222,7 @@ export function HomeModern() {
       </Section>
           </>
         ) },
-        { id: "cta", label: "Appel final", node: (
+        { id: "cta", label: "Appel final", block: { type: "cta", layout: "big", title: g("home.cta.title"), text: g("home.cta.body"), label: t("nav.book"), to: "/rendez-vous" }, node: (
           <>
       <section className="relative overflow-hidden [clip-path:inset(0)] py-16 sm:py-24">
         <Container>

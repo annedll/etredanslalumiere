@@ -194,7 +194,7 @@ function OffersByKind({ kinds, titleKey, introKey, extra }: { kinds: string[]; t
       k={page + ".sections"}
       items={[
         { id: "head", label: "Haut de page", fixed: true, node: <Container><Header titleKey={titleKey} introKey={introKey} />{extra}</Container> },
-        { id: "list", label: "Liste des offres", node: <Container><ShowcaseList k={page + ".list"} categories={kinds} fallback={q.loading ? <Loading /> : <Grid items={q.data.filter((o) => kinds.includes(o.kind))} />} /></Container> },
+        { id: "list", label: "Liste des offres", block: { type: "services", layout: "cards", category: kinds.join(","), limit: 60 }, node: <Container><ShowcaseList k={page + ".list"} categories={kinds} fallback={q.loading ? <Loading /> : <Grid items={q.data.filter((o) => kinds.includes(o.kind))} />} /></Container> },
       ]}
     />
   );
