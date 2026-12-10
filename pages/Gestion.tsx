@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { giftSections } from "../lib/gift";
 import { AdminConsole, VisitStats, CalendarSync, ReplyButton, Mailbox, useMailUnread } from "../lib/admin";
 import { setBadge, useBadge } from "../lib/ui";
 import { CalendarDays, PhoneCall, Mail, Quote, Euro, Settings, Phone, Users, ShoppingBag, Newspaper, Star, LayoutDashboard, Ticket, Check, Inbox } from "lucide-react";
@@ -8,16 +9,14 @@ import { ReviewsAdmin, NewsletterAdmin } from "../lib/engage";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate, withTimeout } from "../lib/data";
 import { Badge, Button, ButtonLink, Card, Container, EmptyState, Field, Input, Select, Skeleton, Tabs, cn, toast } from "../components/ui";
-import { PaidBar, Schedule, nextDue, isLate, fmtDay } from "../components/Installments";
 import { phoneHref } from "../components/Layout";
-import { AgendaBoard } from "../components/AgendaBoard";
+import { BookingAgenda, BookingList } from "../lib/booking";
 
 const q = async (p: any) => { try { const r: any = await withTimeout(p); return r?.data || []; } catch { return []; } };
 const STATUS: [string, string][] = [["new", "Nouveau"], ["confirmed", "Confirmé"], ["done", "Terminé"], ["cancelled", "Annulé"]];
 const title = "text-lg font-semibold text-neutral-900 dark:text-neutral-100";
 const muted = "text-sm text-neutral-600 dark:text-neutral-400";
 
-import { giftSections } from "../lib/gift";
 function Contact({ phone, email }: { phone?: string; email?: string }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -32,14 +31,19 @@ function Dashboard({ go }: { go: (t: string) => void }) {
   const load = async () => {
     const now = new Date();
     const month = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-    const [apt, msgs, tes, pay, ses, regs] = await Promise.all([
-      q(supabase.from("appointments").select("*, offering:offerings(title), slot:availability_slots(starts_at)").in("status", ["new", "confirmed"]).limit(200)),
+    const [bk, msgs, tes, pay, slots, open, regs] = await Promise.all([
+      q(supabase.from("usin_bookings").select("*, service:usin_services(title, kind), slot:usin_slots(starts_at)").in("status", ["confirmed", "partial", "paid"]).limit(300)),
       q(supabase.from("contact_messages").select("*").eq("handled", false).order("created_at", { ascending: false }).limit(20)),
-      q(supabase.from("testimonials").select("*").eq("status", "pending").order("created_at", { ascending: false }).limit(20)),
+      Promise.resolve([]),
       q(supabase.from("stripe_payments").select("amount,created_at").gte("created_at", month)),
-      q(supabase.from("sessions").select("*, offering:offerings(title)").gte("starts_at", now.toISOString()).neq("status", "cancelled").order("starts_at").limit(5)),
-      q(supabase.from("registrations").select("id").gte("created_at", month)),
+      q(supabase.from("usin_slots").select("*, offering:usin_services(title, kind)").not("service_id", "is", null).gte("starts_at", now.toISOString()).neq("status", "cancelled").order("starts_at").limit(20)),
+      q(supabase.rpc("usin_open_slots", { p_from: now.toISOString(), p_to: new Date(Date.now() + 400 * 864e5).toISOString(), p_service: null })),
+      q(supabase.from("usin_bookings").select("id").eq("kind", "slot").gte("created_at", month)),
     ]);
+    // Rendez-vous individuels et demandes de rappel (bloc Réservation), présentés comme avant.
+    const apt = bk.filter((b: any) => b.kind === "callback" || b.service?.kind === "appointment").map((b: any) => ({ ...b, offering: b.service, type: b.kind, status: b.status === "confirmed" ? "new" : b.status }));
+    const left = new Map(open.map((o: any) => [o.id, Number(o.places_left)]));
+    const ses = slots.filter((x: any) => x.offering?.kind === "session").slice(0, 5).map((x: any) => ({ ...x, seats_taken: Math.max(0, x.capacity - (left.get(x.id) ?? x.capacity)) }));
     const today = now.toDateString();
     const withSlot = apt.filter((a: any) => a.slot?.starts_at && new Date(a.slot.starts_at) >= new Date(now.toDateString())).sort((a: any, b: any) => a.slot.starts_at.localeCompare(b.slot.starts_at));
     setD({
@@ -55,7 +59,7 @@ function Dashboard({ go }: { go: (t: string) => void }) {
   if (!d) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
   const kpi: [string, string, any, string][] = [
     ["Rendez-vous aujourd'hui", String(d.today.length), CalendarDays, "agenda"],
-    ["Demandes de rappel", String(d.callbacks.length), PhoneCall, "agenda"],
+    ["Demandes de rappel", String(d.callbacks.length), PhoneCall, "reservations"],
     ["Messages non traités", String(d.msgs.length), Mail, "messages"],
     ["Ventes du mois", money(d.revenue), Euro, "orders"],
   ];
@@ -108,29 +112,6 @@ function Dashboard({ go }: { go: (t: string) => void }) {
   );
 }
 
-function Agenda() {
-  const [rows, setRows] = useState<any[] | null>(null);
-  const load = async () => setRows(await q(supabase.from("appointments").select("*, offering:offerings(title), slot:availability_slots(starts_at)").in("status", ["new", "confirmed"]).order("created_at", { ascending: false }).limit(100)));
-  useEffect(() => { load(); }, []);
-  const setStatus = async (a: any, s: string) => {
-    await supabase.from("appointments").update({ status: s }).eq("id", a.id);
-    if (s === "cancelled" && a.slot_id) await supabase.from("availability_slots").update({ is_booked: false }).eq("id", a.slot_id);
-    load();
-  };
-  if (!rows) return <Skeleton className="h-40" />;
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={title}>Rendez-vous et rappels en cours</h2><ButtonLink to="/admin?s=sessions" size="sm" variant="outline">Gérer les sessions et créneaux</ButtonLink></div>
-      {rows.length ? rows.map((a) => (
-        <Card key={a.id} className="p-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2"><Badge tone={a.type === "callback" ? "amber" : "brand"}>{a.type === "callback" ? "À rappeler" : a.slot ? fmtDate(a.slot.starts_at) : "Rendez-vous"}</Badge><Badge>{STATUS.find(([k]) => k === a.status)?.[1]}</Badge></div>
-          <div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{a.first_name} {a.last_name}</p><p className={muted}>{a.offering?.title}</p>{a.message && <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1 break-words">{a.message}</p>}</div>
-          <div className="flex flex-wrap items-center gap-2"><Contact phone={a.phone} email={a.email} /><Select value={a.status} onChange={(e) => setStatus(a, e.target.value)} className="!w-auto !h-10 text-sm" aria-label="Statut">{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
-        </Card>
-      )) : <EmptyState icon={<CalendarDays />} title="Aucun rendez-vous en cours" text="Ajoutez des créneaux pour que vos clientes puissent réserver." action={<ButtonLink to="/admin?s=slots">Créer des créneaux</ButtonLink>} />}
-    </div>
-  );
-}
 
 function Clients() {
   const [rows, setRows] = useState<any[] | null>(null);
@@ -208,83 +189,6 @@ function Messages() {
 }
 
 /** Registrations and their payments: what is in, what is left, who is late, and a payment received by hand. */
-function RegsAdmin() {
-  const [rows, setRows] = useState<any[] | null>(null);
-  const [filter, setFilter] = useState("open");
-  const [open, setOpen] = useState<string | null>(null);
-  const [add, setAdd] = useState<{ id: string; amount: string; method: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const load = async () => setRows(await q(supabase.from("registrations").select("*, session:sessions(starts_at, offering:offerings(title)), profile:profiles(first_name,last_name,email,phone), payments:registration_payments(id,label,amount_cents,method,status,paid_at)").neq("status", "pending").order("created_at", { ascending: false }).limit(200)));
-  useEffect(() => { load(); }, []);
-  if (!rows) return <Skeleton className="h-40" />;
-  const info = rows.map((r) => {
-    const total = r.total_cents ?? r.amount_cents ?? 0;
-    const paid = r.paid_cents ?? 0;
-    const next = r.status === "partial" ? nextDue({ total_cents: total, paid_cents: paid, plan: r.plan }) : null;
-    return { r, total, paid, next, late: Boolean(next && isLate(next.due)) };
-  });
-  const toCollect = info.filter((x) => x.r.status === "partial").reduce((s, x) => s + x.total - x.paid, 0);
-  const late = info.filter((x) => x.late);
-  const month = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-  const inMonth = rows.flatMap((r) => r.payments || []).filter((p: any) => p.status === "paid" && p.paid_at >= month).reduce((s: number, p: any) => s + p.amount_cents, 0);
-  const shown = info.filter((x) => filter === "all" ? true : filter === "late" ? x.late : filter === "open" ? x.r.status === "partial" : x.r.status === "paid");
-  const save = async () => {
-    if (!add) return;
-    const cents = Math.round(Number(add.amount.replace(",", ".")) * 100);
-    setBusy(true);
-    const { error } = await supabase.rpc("admin_add_payment", { p_registration_id: add.id, p_amount_cents: cents, p_method: add.method });
-    setBusy(false);
-    if (error) { toast(/invalid amount/.test(error.message) ? "Montant invalide (au plus le reste à payer)." : "Enregistrement impossible, réessayez.", "error"); return; }
-    toast("Paiement enregistré."); setAdd(null); load();
-  };
-  const tone = (x: any) => x.r.status === "paid" ? "green" : x.late ? "red" : x.r.status === "partial" ? "amber" : "neutral";
-  const label = (x: any) => x.r.status === "paid" ? "Payée" : x.r.status === "partial" ? (x.late ? "En retard" : "Payée en partie") : x.r.status === "cancelled" ? "Annulée" : x.r.status === "refunded" ? "Remboursée" : x.r.status;
-  return (
-    <section className="space-y-4">
-      <h2 className={title}>Inscriptions et paiements</h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className={muted}>Encaissé ce mois-ci</p><p className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{money(inMonth)}</p></Card>
-        <Card className="p-4"><p className={muted}>Reste à encaisser</p><p className="text-2xl font-bold text-[var(--brand)]">{money(toCollect)}</p></Card>
-        <Card className={cn("p-4", late.length && "border-red-300 dark:border-red-900")}><p className={muted}>Échéances en retard</p><p className={cn("text-2xl font-bold", late.length ? "text-red-600" : "text-neutral-900 dark:text-neutral-100")}>{late.length}</p></Card>
-      </div>
-      <Tabs value={filter} onChange={setFilter} tabs={[{ id: "open", label: "À encaisser" }, { id: "late", label: `En retard (${late.length})` }, { id: "paid", label: "Soldées" }, { id: "all", label: "Toutes" }]} />
-      {shown.length ? shown.map((x) => (
-        <Card key={x.r.id} className="min-w-0 p-4 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-medium text-neutral-900 dark:text-neutral-100">{[x.r.profile?.first_name, x.r.profile?.last_name].filter(Boolean).join(" ") || x.r.profile?.email}</p>
-              <p className={cn(muted, "break-words")}>{x.r.session?.offering?.title}{x.r.session?.starts_at ? " · " + fmtDate(x.r.session.starts_at, "fr", { day: "numeric", month: "short", year: "numeric" }) : ""}</p>
-            </div>
-            <Badge tone={tone(x) as any}>{label(x)}</Badge>
-          </div>
-          {x.total > 0 && <PaidBar paid={x.paid} total={x.total} />}
-          {x.next && <p className={cn("text-sm", x.late ? "text-red-600" : "text-neutral-700 dark:text-neutral-300")}>Prochaine échéance : <b>{money(x.next.amount)}</b>{x.next.due ? ` · au plus tard le ${fmtDay(x.next.due)}` : ""}{x.late ? " · rappel envoyé par email" : ""}</p>}
-          <div className="flex flex-wrap gap-2">
-            {x.r.status === "partial" && <Button size="sm" onClick={() => setAdd({ id: x.r.id, amount: ((x.total - x.paid) / 100).toFixed(2).replace(".", ","), method: "transfer" })}><Euro className="h-4 w-4" />Noter un paiement reçu</Button>}
-            <Button size="sm" variant="ghost" onClick={() => setOpen(open === x.r.id ? null : x.r.id)}>{open === x.r.id ? "Masquer le détail" : "Détail des paiements"}</Button>
-            <Contact phone={x.r.profile?.phone} email={x.r.profile?.email} />
-          </div>
-          {add?.id === x.r.id && (
-            <div className="rounded-2xl border border-neutral-200 p-4 space-y-3 dark:border-neutral-800">
-              <p className="text-sm text-neutral-700 dark:text-neutral-300">Paiement reçu en dehors du site (le client le voit aussitôt dans son espace, les rappels s'adaptent).</p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Montant (€)"><Input inputMode="decimal" value={add?.amount ?? ""} onChange={(e) => { const v = e.target.value; setAdd((a) => a && { ...a, amount: v }); }} /></Field>
-                <Field label="Moyen"><Select value={add?.method ?? "transfer"} onChange={(e) => { const v = e.target.value; setAdd((a) => a && { ...a, method: v }); }}><option value="transfer">Virement</option><option value="cash">Espèces</option><option value="other">Autre</option></Select></Field>
-              </div>
-              <div className="flex flex-wrap gap-2"><Button size="sm" loading={busy} onClick={save}><Check className="h-4 w-4" />Enregistrer</Button><Button size="sm" variant="ghost" onClick={() => setAdd(null)}>Annuler</Button></div>
-            </div>
-          )}
-          {open === x.r.id && (
-            <div className="space-y-3">
-              {(x.r.plan || []).length > 0 && <Schedule total={x.total} plan={x.r.plan} paid={x.paid} firstLabel={(x.r.payments || []).find((p: any) => p.status === "paid")?.label || "Acompte"} />}
-              <ul className="space-y-1 text-sm">{(x.r.payments || []).filter((p: any) => p.status === "paid").map((p: any) => <li key={p.id} className="flex flex-wrap justify-between gap-x-3 text-neutral-700 dark:text-neutral-300"><span>{p.label} · {p.method === "card" ? "carte" : p.method === "cash" ? "espèces" : p.method === "transfer" ? "virement" : "autre"}{p.paid_at ? " · " + new Date(p.paid_at).toLocaleDateString("fr") : ""}</span><span className="font-medium">{money(p.amount_cents)}</span></li>)}</ul>
-            </div>
-          )}
-        </Card>
-      )) : <EmptyState icon={<Ticket />} title={filter === "late" ? "Aucune échéance en retard" : filter === "open" ? "Rien à encaisser" : "Aucune inscription"} />}
-    </section>
-  );
-}
 
 function Orders() {
   const [d, setD] = useState<any>(null);
@@ -295,7 +199,6 @@ function Orders() {
   const st = (s: string) => ({ paid: "Payée", pending: "En attente", cancelled: "Annulée", refunded: "Remboursée" } as any)[s] || s;
   return (
     <div className="space-y-6">
-      <RegsAdmin />
       <section className="space-y-3"><h2 className={title}>Commandes (e-books, packs)</h2>
         {d.o.length ? d.o.map((o: any) => <Card key={o.id} className="p-4 flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{o.item_type === "ebook" ? "E-book " + (o.ebook?.title || "") : o.item_type === "meditation_card" ? "Carnet de méditations" : "Pack de soins"}</p><p className={cn(muted, "break-all")}>{o.profile?.email}</p></div><div className="flex gap-2"><Badge tone={o.status === "paid" ? "green" : "amber"}>{st(o.status)}</Badge><span className="font-semibold text-[var(--brand)]">{money(o.amount_cents)}</span></div></Card>) : <EmptyState icon={<ShoppingBag />} title="Aucune commande" />}
       </section>
@@ -339,7 +242,8 @@ function GestionConsole() {
   const go = (id: string) => navigate("/gestion?s=" + id, { replace: true });
   const sections = [
     { id: "dash", label: "Tableau de bord", icon: <LayoutDashboard />, element: <div className="space-y-6"><VisitStats /><Dashboard go={go} /></div> },
-    { id: "agenda", label: "Agenda", icon: <CalendarDays />, element: <div className="space-y-6"><AgendaBoard /><Agenda /><CalendarSync /></div> },
+    { id: "agenda", label: "Agenda", icon: <CalendarDays />, element: <div className="space-y-6"><BookingAgenda /><CalendarSync /></div> },
+    { id: "reservations", label: "Réservations", icon: <Ticket />, element: <BookingList /> },
     { id: "clients", label: "Clients", icon: <Users />, element: <Clients /> },
     { id: "messages", label: "Messages", icon: <Mail />, element: <Messages />, badge: messages },
     { id: "mailbox", label: "Boîte mail", icon: <Inbox />, element: <Mailbox />, badge: mails },

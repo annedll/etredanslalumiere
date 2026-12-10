@@ -1,0 +1,1428 @@
+// Injected by Usin (booking block: services and prices, slots and sessions, online booking, payment in one or several
+// times, the customer's bookings, the manager's agenda). Do not edit. Its tables (usin_*) are installed by Usin.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
+import { useContent, useData, invalidate, useContact } from "./content";
+import { AgendaCalendar, CrudTable, WeeklyPlanner, SectionTitle, type AdminSection, type CalendarEvent } from "./admin";
+import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
+import { notify, scheduleReminder } from "./notify";
+import { AddToCalendar, scheduleReviewRequest, WaitlistButton, releaseWaitlist } from "./engage";
+import { useParams } from "react-router-dom";
+import { startCheckout } from "./payments";
+import { GiftCodeField } from "./gift";
+
+// ------------------------------------------------------------------ texts
+
+const T: Record<string, Record<string, string>> = {
+  fr: {
+    service: "Prestation", price: "Formule", mode: "Comment", place: "Où", slot: "Quand", you: "Vos coordonnées", pay: "Paiement",
+    onsite: "Sur place", online: "En ligne (visio)", home: "À domicile", distance: "À distance", tabSlot: "Choisir un créneau", tabCallback: "Être rappelé(e)", callbackHint: "Laissez vos coordonnées : nous vous rappelons pour fixer le moment ensemble.", callbackSend: "Demander à être rappelé(e)", callbackDone: "Demande envoyée : nous vous rappelons très vite.", more: "En savoir plus", nextDates: "Prochaines dates", noDates: "Pas de date prévue pour le moment.", notifyDates: "Me prévenir des prochaines dates", prices: "Tarifs", with: "avec", min: "min", from: "à partir de",
+    firstName: "Prénom", lastName: "Nom", email: "Email", phone: "Téléphone", message: "Message (facultatif)",
+    payOnsite: "Je paie sur place", payFull: "Je paie en ligne maintenant", paySplit: "Je paie en plusieurs fois",
+    today: "aujourd'hui", then: "puis", deposit: "Acompte", first: "Premier versement", due: "Échéance", before: "au plus tard le",
+    book: "Réserver", bookPay: "Réserver et payer", noSlot: "Aucun créneau disponible pour le moment.", contact: "Nous contacter",
+    pickSlot: "Choisissez un créneau.", taken: "Ce créneau vient d'être pris : choisissez-en un autre.", error: "Une erreur est survenue, réessayez.",
+    required: "Champ obligatoire", badEmail: "Email invalide", placesLeft: "{n} place(s) restante(s)", full: "Complet",
+    done: "C'est réservé !", doneText: "Un email de confirmation vous a été envoyé.", doneOnsite: "Le paiement se fait sur place.", home2: "Retour à l'accueil",
+    mine: "Mes réservations", none: "Aucune réservation pour le moment.", upcoming: "À venir", past: "Passées",
+    paid: "Payé", of: "sur", rest: "Reste à payer", payNext: "Payer l'échéance", payAll: "Tout régler", cancel: "Annuler la réservation",
+    cancelAsk: "Annuler cette réservation ?", cancelled: "Réservation annulée", tooLate: "Il est trop tard pour annuler en ligne : contactez-nous.",
+    s_pending: "Paiement en attente", s_confirmed: "Confirmée", s_partial: "Paiement en cours", s_paid: "Payée", s_done: "Terminée", s_cancelled: "Annulée",
+    late: "En retard", session: "Groupe", appointment: "Rendez-vous",
+    giftPaid: "Payé avec la carte cadeau", giftRefused: "Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée).", payGift: "Payer avec une carte cadeau", useGift: "Utiliser sur cette réservation",
+  },
+  en: {
+    service: "Service", price: "Option", mode: "How", place: "Where", slot: "When", you: "Your details", pay: "Payment",
+    onsite: "In person", online: "Online (video)", home: "At home", distance: "Remote", tabSlot: "Choose a slot", tabCallback: "Call me back", callbackHint: "Leave your details: we call you back to set a time together.", callbackSend: "Ask to be called back", callbackDone: "Request sent: we will call you back very soon.", more: "Learn more", nextDates: "Next dates", noDates: "No date planned yet.", notifyDates: "Tell me about the next dates", prices: "Prices", with: "with", min: "min", from: "from",
+    firstName: "First name", lastName: "Last name", email: "Email", phone: "Phone", message: "Message (optional)",
+    payOnsite: "I pay on site", payFull: "I pay online now", paySplit: "I pay in several instalments",
+    today: "today", then: "then", deposit: "Deposit", first: "First payment", due: "Instalment", before: "by",
+    book: "Book", bookPay: "Book and pay", noSlot: "No slot available at the moment.", contact: "Contact us",
+    pickSlot: "Choose a slot.", taken: "This slot was just taken: choose another one.", error: "Something went wrong, try again.",
+    required: "Required", badEmail: "Invalid email", placesLeft: "{n} place(s) left", full: "Full",
+    done: "You're booked!", doneText: "A confirmation email has been sent to you.", doneOnsite: "Payment is made on site.", home2: "Back to home",
+    mine: "My bookings", none: "No booking yet.", upcoming: "Upcoming", past: "Past",
+    paid: "Paid", of: "of", rest: "Left to pay", payNext: "Pay the instalment", payAll: "Pay everything", cancel: "Cancel the booking",
+    cancelAsk: "Cancel this booking?", cancelled: "Booking cancelled", tooLate: "It is too late to cancel online: contact us.",
+    s_pending: "Payment pending", s_confirmed: "Confirmed", s_partial: "Being paid", s_paid: "Paid", s_done: "Done", s_cancelled: "Cancelled",
+    late: "Overdue", session: "Group", appointment: "Appointment",
+    giftPaid: "Paid with the gift card", giftRefused: "This gift card cannot be used (already used or expired).", payGift: "Pay with a gift card", useGift: "Use it on this booking",
+  },
+  nl: {
+    service: "Dienst", price: "Formule", mode: "Hoe", place: "Waar", slot: "Wanneer", you: "Uw gegevens", pay: "Betaling",
+    onsite: "Ter plaatse", online: "Online (video)", home: "Aan huis", distance: "Op afstand", tabSlot: "Kies een tijdstip", tabCallback: "Bel me terug", callbackHint: "Laat uw gegevens achter: we bellen u terug om samen een moment te kiezen.", callbackSend: "Vraag om teruggebeld te worden", callbackDone: "Aanvraag verzonden: we bellen u snel terug.", more: "Meer weten", nextDates: "Volgende data", noDates: "Nog geen datum gepland.", notifyDates: "Verwittig me bij nieuwe data", prices: "Tarieven", with: "met", min: "min", from: "vanaf",
+    firstName: "Voornaam", lastName: "Naam", email: "E-mail", phone: "Telefoon", message: "Bericht (optioneel)",
+    payOnsite: "Ik betaal ter plaatse", payFull: "Ik betaal nu online", paySplit: "Ik betaal in meerdere keren",
+    today: "vandaag", then: "daarna", deposit: "Voorschot", first: "Eerste betaling", due: "Termijn", before: "uiterlijk op",
+    book: "Reserveren", bookPay: "Reserveren en betalen", noSlot: "Momenteel geen vrij tijdstip.", contact: "Contacteer ons",
+    pickSlot: "Kies een tijdstip.", taken: "Dit tijdstip is net genomen: kies een ander.", error: "Er ging iets mis, probeer opnieuw.",
+    required: "Verplicht veld", badEmail: "Ongeldig e-mailadres", placesLeft: "Nog {n} plaats(en)", full: "Volzet",
+    done: "Gereserveerd!", doneText: "U ontving een bevestigingsmail.", doneOnsite: "U betaalt ter plaatse.", home2: "Terug naar home",
+    mine: "Mijn reservaties", none: "Nog geen reservatie.", upcoming: "Komend", past: "Voorbij",
+    paid: "Betaald", of: "van", rest: "Nog te betalen", payNext: "Termijn betalen", payAll: "Alles betalen", cancel: "Reservatie annuleren",
+    cancelAsk: "Deze reservatie annuleren?", cancelled: "Reservatie geannuleerd", tooLate: "Online annuleren kan niet meer: contacteer ons.",
+    s_pending: "Betaling in afwachting", s_confirmed: "Bevestigd", s_partial: "Betaling bezig", s_paid: "Betaald", s_done: "Afgerond", s_cancelled: "Geannuleerd",
+    late: "Te laat", session: "Groep", appointment: "Afspraak",
+    giftPaid: "Betaald met de cadeaubon", giftRefused: "Deze cadeaubon kan niet gebruikt worden (al gebruikt of verlopen).", payGift: "Betalen met een cadeaubon", useGift: "Gebruiken voor deze reservatie",
+  },
+};
+function useT() {
+  const { lang } = useContent();
+  return (k: string) => (T[lang] ?? T.en)[k] ?? T.fr[k] ?? k;
+}
+
+// ------------------------------------------------------------------ types and helpers
+
+export type BookingPrice = { id: string; service_id: string; label: string; amount_cents: number; deposit_cents: number | null; installments: number; sort_order: number };
+export type BookingService = {
+  id: string; title: string; slug: string | null; summary: string | null; image_url: string | null; duration_min: number;
+  kind: "appointment" | "session"; modes: string[]; places: string[]; deposit_cents: number | null; is_published: boolean; sort_order: number;
+  /** Group shown together (« Soins », « Formations »…); body = the long text of its page; duration_label e.g. « 2 week-ends ». */
+  category?: string | null; body?: string | null; duration_label?: string | null;
+  /** How it is paid: onsite, online or both (empty = the setting booking.payment). */
+  payment?: "onsite" | "online" | "both" | null;
+  prices: BookingPrice[];
+};
+export type OpenSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; places_left: number; co_host?: string | null };
+type PlanItem = { date: string; amount_cents: number };
+
+export const money = (cents: number, lang = "fr") => new Intl.NumberFormat(lang, { style: "currency", currency: "EUR" }).format((cents || 0) / 100);
+const dayIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmtDay = (s: string, lang: string) => new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
+const fmtShort = (s: string, lang: string) => new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
+const fmtTime = (s: string, lang: string) => new Date(s).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+const fmtDateTime = (s: string, lang: string) => `${fmtDay(s, lang)} · ${fmtTime(s, lang)}`;
+
+/** Loads the published services with their prices (sorted). */
+export function useServices() {
+  const { supabase } = useContent();
+  return useData<BookingService[]>("booking:services", async () => {
+    if (!supabase) return { data: [], error: null };
+    const { data, error } = await supabase.from("usin_services").select("*, prices:usin_service_prices(*)").order("sort_order").order("created_at");
+    const list = ((data ?? []) as BookingService[]).map((s) => ({ ...s, prices: [...(s.prices ?? [])].sort((a, b) => a.sort_order - b.sort_order || a.amount_cents - b.amount_cents) }));
+    return { data: list, error };
+  });
+}
+
+/** Same plan as the database (usin_bk_plan): first payment, then the balance spread until N days before the date. */
+export function computePlan(total: number, deposit: number, installments: number, startsAt: string, balanceDays = 7): { first: number; firstIsDeposit: boolean; plan: PlanItem[] } | null {
+  const n = Math.max(1, Math.min(3, installments || 1));
+  const dep = deposit > 0 && deposit < total ? deposit : 0;
+  if (!total || (!dep && n === 1)) return null;
+  const first = dep || Math.ceil(total / n);
+  const parts = dep ? n : n - 1;
+  const rest = total - first;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const s = new Date(startsAt);
+  const start = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  const due = Math.max(+today + 86400e3, +start - Math.max(0, balanceDays) * 86400e3);
+  const span = Math.round((due - +today) / 86400e3);
+  const plan = Array.from({ length: parts }, (_, i) => ({
+    date: dayIso(new Date(+today + Math.round((span * (i + 1)) / parts) * 86400e3)),
+    amount_cents: i < parts - 1 ? Math.floor(rest / parts) : rest - Math.floor(rest / parts) * (parts - 1),
+  }));
+  return { first, firstIsDeposit: Boolean(dep), plan };
+}
+
+/** The schedule: first payment then each instalment, ticked when covered by what was paid. */
+export function PaymentSchedule({ total, plan, paid, firstLabel }: { total: number; plan: PlanItem[]; paid?: number; firstLabel: string }) {
+  const t = useT();
+  const { lang } = useContent();
+  const first = total - plan.reduce((s, p) => s + p.amount_cents, 0);
+  const rows = [{ label: firstLabel, date: null as string | null, amount: first }, ...plan.map((p, i) => ({ label: `${t("due")} ${i + 1}/${plan.length}`, date: p.date, amount: p.amount_cents }))];
+  const today = dayIso(new Date());
+  let cum = 0;
+  return (
+    <ol className="divide-y divide-neutral-200 rounded-2xl border border-neutral-200 text-sm dark:divide-neutral-800 dark:border-neutral-800">
+      {rows.map((r, i) => {
+        cum += r.amount;
+        const done = paid != null && paid >= cum;
+        const late = paid != null && !done && Boolean(r.date && r.date < today);
+        return (
+          <li key={i} className="flex items-center gap-3 px-4 py-2.5">
+            <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", done ? "bg-green-600 text-white" : late ? "bg-red-600 text-white" : "bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300")}>
+              {done ? <Check className="size-3.5" /> : late ? <AlertCircle className="size-3.5" /> : <Clock className="size-3.5" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-neutral-900 dark:text-neutral-100">{r.label}</span>
+              <span className={cn("block text-xs", late ? "text-red-600" : "text-neutral-600 dark:text-neutral-400")}>
+                {r.date ? `${t("before")} ${fmtShort(r.date, lang)}` : paid != null ? (done ? t("paid") : "") : t("today")}
+                {late ? ` · ${t("late")}` : ""}
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold text-neutral-900 dark:text-neutral-100">{money(r.amount, lang)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Choice({ on, onClick, title, sub, icon }: { on: boolean; onClick: () => void; title: ReactNode; sub?: ReactNode; icon?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={cn(
+        "flex min-h-12 w-full min-w-0 items-start gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[0.99]",
+        on ? "border-[var(--brand)] bg-[var(--brand)]/10 ring-1 ring-[var(--brand)]" : "border-neutral-200 hover:border-[var(--brand)]/50 dark:border-neutral-800",
+      )}
+    >
+      {icon && <span className={cn("mt-0.5 shrink-0", on ? "text-[var(--brand)]" : "text-neutral-500")}>{icon}</span>}
+      <span className="min-w-0">
+        <span className="block break-words font-semibold text-neutral-900 dark:text-neutral-100">{title}</span>
+        {sub && <span className="block break-words text-sm text-neutral-600 dark:text-neutral-400">{sub}</span>}
+      </span>
+    </button>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2.5 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--brand)] text-sm text-white">{n}</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+const MODE_ICON: Record<string, ReactNode> = { onsite: <MapPin className="size-4" />, online: <Video className="size-4" />, home: <MapPin className="size-4" />, distance: <Sparkles className="size-4" /> };
+
+/** Gift cards installed in this app (the gift cards block is used): the « J'ai une carte cadeau » field is offered. */
+function useGiftsOn() {
+  const { supabase } = useContent();
+  return (
+    useData<boolean>("booking:gifts-on", async () => {
+      if (!supabase) return { data: false, error: null };
+      const { error } = await supabase.rpc("usin_gift_check", { p_code: "" });
+      return { data: !error, error: null };
+    }).data === true
+  );
+}
+
+// ------------------------------------------------------------------ public booking page
+
+/**
+ * The whole booking journey on one page: service, option, how / where, slot, details, payment.
+ * <Route path="/reserver" element={<BookingPage />} />  (?prestation=slug or ?creneau=id preselect)
+ * Payment: « booking.payment » setting (onsite | online | both, default onsite); deposit and instalments per price.
+ */
+export function BookingPage({
+  contactPath = "/contact",
+  aside,
+  category,
+  callback,
+}: {
+  contactPath?: string;
+  aside?: ReactNode;
+  /** Only the services of these categories (e.g. "soin" or ["soin", "numerologie"]). */
+  category?: string | string[];
+  /** « Être rappelé(e) » tab (default: setting booking.callback, on). */
+  callback?: boolean;
+}) {
+  const t = useT();
+  const { supabase, lang, user, session, get } = useContent();
+  const contact = useContact();
+  const [sp] = useSearchParams();
+  const services = useServices();
+  const cats = category === undefined ? null : Array.isArray(category) ? category : [category];
+  const list = (services.data ?? []).filter((s) => s.is_published && (!cats || cats.includes(s.category ?? "")));
+  const [tab, setTab] = useState<"slot" | "callback">("slot");
+  const [serviceId, setServiceId] = useState("");
+  const service = list.find((s) => s.id === serviceId) ?? list.find((s) => s.slug === sp.get("prestation")) ?? list[0];
+  const [priceId, setPriceId] = useState("");
+  const [mode, setMode] = useState("");
+  const [place, setPlace] = useState("");
+  const [slot, setSlot] = useState<OpenSlot | null>(null);
+  const [day, setDay] = useState("");
+  const [f, setF] = useState({ first_name: "", last_name: "", email: "", phone: "", message: "" });
+  const [pay, setPay] = useState<"onsite" | "full" | "split">("onsite");
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ slot: OpenSlot | null; title: string; onsite: boolean; gift: number; callback?: boolean } | null>(null);
+  const giftsOn = useGiftsOn();
+  const [gift, setGift] = useState({ code: "", balance: 0 });
+
+  useEffect(() => {
+    if (user?.email) setF((x) => (x.email ? x : { ...x, email: user.email ?? "" }));
+  }, [user?.email]);
+  const modes = service?.modes?.length ? service.modes : ["onsite"];
+  const currentMode = modes.includes(mode) ? mode : modes[0];
+  const places = currentMode === "onsite" ? (service?.places ?? []).filter(Boolean) : [];
+  const chosenPlace = places.length === 1 ? places[0] : places.includes(place) ? place : "";
+
+  const slots = useData<OpenSlot[]>(`booking:slots:${service?.id ?? ""}`, async () => {
+    if (!supabase || !service) return { data: [], error: null };
+    const from = new Date();
+    const to = new Date(Date.now() + 120 * 86400e3);
+    return supabase.rpc("usin_open_slots", { p_from: from.toISOString(), p_to: to.toISOString(), p_service: service.id });
+  });
+  const home = contact.address;
+  const shown = (slots.data ?? []).filter((s) => s.places_left > 0 && (!chosenPlace || (s.location || home) === chosenPlace));
+  const days = useMemo(() => [...new Set(shown.map((s) => dayIso(new Date(s.starts_at))))], [shown]);
+  const currentDay = days.includes(day) ? day : days[0] ?? "";
+
+  // Preselected slot (?creneau=id): its service and day.
+  useEffect(() => {
+    const id = sp.get("creneau");
+    const s = id && (slots.data ?? []).find((x) => x.id === id);
+    if (s) {
+      setSlot(s);
+      setDay(dayIso(new Date(s.starts_at)));
+    }
+  }, [slots.data]);
+
+  const price = (slot?.price_id && service?.prices.find((p) => p.id === slot.price_id)) || service?.prices.find((p) => p.id === priceId) || service?.prices[0];
+  const total = price?.amount_cents ?? 0;
+  const payment = String(service?.payment || get("booking.payment") || "onsite");
+  const canOnline = (payment === "online" || payment === "both") && total > 0;
+  const canOnsite = payment !== "online" || total === 0;
+  const pct = Math.min(100, Math.max(0, Number(get("booking.deposit_percent")) || 0));
+  const deposit = price?.deposit_cents ?? service?.deposit_cents ?? Math.round((total * pct) / 100);
+  const plan = slot && canOnline ? computePlan(total, deposit, price?.installments ?? 1, slot.starts_at, Number(orDefault(get("booking.balance_days"), "7"))) : null;
+  const payMode = !canOnline ? "onsite" : !canOnsite && pay === "onsite" ? "full" : pay === "split" && !plan ? "full" : pay;
+  // What the card pays first (on the whole price), then what is left to pay now online.
+  const giftUse = gift.code ? Math.min(gift.balance, total) : 0;
+  const firstNow = payMode === "split" && plan ? plan.first : total;
+  const dueNow = Math.max(0, firstNow - giftUse);
+
+  if (services.loading) return <Skeleton className="h-96" />;
+  if (!list.length) return <EmptyState title={t("noSlot")} action={<ButtonLink to={contactPath} variant="secondary">{t("contact")}</ButtonLink>} />;
+
+  if (done)
+    return (
+      <Card className="mx-auto max-w-xl space-y-4 p-8 text-center">
+        <CalendarCheck className="mx-auto size-14 text-[var(--brand)]" />
+        <h2 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{t("done")}</h2>
+        <p className="text-neutral-700 dark:text-neutral-300">
+          {done.title}
+          {done.slot ? ` · ${fmtDateTime(done.slot.starts_at, lang)}` : ""}
+        </p>
+        {done.slot && (
+          <div className="flex justify-center">
+            <AddToCalendar title={done.title} start={new Date(done.slot.starts_at)} end={new Date(done.slot.ends_at)} location={done.slot.location || home || undefined} />
+          </div>
+        )}
+        {done.gift > 0 && (
+          <p className="text-sm font-medium text-green-700 dark:text-green-400">
+            {t("giftPaid")} : {money(done.gift, lang)}
+          </p>
+        )}
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">{done.callback ? t("callbackDone") : `${t("doneText")} ${done.onsite ? t("doneOnsite") : ""}`}</p>
+        <ButtonLink to="/" variant="secondary">
+          {t("home2")}
+        </ButtonLink>
+      </Card>
+    );
+
+  const withCallback = callback ?? get("booking.callback") !== false;
+  const isCallback = withCallback && tab === "callback";
+  const submit = async () => {
+    const e: Record<string, string> = {};
+    if (!f.first_name.trim()) e.first_name = t("required");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = t("badEmail");
+    if (isCallback && f.phone.trim().length < 6) e.phone = t("required");
+    if (!slot && !isCallback) e.slot = t("pickSlot");
+    setErrs(e);
+    if (Object.keys(e).length || !service || !supabase) return;
+    if (isCallback) {
+      setBusy(true);
+      const { data, error } = await supabase.rpc("usin_book", {
+        p_slot: null, p_service: service.id, p_price: price?.id ?? null, p_first_name: f.first_name, p_last_name: f.last_name, p_email: f.email,
+        p_phone: f.phone, p_message: f.message, p_mode: currentMode, p_location: chosenPlace, p_pay: "onsite", p_gift: null,
+      });
+      setBusy(false);
+      if (error) return setErrs({ pay: t("error") });
+      notify("contact.new", { name: `${f.first_name} ${f.last_name}`.trim(), email: f.email, phone: f.phone, message: `${t("tabCallback")} · ${service.title}\n${f.message}`, reference: (data as { id: string }).id }, supabase);
+      invalidate("booking:");
+      setDone({ slot: null, title: service.title, onsite: false, gift: 0, callback: true });
+      return;
+    }
+    setErrs(e);
+    if (Object.keys(e).length || !service || !supabase) return;
+    setBusy(true);
+    const where = currentMode === "onsite" ? chosenPlace || slot?.location || home : "";
+    const { data, error } = await supabase.rpc("usin_book", {
+      p_slot: slot!.id, p_service: service.id, p_price: price?.id ?? null, p_first_name: f.first_name, p_last_name: f.last_name, p_email: f.email,
+      p_phone: f.phone, p_message: f.message, p_mode: currentMode, p_location: where, p_pay: payMode, p_gift: gift.code || null,
+    });
+    if (error) {
+      setBusy(false);
+      if (/gift/i.test(error.message)) {
+        setGift({ code: "", balance: 0 });
+        setErrs({ pay: t("giftRefused") });
+        return;
+      }
+      setErrs({ slot: /taken|not found/i.test(error.message) ? t("taken") : t("error") });
+      invalidate("booking:slots");
+      setSlot(null);
+      return;
+    }
+    const res = data as { id: string; payment_id?: string; amount_cents?: number; label?: string; status: string; gift_cents?: number };
+    const title = service.title + (price && service.prices.length > 1 ? ` – ${price.label}` : "");
+    const base = { name: `${f.first_name} ${f.last_name}`.trim(), email: f.email, phone: f.phone, service: title, reference: res.id, url: "/compte" };
+    notify("booking.new", { ...base, date: slot!.starts_at, message: [where || (slot!.is_online ? t("online") : ""), f.message].filter(Boolean).join("\n") }, supabase);
+    scheduleReminder(slot!.starts_at, base, supabase);
+    scheduleReviewRequest(slot!.ends_at, base, supabase);
+    invalidate("booking:");
+    if (res.status === "pending" && res.payment_id && res.amount_cents) {
+      try {
+        await startCheckout({
+          amount: res.amount_cents / 100,
+          description: `${title} – ${fmtShort(slot!.starts_at, "fr")} – ${res.label}`,
+          reference: "bkp:" + res.payment_id,
+          email: f.email,
+          accessToken: session?.access_token,
+        });
+        return;
+      } catch (err) {
+        setBusy(false);
+        setErrs({ pay: (err as Error).message || t("error") });
+        return;
+      }
+    }
+    setBusy(false);
+    setDone({ slot, title, onsite: payMode === "onsite" && total - (res.gift_cents ?? 0) > 0, gift: res.gift_cents ?? 0 });
+  };
+
+  let n = 0;
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+      <Card className="min-w-0 space-y-8 p-5 sm:p-7 lg:col-span-2">
+        {list.length > 1 && (
+          <Step n={++n} title={t("service")}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {list.map((s) => {
+                const min = Math.min(...s.prices.map((p) => p.amount_cents).filter((c) => c > 0));
+                return (
+                  <Choice
+                    key={s.id}
+                    on={s.id === service?.id}
+                    onClick={() => {
+                      setServiceId(s.id);
+                      setSlot(null);
+                      setPriceId("");
+                    }}
+                    icon={s.kind === "session" ? <Users className="size-5" /> : <Sparkles className="size-5" />}
+                    title={s.title}
+                    sub={[s.duration_label || `${s.duration_min} ${t("min")}`, Number.isFinite(min) ? `${t("from")} ${money(min, lang)}` : ""].filter(Boolean).join(" · ")}
+                  />
+                );
+              })}
+            </div>
+            {service?.summary && <p className="text-sm text-neutral-600 dark:text-neutral-400">{service.summary}</p>}
+          </Step>
+        )}
+        {service && service.prices.length > 1 && !slot?.price_id && (
+          <Step n={++n} title={t("price")}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {service.prices.map((p) => (
+                <Choice key={p.id} on={p.id === price?.id} onClick={() => setPriceId(p.id)} title={p.label || service.title} sub={money(p.amount_cents, lang)} />
+              ))}
+            </div>
+          </Step>
+        )}
+        {(modes.length > 1 || places.length > 1) && (
+          <Step n={++n} title={places.length > 1 && modes.length === 1 ? t("place") : t("mode")}>
+            {modes.length > 1 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {modes.map((m) => (
+                  <Choice key={m} on={m === currentMode} onClick={() => setMode(m)} icon={MODE_ICON[m]} title={t(m)} />
+                ))}
+              </div>
+            )}
+            {places.length > 1 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {places.map((p) => (
+                  <Choice
+                    key={p}
+                    on={p === chosenPlace}
+                    onClick={() => {
+                      setPlace(p);
+                      setSlot(null);
+                    }}
+                    icon={<MapPin className="size-4" />}
+                    title={p}
+                  />
+                ))}
+              </div>
+            )}
+          </Step>
+        )}
+        {withCallback && service?.kind !== "session" && (
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-neutral-100 p-1 dark:bg-neutral-800">
+            {(["slot", "callback"] as const).map((k) => (
+              <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k} className={cn("min-h-11 rounded-xl px-3 text-sm font-semibold transition", tab === k ? "bg-white text-[var(--brand)] shadow dark:bg-neutral-900" : "text-neutral-600 dark:text-neutral-300")}>
+                {t(k === "slot" ? "tabSlot" : "tabCallback")}
+              </button>
+            ))}
+          </div>
+        )}
+        {isCallback ? (
+          <p className="rounded-2xl bg-[var(--brand)]/10 p-4 text-sm text-neutral-800 dark:text-neutral-200">{t("callbackHint")}</p>
+        ) : (
+        <Step n={++n} title={t("slot")}>
+          {slots.loading ? (
+            <Skeleton className="h-32" />
+          ) : !shown.length ? (
+            <EmptyState title={t("noSlot")} action={<ButtonLink to={contactPath} variant="secondary">{t("contact")}</ButtonLink>} />
+          ) : (
+            <div className="space-y-4">
+              <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
+                {days.map((d) => {
+                  const date = new Date(d + "T12:00:00");
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDay(d)}
+                      className={cn(
+                        "flex min-w-16 shrink-0 snap-start flex-col items-center rounded-2xl border px-3 py-2 transition",
+                        d === currentDay ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-neutral-200 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200",
+                      )}
+                    >
+                      <span className="text-xs uppercase opacity-80">{date.toLocaleDateString(lang, { weekday: "short" })}</span>
+                      <span className="text-lg font-bold leading-tight">{date.getDate()}</span>
+                      <span className="text-xs opacity-80">{date.toLocaleDateString(lang, { month: "short" })}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-sm font-medium capitalize text-neutral-700 dark:text-neutral-300">{currentDay && fmtDay(currentDay, lang)}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                {shown
+                  .filter((s) => dayIso(new Date(s.starts_at)) === currentDay)
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSlot(s)}
+                      className={cn(
+                        "min-h-12 min-w-0 rounded-xl border px-3 py-2 text-left transition active:scale-95",
+                        slot?.id === s.id ? "border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-neutral-200 text-neutral-800 dark:border-neutral-800 dark:text-neutral-200",
+                      )}
+                    >
+                      <span className="block font-semibold">{fmtTime(s.starts_at, lang)}</span>
+                      {s.capacity > 1 && <span className="block text-xs opacity-75">{t("placesLeft").replace("{n}", String(s.places_left))}</span>}
+                      {s.location && !chosenPlace && <span className="block truncate text-xs opacity-75">{s.location}</span>}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
+          {errs.slot && <p className="text-sm text-red-600">{errs.slot}</p>}
+        </Step>
+        )}
+        <Step n={++n} title={t("you")}>
+          <FormGrid>
+            <Field label={t("firstName")} error={errs.first_name}>
+              <Input autoComplete="given-name" value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} />
+            </Field>
+            <Field label={t("lastName")}>
+              <Input autoComplete="family-name" value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} />
+            </Field>
+            <Field label={t("email")} error={errs.email}>
+              <Input type="email" inputMode="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+            </Field>
+            <Field label={t("phone")} error={errs.phone}>
+              <Input type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+            </Field>
+          </FormGrid>
+          <Field label={t("message")}>
+            <Textarea maxLength={2000} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
+          </Field>
+        </Step>
+        {!isCallback && (canOnline || (giftsOn && total > 0)) && (
+          <Step n={++n} title={t("pay")}>
+            <div className="space-y-3">
+              {giftsOn && total > 0 && <GiftCodeField value={gift.code} total={total} onChange={(code, balance) => setGift({ code, balance })} />}
+              {canOnline && canOnsite && <Choice on={payMode === "onsite"} onClick={() => setPay("onsite")} title={t("payOnsite")} sub={money(total, lang)} />}
+              {canOnline && <Choice on={payMode === "full"} onClick={() => setPay("full")} title={t("payFull")} sub={money(Math.max(0, total - giftUse), lang)} />}
+              {canOnline && plan && plan.first > giftUse && (
+                <Choice
+                  on={payMode === "split"}
+                  onClick={() => setPay("split")}
+                  title={t("paySplit")}
+                  sub={`${plan.firstIsDeposit ? t("deposit") : t("first")} ${money(plan.first, lang)} ${t("today")}, ${t("then")} ${plan.plan.length} × ${money(plan.plan[0].amount_cents, lang)}`}
+                />
+              )}
+              {payMode === "split" && plan && <PaymentSchedule total={total} plan={plan.plan} firstLabel={plan.firstIsDeposit ? t("deposit") : t("first")} />}
+            </div>
+          </Step>
+        )}
+        {errs.pay && <p className="text-sm text-red-600">{errs.pay}</p>}
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 -mx-5 border-t border-neutral-200 bg-white/95 px-5 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 md:bottom-0 dark:border-neutral-800 dark:bg-neutral-900/95 sm:dark:bg-transparent">
+          <Button size="lg" className="w-full sm:w-auto" loading={busy} onClick={submit}>
+            {isCallback ? t("callbackSend") : payMode === "onsite" || dueNow === 0 ? t("book") : `${t("bookPay")} ${money(dueNow, lang)}`}
+          </Button>
+        </div>
+      </Card>
+      <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
+        {service && (
+          <Card className="space-y-2 p-5">
+            <p className="font-semibold text-neutral-900 dark:text-neutral-100">{service.title}</p>
+            <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+              <Clock className="size-4 shrink-0" />
+              {service.duration_label || `${service.duration_min} ${t("min")}`}
+            </p>
+            {slot && (
+              <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+                <CalendarDays className="size-4 shrink-0" />
+                {fmtDateTime(slot.starts_at, lang)}
+              </p>
+            )}
+            {(chosenPlace || slot?.location) && currentMode === "onsite" && (
+              <p className="flex items-start gap-2 break-words text-sm text-neutral-600 dark:text-neutral-400">
+                <MapPin className="mt-0.5 size-4 shrink-0" />
+                {chosenPlace || slot?.location}
+              </p>
+            )}
+            {total > 0 && <p className="pt-1 text-xl font-bold text-[var(--brand)]">{money(total, lang)}</p>}
+          </Card>
+        )}
+        {aside}
+      </aside>
+    </div>
+  );
+}
+
+const fromPrice = (s: BookingService) => {
+  const c = s.prices.map((p) => p.amount_cents).filter((x) => x > 0);
+  return c.length ? Math.min(...c) : 0;
+};
+
+/**
+ * Services of one or several categories as cards (photo, summary, duration, price « à partir de »), each opening its page.
+ * <ServiceList category="soin" path={(s) => "/soins/" + s.slug} />
+ */
+export function ServiceList({ category, path = (s) => "/prestations/" + (s.slug || s.id), limit = 50 }: { category?: string | string[]; path?: (s: BookingService) => string; limit?: number }) {
+  const t = useT();
+  const { lang } = useContent();
+  const services = useServices();
+  const cats = category === undefined ? null : Array.isArray(category) ? category : [category];
+  const list = (services.data ?? []).filter((s) => s.is_published && (!cats || cats.includes(s.category ?? ""))).slice(0, limit);
+  if (services.loading) return <Skeleton className="h-48" />;
+  if (!list.length) return <EmptyState title={t("noDates")} />;
+  return (
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      {list.map((s) => (
+        <a key={s.id} href={path(s)} className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white transition hover:shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
+          {s.image_url && <img src={s.image_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" />}
+          <div className="flex flex-1 flex-col gap-2 p-5">
+            <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{s.title}</p>
+            {s.summary && <p className="line-clamp-3 text-sm text-neutral-600 dark:text-neutral-400">{s.summary}</p>}
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
+              <span className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
+                <Clock className="size-4" />
+                {s.duration_label || `${s.duration_min} ${t("min")}`}
+              </span>
+              {fromPrice(s) > 0 && <span className="font-semibold text-[var(--brand)]">{t("from")} {money(fromPrice(s), lang)}</span>}
+            </div>
+            <span className="text-sm font-medium text-[var(--brand)]">{t("more")} →</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The page of one service: photo, text, prices, how / where, next dates (groups) or « Réserver », and « Me prévenir des
+ * prochaines dates » when none is planned. <Route path="/prestations/:slug" element={<ServicePage />} />
+ */
+export function ServicePage({ slug: given, bookPath = "/reserver" }: { slug?: string; bookPath?: string }) {
+  const t = useT();
+  const { supabase, lang } = useContent();
+  const params = useParams();
+  const slug = given ?? params.slug ?? "";
+  const services = useServices();
+  const s = (services.data ?? []).find((x) => x.slug === slug || x.id === slug);
+  const dates = useData<OpenSlot[]>(`booking:dates:${s?.id ?? ""}`, async () => {
+    if (!supabase || !s || s.kind !== "session") return { data: [], error: null };
+    return supabase.rpc("usin_open_slots", { p_from: new Date().toISOString(), p_to: new Date(Date.now() + 365 * 86400e3).toISOString(), p_service: s.id });
+  });
+  if (services.loading) return <Skeleton className="h-96" />;
+  if (!s) return <EmptyState title={t("noSlot")} action={<ButtonLink to={bookPath}>{t("book")}</ButtonLink>} />;
+  const book = `${bookPath}?prestation=${encodeURIComponent(s.slug || s.id)}`;
+  const upcoming = (dates.data ?? []).filter((d) => d.service_id === s.id);
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
+      <div className="min-w-0 space-y-5 lg:col-span-3">
+        {s.image_url && <img src={s.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
+        <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{s.title}</h1>
+        {s.summary && <p className="text-lg text-neutral-700 dark:text-neutral-300">{s.summary}</p>}
+        {s.body && (
+          <div className="space-y-3 leading-relaxed text-neutral-700 dark:text-neutral-300">
+            {s.body.split(/\n{2,}/).map((para, i) => (
+              <p key={i} className="whitespace-pre-line">
+                {para}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+      <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+        <Card className="space-y-4 p-5">
+          <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+            <Clock className="size-4" />
+            {s.duration_label || `${s.duration_min} ${t("min")}`}
+          </p>
+          {s.modes.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {s.modes.map((m) => (
+                <Badge key={m} tone="neutral">
+                  {t(m)}
+                </Badge>
+              ))}
+            </div>
+          )}
+          {s.places.filter(Boolean).length > 0 && (
+            <ul className="space-y-1 text-sm text-neutral-700 dark:text-neutral-300">
+              {s.places.filter(Boolean).map((p) => (
+                <li key={p} className="flex items-start gap-1.5 break-words">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-[var(--brand)]" />
+                  {p}
+                </li>
+              ))}
+            </ul>
+          )}
+          {s.prices.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-sm font-semibold">{t("prices")}</p>
+              {s.prices.map((p) => (
+                <p key={p.id} className="flex justify-between gap-3 text-sm">
+                  <span className="min-w-0">{p.label || s.title}</span>
+                  <span className="shrink-0 font-semibold">{money(p.amount_cents, lang)}</span>
+                </p>
+              ))}
+            </div>
+          )}
+          {s.kind !== "session" && <ButtonLink to={book} className="w-full">{t("book")}</ButtonLink>}
+        </Card>
+        {s.kind === "session" && (
+          <Card className="space-y-3 p-5">
+            <p className="font-semibold">{t("nextDates")}</p>
+            {dates.loading ? (
+              <Skeleton className="h-20" />
+            ) : upcoming.length ? (
+              upcoming.map((d) => (
+                <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+                  <span className="min-w-0 text-sm capitalize">
+                    {fmtDateTime(d.starts_at, lang)}
+                    {d.location && <span className="block truncate text-xs opacity-70">{d.location}</span>}
+                  </span>
+                  {d.places_left > 0 ? (
+                    <ButtonLink size="sm" to={`${book}&creneau=${d.id}`}>
+                      {t("book")}
+                    </ButtonLink>
+                  ) : (
+                    <WaitlistButton supabase={supabase} waitlistKey={d.id} />
+                  )}
+                </div>
+              ))
+            ) : (
+              <>
+                <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("noDates")}</p>
+                <WaitlistButton supabase={supabase} waitlistKey={"service:" + s.id} label={t("notifyDates")} />
+              </>
+            )}
+          </Card>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+/** Upcoming group sessions (workshops, classes) with the places left and a « Réserver » button. */
+export function SessionList({ bookPath = "/reserver", limit = 12 }: { bookPath?: string; limit?: number }) {
+  const t = useT();
+  const { supabase, lang } = useContent();
+  const services = useServices();
+  const slots = useData<OpenSlot[]>("booking:sessions", async () => {
+    if (!supabase) return { data: [], error: null };
+    return supabase.rpc("usin_open_slots", { p_from: new Date().toISOString(), p_to: new Date(Date.now() + 365 * 86400e3).toISOString(), p_service: null });
+  });
+  const byId = new Map((services.data ?? []).map((s) => [s.id, s]));
+  const list = (slots.data ?? []).filter((s) => s.service_id && byId.get(s.service_id)?.kind === "session").slice(0, limit);
+  if (slots.loading || services.loading) return <Skeleton className="h-40" />;
+  if (!list.length) return <EmptyState title={t("noSlot")} />;
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {list.map((s) => {
+        const sv = byId.get(s.service_id!)!;
+        const price = sv.prices.find((p) => p.id === s.price_id) ?? sv.prices[0];
+        return (
+          <Card key={s.id} className="flex min-w-0 flex-col gap-3 p-5">
+            <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{sv.title}</p>
+            <p className="flex items-center gap-2 text-sm capitalize text-neutral-700 dark:text-neutral-300">
+              <CalendarDays className="size-4 shrink-0" />
+              {fmtDateTime(s.starts_at, lang)}
+            </p>
+            {(s.location || s.is_online) && (
+              <p className="flex items-start gap-2 break-words text-sm text-neutral-600 dark:text-neutral-400">
+                {s.is_online ? <Video className="mt-0.5 size-4 shrink-0" /> : <MapPin className="mt-0.5 size-4 shrink-0" />}
+                {s.is_online ? t("online") : s.location}
+              </p>
+            )}
+            {s.co_host && <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("with")} {s.co_host}</p>}
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span className="font-bold text-[var(--brand)]">{price ? money(price.amount_cents, lang) : ""}</span>
+              <Badge tone={s.places_left ? "success" : "danger"}>{s.places_left ? t("placesLeft").replace("{n}", String(s.places_left)) : t("full")}</Badge>
+            </div>
+            <ButtonLink to={`${bookPath}?prestation=${encodeURIComponent(sv.slug || "")}&creneau=${s.id}`} className="w-full">
+              {t("book")}
+            </ButtonLink>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ customer space
+
+type BookingRow = {
+  id: string; status: string; total_cents: number; paid_cents: number; plan: PlanItem[]; first_name: string; last_name: string; email: string; phone: string | null;
+  message: string | null; location: string | null; mode: string | null; created_at: string; slot_id: string | null;
+  service: { title: string; kind: string } | null; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean } | null;
+  payments?: { id: string; amount_cents: number; label: string | null; method: string; status: string; paid_at: string | null }[];
+};
+
+const STATUS_TONE: Record<string, "brand" | "neutral" | "success" | "warning" | "danger"> = { pending: "warning", confirmed: "brand", partial: "warning", paid: "success", done: "neutral", cancelled: "danger" };
+
+/** The customer's bookings (« Mon compte »): upcoming / past, payments in several times, cancel, add to calendar. */
+function PayWithGift({ booking, due }: { booking: string; due: number }) {
+  const t = useT();
+  const { supabase } = useContent();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="space-y-2">
+      <GiftCodeField value={code} total={due} onChange={(c) => setCode(c)} />
+      {code && (
+        <Button
+          size="sm"
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            const { error } = await supabase!.rpc("usin_pay_next", { p_booking: booking, p_all: false, p_gift: code });
+            setBusy(false);
+            if (error) return toast(t("giftRefused"), "error");
+            toast(t("giftPaid") + " ✓");
+            setCode("");
+            invalidate("booking:");
+          }}
+        >
+          {t("useGift")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function MyBookings() {
+  const t = useT();
+  const { supabase, lang, session } = useContent();
+  const giftsOn = useGiftsOn();
+  const [busy, setBusy] = useState("");
+  const q = useData<BookingRow[]>(`booking:mine:${session?.user.id ?? ""}`, async () => {
+    if (!supabase || !session) return { data: [], error: null };
+    return supabase.from("usin_bookings").select("*, service:usin_services(title, kind), slot:usin_slots(starts_at, ends_at, location, is_online), payments:usin_booking_payments(*)").order("created_at", { ascending: false }).limit(200);
+  });
+  if (!session) return null;
+  if (q.loading) return <Skeleton className="h-40" />;
+  const rows = (q.data ?? []).filter((r) => r.status !== "pending" || r.paid_cents > 0);
+  if (!rows.length) return <EmptyState title={t("none")} action={<ButtonLink to="/reserver">{t("book")}</ButtonLink>} />;
+  const now = Date.now();
+  const upcoming = rows.filter((r) => r.status !== "cancelled" && (!r.slot || +new Date(r.slot.starts_at) > now)).sort((a, b) => +new Date(a.slot?.starts_at ?? 0) - +new Date(b.slot?.starts_at ?? 0));
+  const past = rows.filter((r) => !upcoming.includes(r));
+
+  const payNext = async (r: BookingRow, all: boolean) => {
+    setBusy(r.id + (all ? "a" : "n"));
+    const { data, error } = await supabase!.rpc("usin_pay_next", { p_booking: r.id, p_all: all });
+    if (error) {
+      setBusy("");
+      toast(t("error"), "error");
+      return;
+    }
+    const d = data as { payment_id: string; amount_cents: number; label: string };
+    try {
+      await startCheckout({ amount: d.amount_cents / 100, description: `${r.service?.title ?? ""} – ${d.label}`, reference: "bkp:" + d.payment_id, accessToken: session.access_token });
+    } catch (e) {
+      toast((e as Error).message || t("error"), "error");
+    }
+    setBusy("");
+  };
+  const cancel = async (r: BookingRow) => {
+    if (!(await confirmAction(t("cancelAsk")))) return;
+    const { error } = await supabase!.rpc("usin_cancel_booking", { p_booking: r.id });
+    if (error) toast(/too late/.test(error.message) ? t("tooLate") : t("error"), "error");
+    else {
+      toast(t("cancelled"));
+      notify("booking.cancelled", { name: `${r.first_name} ${r.last_name}`.trim(), email: r.email, service: r.service?.title, date: r.slot?.starts_at, reference: r.id }, supabase);
+      invalidate("booking:");
+    }
+  };
+
+  const card = (r: BookingRow) => {
+    const due = r.total_cents - r.paid_cents;
+    const owes = due > 0 && ["partial", "confirmed"].includes(r.status) && (r.plan?.length > 0 || r.status === "partial");
+    const pct = r.total_cents ? Math.min(100, Math.round((r.paid_cents / r.total_cents) * 100)) : 0;
+    const isFuture = r.slot && +new Date(r.slot.starts_at) > now;
+    return (
+      <Card key={r.id} className="min-w-0 space-y-3 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-semibold text-neutral-900 dark:text-neutral-100">{r.service?.title ?? "—"}</p>
+            {r.slot && <p className="text-sm capitalize text-neutral-700 dark:text-neutral-300">{fmtDateTime(r.slot.starts_at, lang)}</p>}
+            {(r.location || r.slot?.is_online) && <p className="break-words text-sm text-neutral-600 dark:text-neutral-400">{r.slot?.is_online ? t("online") : r.location}</p>}
+          </div>
+          <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{t("s_" + r.status)}</Badge>
+        </div>
+        {r.total_cents > 0 && r.paid_cents > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap justify-between gap-x-3 text-sm">
+              <span className="font-medium">
+                {t("paid")} : {money(r.paid_cents, lang)} {t("of")} {money(r.total_cents, lang)}
+              </span>
+              {due > 0 && <span className="text-neutral-600 dark:text-neutral-400">{t("rest")} : {money(due, lang)}</span>}
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+              <div className="h-full rounded-full bg-[var(--brand)]" style={{ width: pct + "%" }} />
+            </div>
+          </div>
+        )}
+        {r.plan?.length > 0 && r.status !== "cancelled" && <PaymentSchedule total={r.total_cents} plan={r.plan} paid={r.paid_cents} firstLabel={t("deposit")} />}
+        <div className="flex flex-wrap gap-2">
+          {owes && r.status === "partial" && (
+            <Button size="sm" loading={busy === r.id + "n"} onClick={() => payNext(r, false)}>
+              {t("payNext")}
+            </Button>
+          )}
+          {owes && (
+            <Button size="sm" variant="secondary" loading={busy === r.id + "a"} onClick={() => payNext(r, true)}>
+              {t("payAll")} ({money(due, lang)})
+            </Button>
+          )}
+          {isFuture && r.status !== "cancelled" && r.slot && <AddToCalendar title={r.service?.title ?? ""} start={new Date(r.slot.starts_at)} end={new Date(r.slot.ends_at)} location={r.location || undefined} />}
+          {isFuture && r.status !== "cancelled" && (
+            <Button size="sm" variant="ghost" onClick={() => cancel(r)}>
+              {t("cancel")}
+            </Button>
+          )}
+        </div>
+        {giftsOn && due > 0 && ["partial", "confirmed"].includes(r.status) && <PayWithGift booking={r.id} due={due} />}
+      </Card>
+    );
+  };
+  return (
+    <div className="space-y-6">
+      {upcoming.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">{t("upcoming")}</h3>
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">{upcoming.map(card)}</div>
+        </section>
+      )}
+      {past.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">{t("past")}</h3>
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">{past.map(card)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ management
+
+type AdminSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; status: string; note: string | null; co_host?: string | null; service: { title: string; kind: string } | null; bookings: { id: string; first_name: string; last_name: string; status: string }[] };
+
+const ACTIVE = ["pending", "confirmed", "partial", "paid", "done"];
+
+function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boolean; onClose: () => void; initial: Partial<AdminSlot> & { day?: string }; services: BookingService[]; onSaved: () => void }) {
+  const { supabase } = useContent();
+  const contact = useContact();
+  const editing = Boolean(initial.id);
+  const start0 = initial.starts_at ? new Date(initial.starts_at) : null;
+  const [day, setDay] = useState(initial.day ?? (start0 ? dayIso(start0) : dayIso(new Date())));
+  const [time, setTime] = useState(start0 ? start0.toTimeString().slice(0, 5) : "09:00");
+  const [serviceId, setServiceId] = useState(initial.service_id ?? "");
+  const sv = services.find((s) => s.id === serviceId);
+  const [duration, setDuration] = useState(initial.starts_at && initial.ends_at ? Math.round((+new Date(initial.ends_at) - +new Date(initial.starts_at)) / 60e3) : sv?.duration_min ?? 60);
+  const [capacity, setCapacity] = useState(initial.capacity ?? (sv?.kind === "session" ? 10 : 1));
+  const [location, setLocation] = useState(initial.location ?? "");
+  const [online, setOnline] = useState(initial.is_online ?? false);
+  const [priceId, setPriceId] = useState(initial.price_id ?? "");
+  const [coHost, setCoHost] = useState(initial.co_host ?? "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const start = new Date(`${day}T${time}`);
+    if (Number.isNaN(+start)) return;
+    setBusy(true);
+    const row = { service_id: serviceId || null, price_id: priceId || null, starts_at: start.toISOString(), ends_at: new Date(+start + duration * 60e3).toISOString(), location: location.trim() || null, is_online: online, capacity: Math.max(1, capacity), co_host: coHost.trim() || null };
+    const { error } = editing ? await supabase!.from("usin_slots").update(row).eq("id", initial.id!) : await supabase!.from("usin_slots").insert(row);
+    setBusy(false);
+    if (error) return toast(error.message, "error");
+    toast("Enregistré ✓");
+    // A new date of a service: the people waiting for « the next dates » are told at once.
+    if (!editing && sv) void releaseWaitlist("service:" + sv.id, { service: sv.title, date: start.toISOString(), url: "/reserver?prestation=" + encodeURIComponent(sv.slug || sv.id) }, supabase!);
+    invalidate("booking:");
+    onSaved();
+    onClose();
+  };
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      wide
+      title={editing ? "Modifier le créneau" : "Nouveau créneau"}
+      footer={
+        <Button loading={busy} onClick={save}>
+          Enregistrer
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <FormGrid>
+          <Field label="Prestation" hint="Vide = tout rendez-vous individuel">
+            <Select
+              value={serviceId}
+              onChange={(e) => {
+                const next = services.find((s) => s.id === e.target.value);
+                setServiceId(e.target.value);
+                setPriceId("");
+                if (next) {
+                  setDuration(next.duration_min);
+                  setCapacity(next.kind === "session" ? Math.max(capacity, 10) : 1);
+                }
+              }}
+            >
+              <option value="">Tout rendez-vous</option>
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {sv && sv.prices.length > 1 ? (
+            <Field label="Tarif de cette date" hint="Vide = au choix du client">
+              <Select value={priceId} onChange={(e) => setPriceId(e.target.value)}>
+                <option value="">Au choix du client</option>
+                {sv.prices.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label} · {money(p.amount_cents)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <div className="hidden sm:block" />
+          )}
+          <Field label="Jour">
+            <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+          </Field>
+          <Field label="Heure de début">
+            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </Field>
+          <Field label="Durée (minutes)">
+            <Input type="number" min={5} step={5} value={duration} onChange={(e) => setDuration(Math.max(5, Number(e.target.value) || 60))} />
+          </Field>
+          <Field label="Places" hint="1 = rendez-vous individuel">
+            <Input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Math.max(1, Number(e.target.value) || 1))} />
+          </Field>
+          <Field label="Lieu" hint={contact.address ? `Vide = ${contact.address}` : undefined}>
+            <Input value={location} onChange={(e) => setLocation(e.target.value)} list="usin-bk-places" />
+          </Field>
+          <div className="flex items-end pb-2">
+            <Switch checked={online} onChange={setOnline} label="En ligne (visio)" />
+          </div>
+          {capacity > 1 && (
+            <Field label="Avec (co-animation, facultatif)">
+              <Input value={coHost} maxLength={120} onChange={(e) => setCoHost(e.target.value)} />
+            </Field>
+          )}
+        </FormGrid>
+        <datalist id="usin-bk-places">
+          {[...new Set(services.flatMap((s) => s.places))].map((p) => (
+            <option key={p} value={p} />
+          ))}
+        </datalist>
+      </div>
+    </Dialog>
+  );
+}
+
+function PaymentDialog({ booking, onClose }: { booking: BookingRow | null; onClose: () => void }) {
+  const { supabase } = useContent();
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (booking) setAmount(String((booking.total_cents - booking.paid_cents) / 100));
+  }, [booking?.id]);
+  if (!booking) return null;
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase!.rpc("usin_admin_add_payment", { p_booking: booking.id, p_amount_cents: Math.round(Number(amount.replace(",", ".")) * 100), p_method: method });
+    setBusy(false);
+    if (error) return toast(error.message.includes("invalid amount") ? "Montant invalide" : error.message, "error");
+    toast("Paiement enregistré ✓");
+    invalidate("admin:usin_bookings");
+    invalidate("booking:");
+    onClose();
+  };
+  return (
+    <Dialog open onClose={onClose} title="Encaisser un paiement" footer={<Button loading={busy} onClick={save}>Enregistrer</Button>}>
+      <div className="space-y-4">
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          {booking.first_name} {booking.last_name} · reste {money(booking.total_cents - booking.paid_cents)}
+        </p>
+        <FormGrid>
+          <Field label="Montant (€)">
+            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </Field>
+          <Field label="Moyen">
+            <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+              <option value="cash">Espèces</option>
+              <option value="transfer">Virement</option>
+              <option value="card">Carte (terminal)</option>
+              <option value="other">Autre</option>
+            </Select>
+          </Field>
+        </FormGrid>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Manager's agenda: month calendar (slots, bookings, sessions, closed days, holidays), add / edit / block slots, plan weeks. */
+export function BookingAgenda() {
+  const { supabase, lang } = useContent();
+  const services = useServices();
+  const [tick, setTick] = useState(0);
+  const [dialog, setDialog] = useState<(Partial<AdminSlot> & { day?: string }) | null>(null);
+  const [plannerService, setPlannerService] = useState("");
+  const [plannerPlace, setPlannerPlace] = useState("");
+  const reload = () => setTick((x) => x + 1);
+  const list = services.data ?? [];
+  const slotsRef = useMemo(() => ({ current: new Map<string, AdminSlot>() }), []);
+  const specialRef = useMemo(() => ({ current: new Map<string, { id: string; label: string; closed: boolean }>() }), []);
+
+  const load = async (from: Date, to: Date): Promise<CalendarEvent[]> => {
+    if (!supabase) return [];
+    const [slots, special] = await Promise.all([
+      supabase.from("usin_slots").select("*, service:usin_services(title, kind), bookings:usin_bookings(id, first_name, last_name, status)").gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at").limit(1000),
+      supabase.from("usin_special_days").select("*").gte("day", dayIso(from)).lt("day", dayIso(to)),
+    ]);
+    slotsRef.current = new Map(((slots.data ?? []) as AdminSlot[]).map((s) => [s.id, s]));
+    specialRef.current = new Map(((special.data ?? []) as { id: string; day: string; label: string; closed: boolean }[]).map((d) => [d.day, d]));
+    const out: CalendarEvent[] = [];
+    for (const d of specialRef.current.entries()) out.push({ id: "sd-" + d[1].id, start: d[0], allDay: true, title: d[1].label || (d[1].closed ? "Fermé" : "Événement"), tone: d[1].closed ? "closed" : "special" });
+    for (const s of slotsRef.current.values()) {
+      const active = (s.bookings ?? []).filter((b) => ACTIVE.includes(b.status));
+      const names = active.map((b) => `${b.first_name} ${b.last_name}`.trim()).join(", ");
+      const title = s.service?.title ?? "Rendez-vous";
+      const tone = s.status === "cancelled" ? "cancelled" : s.status === "blocked" ? "blocked" : s.capacity > 1 ? "session" : active.length ? "booked" : "free";
+      out.push({
+        id: s.id,
+        start: s.starts_at,
+        end: s.ends_at,
+        title,
+        detail: s.capacity > 1 ? `${active.length}/${s.capacity} inscrits${names ? " · " + names : ""}` : names || (s.status === "blocked" ? "Bloqué" : "Libre") + (s.location ? " · " + s.location : ""),
+        tone,
+        onClick: () => setDialog(s),
+      });
+    }
+    return out;
+  };
+
+  const toggleDay = async (day: Date, closed: boolean) => {
+    const key = dayIso(day);
+    const cur = specialRef.current.get(key);
+    if (cur && cur.closed === closed) await supabase!.from("usin_special_days").delete().eq("id", cur.id);
+    else if (cur) await supabase!.from("usin_special_days").update({ closed }).eq("id", cur.id);
+    else {
+      const label = closed ? "Fermé" : window.prompt("Nom de l'événement") || "";
+      if (!closed && !label) return;
+      await supabase!.from("usin_special_days").insert({ day: key, label, closed });
+    }
+    invalidate("booking:");
+    reload();
+  };
+  const setStatus = async (s: AdminSlot, status: string) => {
+    const { error } = await supabase!.from("usin_slots").update({ status }).eq("id", s.id);
+    if (error) toast(error.message, "error");
+    invalidate("booking:");
+    reload();
+  };
+  const remove = async (s: AdminSlot) => {
+    if ((s.bookings ?? []).some((b) => ACTIVE.includes(b.status))) return toast("Ce créneau a des réservations : bloquez-le ou annulez-les d'abord.", "error");
+    if (!(await confirmAction("Supprimer ce créneau ?"))) return;
+    await supabase!.from("usin_slots").delete().eq("id", s.id);
+    invalidate("booking:");
+    reload();
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionTitle title="Agenda" hint="Touchez un jour pour y ajouter un créneau, le fermer ou y noter un événement. Les jours fériés et les fêtes s'affichent tout seuls.">
+        <Button onClick={() => setDialog({})}>Nouveau créneau</Button>
+      </SectionTitle>
+      <AgendaCalendar
+        load={load}
+        reloadKey={tick}
+        renderDay={(day, events) => {
+          const key = dayIso(day);
+          const sp = specialRef.current.get(key);
+          return (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setDialog({ day: key })}>
+                  Ajouter un créneau
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => toggleDay(day, true)}>
+                  {sp?.closed ? "Rouvrir ce jour" : "Fermer ce jour"}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => toggleDay(day, false)}>
+                  {sp && !sp.closed ? "Retirer l'événement" : "Noter un événement"}
+                </Button>
+              </div>
+              {events
+                .filter((e) => slotsRef.current.has(e.id))
+                .map((e) => {
+                  const s = slotsRef.current.get(e.id)!;
+                  return (
+                    <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setDialog(s)}>
+                        <span className="block font-medium">{e.title}</span>
+                        <span className="block break-words text-sm text-neutral-600 dark:text-neutral-400">{e.detail}</span>
+                      </button>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button size="sm" variant="ghost" onClick={() => setStatus(s, s.status === "blocked" ? "open" : "blocked")}>
+                          {s.status === "blocked" ? "Débloquer" : "Bloquer"}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => remove(s)}>
+                          Supprimer
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          );
+        }}
+      />
+      <WeeklyPlanner
+        onCreate={async (slots) => {
+          const sv = list.find((s) => s.id === plannerService);
+          const { error } = await supabase!.from("usin_slots").insert(
+            slots.map((s) => ({ ...(sv ? { ends_at: new Date(+new Date(s.start) + sv.duration_min * 60e3).toISOString() } : { ends_at: s.end }), starts_at: s.start, service_id: sv?.id ?? null, capacity: sv?.kind === "session" ? 10 : 1, location: plannerPlace.trim() || null })),
+          );
+          if (error) throw new Error(error.message);
+          if (sv) void releaseWaitlist("service:" + sv.id, { service: sv.title, date: slots[0]?.start, url: "/reserver?prestation=" + encodeURIComponent(sv.slug || sv.id) }, supabase!);
+          invalidate("booking:");
+          reload();
+        }}
+        extra={
+          <FormGrid>
+            <Field label="Prestation" hint="Vide = tout rendez-vous individuel (durée ci-dessus)">
+              <Select value={plannerService} onChange={(e) => setPlannerService(e.target.value)}>
+                <option value="">Tout rendez-vous</option>
+                {list.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Lieu">
+              <Input value={plannerPlace} onChange={(e) => setPlannerPlace(e.target.value)} list="usin-bk-places2" />
+              <datalist id="usin-bk-places2">
+                {[...new Set(list.flatMap((s) => s.places))].map((p) => (
+                  <option key={p} value={p} />
+                ))}
+              </datalist>
+            </Field>
+          </FormGrid>
+        }
+      />
+      {dialog && <SlotDialog open onClose={() => setDialog(null)} initial={dialog} services={list} onSaved={reload} />}
+    </div>
+  );
+}
+
+/** Manager's list of bookings: status, payments (cash / transfer), contact. */
+export function BookingList() {
+  const { lang } = useContent();
+  const [paying, setPaying] = useState<BookingRow | null>(null);
+  return (
+    <>
+      <CrudTable
+        table="usin_bookings"
+        title="Réservations"
+        hint="Les réservations faites sur le site. Encaissez ici un paiement reçu en espèces ou par virement."
+        select="*, service:usin_services(title, kind), slot:usin_slots(starts_at, ends_at, location, is_online)"
+        noCreate
+        label={(r) => (
+          <span className="block min-w-0">
+            <span className="block font-medium">
+              {r.first_name} {r.last_name} · {r.service?.title ?? "—"}
+            </span>
+            <span className="block text-sm capitalize text-neutral-600 dark:text-neutral-400">{r.kind === "callback" ? `À rappeler · ${r.phone ?? ""}` : r.slot ? fmtDateTime(r.slot.starts_at, lang) : ""}</span>
+          </span>
+        )}
+        columns={[
+          {
+            key: "status", label: "Statut", type: "select", list: true,
+            options: [
+              { value: "pending", label: "Paiement en attente" }, { value: "confirmed", label: "Confirmée" }, { value: "partial", label: "Paiement en cours" },
+              { value: "paid", label: "Payée" }, { value: "done", label: "Terminée" }, { value: "cancelled", label: "Annulée" },
+            ],
+          },
+          { key: "total_cents", label: "Total", type: "money", list: true },
+          { key: "paid_cents", label: "Payé", type: "money", list: true, readOnly: true },
+          { key: "first_name", label: "Prénom", required: true },
+          { key: "last_name", label: "Nom" },
+          { key: "email", label: "Email", type: "email", required: true },
+          { key: "phone", label: "Téléphone" },
+          { key: "location", label: "Lieu" },
+          { key: "message", label: "Message", type: "textarea" },
+        ]}
+        actions={(r) =>
+          r.status !== "cancelled" && r.total_cents > r.paid_cents ? (
+            <Button size="sm" variant="secondary" onClick={() => setPaying(r as BookingRow)}>
+              Encaisser
+            </Button>
+          ) : null
+        }
+      />
+      <PaymentDialog booking={paying} onClose={() => setPaying(null)} />
+    </>
+  );
+}
+
+/** Manager's services and prices (deposit and instalments per price). */
+export function BookingServices({ categories }: { categories?: { value: string; label: string }[] } = {}) {
+  const services = useServices();
+  const options = (services.data ?? []).map((s) => ({ value: s.id, label: s.title }));
+  return (
+    <div className="space-y-8">
+      <CrudTable
+        table="usin_services"
+        title="Prestations"
+        hint="Ce que vos clients peuvent réserver. « Rendez-vous » : une personne par créneau. « Groupe » : atelier, cours ou formation avec des places."
+        orderBy="sort_order"
+        ascending
+        defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
+        columns={[
+          { key: "title", label: "Nom", required: true, list: true },
+          categories?.length
+            ? { key: "category", label: "Catégorie", type: "select", list: true, options: categories }
+            : { key: "category", label: "Catégorie", hint: "Pour regrouper (ex. Soins, Formations, Ateliers)" },
+          { key: "kind", label: "Type", type: "select", list: true, options: [{ value: "appointment", label: "Rendez-vous" }, { value: "session", label: "Groupe (places)" }] },
+          { key: "duration_min", label: "Durée (minutes)", type: "number", list: true },
+          { key: "slug", label: "Adresse", type: "slug" },
+          { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
+          { key: "body", label: "Texte complet de la page", type: "textarea" },
+          { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends (vide = la durée en minutes)" },
+          { key: "image_url", label: "Photo", type: "image" },
+          { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
+          { key: "places", label: "Lieux", type: "tags", hint: "Vide = l'adresse de l'entreprise" },
+          { key: "payment", label: "Paiement", type: "select", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
+          { key: "deposit_cents", label: "Acompte en ligne", type: "money", hint: "Vide = celui du tarif, sinon le pourcentage des réglages" },
+          { key: "is_published", label: "Visible sur le site", type: "boolean" },
+          { key: "sort_order", label: "Ordre", type: "number" },
+        ]}
+      />
+      <CrudTable
+        table="usin_service_prices"
+        title="Tarifs"
+        hint="Un ou plusieurs tarifs par prestation. Acompte et paiement en plusieurs fois : réglés tarif par tarif."
+        orderBy="sort_order"
+        ascending
+        defaults={{ installments: 1 }}
+        label={(r) => `${options.find((o) => o.value === r.service_id)?.label ?? "—"} · ${r.label || "Tarif"}`}
+        columns={[
+          { key: "service_id", label: "Prestation", type: "select", required: true, options },
+          { key: "label", label: "Nom du tarif" },
+          { key: "amount_cents", label: "Prix", type: "money", required: true, list: true },
+          { key: "deposit_cents", label: "Acompte", type: "money", hint: "Vide = celui de la prestation ou des réglages" },
+          { key: "installments", label: "Solde payable en", type: "select", list: true, options: [{ value: "1", label: "1 fois" }, { value: "2", label: "2 fois" }, { value: "3", label: "3 fois" }] },
+          { key: "sort_order", label: "Ordre", type: "number" },
+        ]}
+      />
+    </div>
+  );
+}
+
+const orDefault = (v: unknown, d: string) => (v === undefined || v === null || v === "" ? d : String(v));
+
+/** Manager's booking settings: payment on site / online, default deposit, balance deadline, cancellation delay. */
+export function BookingSettings() {
+  const { get, save } = useContent();
+  const [v, setV] = useState({
+    payment: String(get("booking.payment") || "onsite"),
+    deposit: orDefault(get("booking.deposit_percent"), "0"),
+    balance: orDefault(get("booking.balance_days"), "7"),
+    cancel: orDefault(get("booking.cancel_hours"), "24"),
+  });
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await save("booking.payment", v.payment);
+      await save("booking.deposit_percent", Math.min(100, Math.max(0, Number(v.deposit) || 0)));
+      await save("booking.balance_days", Math.max(0, Number(v.balance) || 0));
+      await save("booking.cancel_hours", Math.max(0, Number(v.cancel) || 0));
+      toast("Enregistré ✓");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <Card className="space-y-5 p-5 sm:p-6">
+      <SectionTitle title="Réglages des réservations" />
+      <FormGrid>
+        <Field label="Paiement" hint="En ligne : par carte, l'argent arrive sur votre compte Stripe.">
+          <Select value={v.payment} onChange={(e) => setV({ ...v, payment: e.target.value })}>
+            <option value="onsite">Sur place uniquement</option>
+            <option value="both">Sur place ou en ligne, au choix du client</option>
+            <option value="online">En ligne uniquement</option>
+          </Select>
+        </Field>
+        <Field label="Acompte par défaut (%)" hint="Utilisé quand ni le tarif ni la prestation n'ont d'acompte. 0 = pas d'acompte.">
+          <Input type="number" min={0} max={100} value={v.deposit} onChange={(e) => setV({ ...v, deposit: e.target.value })} />
+        </Field>
+        <Field label="Solde à régler au plus tard (jours avant)" hint="Paiement en plusieurs fois : la dernière échéance tombe ce nombre de jours avant la date.">
+          <Input type="number" min={0} value={v.balance} onChange={(e) => setV({ ...v, balance: e.target.value })} />
+        </Field>
+        <Field label="Annulation en ligne possible jusqu'à (heures avant)">
+          <Input type="number" min={0} value={v.cancel} onChange={(e) => setV({ ...v, cancel: e.target.value })} />
+        </Field>
+      </FormGrid>
+      <Button loading={busy} onClick={submit}>
+        Enregistrer
+      </Button>
+    </Card>
+  );
+}
+
+/**
+ * The four management sections, ready for <AdminConsole sections={[…, ...bookingSections()]} />.
+ */
+export function bookingSections(group = "Réservations"): AdminSection[] {
+  return [
+    { id: "agenda", label: "Agenda", icon: <CalendarDays className="size-4" />, element: <BookingAgenda />, group },
+    { id: "reservations", label: "Réservations", icon: <ListChecks className="size-4" />, element: <BookingList />, group },
+    { id: "prestations", label: "Prestations et tarifs", icon: <Sparkles className="size-4" />, element: <BookingServices />, group },
+    { id: "reglages-reservations", label: "Réglages", icon: <Settings2 className="size-4" />, element: <BookingSettings />, group },
+  ];
+}

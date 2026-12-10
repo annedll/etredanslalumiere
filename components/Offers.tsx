@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Clock, MapPin, Users, Send, Copy, Check, CalendarDays, Bell } from "lucide-react";
 import { z } from "zod";
 import { useI18n } from "../lib/i18n";
-import { WaitlistButton } from "../lib/engage";
+import { joinWaitlist, WaitlistButton } from "../lib/engage";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate, offerPath, imgProps } from "../lib/data";
 import type { Offering } from "../lib/defaults";
@@ -67,7 +67,7 @@ export function SessionCard({ s }: { s: any }) {
       </div>
       <div className="flex flex-col gap-2 sm:items-end">
         <Badge tone={full ? "red" : left <= 3 ? "amber" : "green"}><Users className="h-3.5 w-3.5" />{full ? t("common.full") : t("common.places").replace("{n}", String(left))}</Badge>
-        {full ? (isConfigured ? <WaitlistButton supabase={supabase} waitlistKey={s.id} /> : <Badge>{t("common.full")}</Badge>) : <ButtonLink to={`/inscription/${s.id}`} size="sm">{t("session.register")}</ButtonLink>}
+        {full ? (isConfigured ? <WaitlistButton supabase={supabase} waitlistKey={s.id} /> : <Badge>{t("common.full")}</Badge>) : <ButtonLink to={`/rendez-vous?prestation=${encodeURIComponent(s.offering?.slug || "")}&creneau=${s.id}`} size="sm">{t("session.register")}</ButtonLink>}
       </div>
     </Card>
   );
@@ -110,7 +110,7 @@ export function OfferWaitlist({ offeringId }: { offeringId: string }) {
       <Input type="email" inputMode="email" autoComplete="email" placeholder={t("book.email")} value={email} onChange={(e) => setEmail(e.target.value)} className="min-w-0" />
       <Button variant="secondary" loading={busy} onClick={async () => {
         const p = wl.safeParse({ email }); if (!p.success) { setErr(t("val.email")); return; }
-        setBusy(true); if (isConfigured && !offeringId.startsWith("d-")) await supabase.from("waitlist").insert({ offering_id: offeringId, email: p.data.email }); setBusy(false); setDone(true);
+        setBusy(true); if (isConfigured && !offeringId.startsWith("d-")) await joinWaitlist("service:" + offeringId, { email: p.data.email }, supabase).catch(() => undefined); setBusy(false); setDone(true);
       }}><Bell className="h-4 w-4" />{t("offer.notify")}</Button>
       {err && <p className="text-sm text-red-600">{err}</p>}
     </div>

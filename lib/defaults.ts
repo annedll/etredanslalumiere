@@ -74,8 +74,6 @@ export const DEFAULT_SETTINGS: Record<string, any> = {
   "book.intro": "Choisissez votre soin, puis réservez un créneau libre ou demandez à être rappelée. Le paiement se fait sur place ou par virement.",
   "health.warning": "Les soins énergétiques sont complémentaires et ne remplacent pas un avis, un diagnostic ou un traitement médical.",
   "cancel.policy": "Merci de prévenir au moins 48 heures à l'avance en cas d'empêchement. Pour les formations, une date de report vous est proposée en priorité.",
-  "booking.mode": "slots",
-  "booking.calendly_url": "",
   "deposit.percent": "0",
   "pay.balance_days": "7",
   "meditation.card_price": "110",
@@ -95,8 +93,6 @@ export const SETTING_GROUPS: { title: string; fields: SettingField[] }[] = [
     { key: "home.announce.enabled", label: "Afficher le bandeau d'annonce", type: "bool" }, { key: "home.announce.text", label: "Texte du bandeau d'annonce" },
   ] },
   { title: "Réservation, paiement et avertissements", fields: [
-    { key: "booking.mode", label: "Mode de réservation (« slots » = créneaux du site, « calendly » = lien externe)" },
-    { key: "booking.calendly_url", label: "Lien Calendly (facultatif)" },
     { key: "deposit.percent", label: "Acompte par défaut, en % du prix (0 = pas d'acompte ; chaque offre peut avoir le sien)", type: "number" },
     { key: "pay.balance_days", label: "Paiement en plusieurs fois : le solde doit être réglé au plus tard … jours avant la date (les échéances sont réparties d'ici là)", type: "number" },
     { key: "cancel.policy", label: "Politique d'annulation", type: "textarea" },

@@ -592,12 +592,21 @@ $$;
 
 -- PAIEMENT CONFIRMÉ (écrit par la plateforme)
 create or replace function public.on_stripe_payment() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_ref text := coalesce(new.reference, ''); v_id uuid; r record; o record; pay record;
+declare v_ref text := coalesce(new.reference, ''); v_id uuid; r record; o record; pay record; v_bk uuid; v_amt int;
 begin
   if coalesce(new.status, 'paid') not in ('paid','complete','succeeded') then return new; end if;
   if v_ref like 'regp:%' then
     -- Un paiement d'une inscription (acompte, échéance, solde ou paiement complet).
     v_id := nullif(substr(v_ref, 6), '')::uuid;
+    -- Depuis la bascule sur le bloc Réservation, l'échéance est dans usin_booking_payments (même identifiant).
+    if to_regclass('public.usin_booking_payments') is not null then
+      execute 'select booking_id, amount_cents from public.usin_booking_payments where id = $1 and status = ''pending''' into v_bk, v_amt using v_id;
+      if v_bk is not null and new.amount >= v_amt then
+        execute 'update public.usin_booking_payments set status = ''paid'', paid_at = now(), stripe_session_id = $2 where id = $1' using v_id, new.stripe_session_id;
+        execute 'select public.usin_bk_record_payment($1, $2)' using v_bk, v_amt;
+        return new;
+      end if;
+    end if;
     select * into pay from public.registration_payments where id = v_id;
     if pay.id is not null and pay.status = 'pending' and new.amount >= pay.amount_cents then
       update public.registration_payments set status = 'paid', paid_at = now(), stripe_session_id = new.stripe_session_id where id = v_id;
@@ -655,6 +664,12 @@ begin
   select id into v from auth.users where lower(email) = lower(p_email);
   delete from public.appointments where lower(email) = lower(p_email) or (v is not null and user_id = v);
   delete from public.waitlist where lower(email) = lower(p_email);
+  -- Bloc Réservation : les rendez-vous sans paiement sont supprimés ; ceux avec un paiement sont anonymisés (comptabilité).
+  if to_regclass('public.usin_bookings') is not null then
+    execute 'delete from public.usin_bookings b where (lower(b.email) = lower($1) or ($2 is not null and b.user_id = $2)) and b.paid_cents = 0' using p_email, v;
+    execute 'update public.usin_bookings set first_name = ''Anonyme'', last_name = '''', email = ''anonyme@invalid.local'', phone = null, message = null, user_id = null where lower(email) = lower($1) or ($2 is not null and user_id = $2)' using p_email, v;
+  end if;
+  if to_regclass('public.usin_waitlist') is not null then execute 'delete from public.usin_waitlist where lower(email) = lower($1)' using p_email; end if;
   delete from public.contact_messages where lower(email) = lower(p_email);
   delete from public.feedback where lower(email) = lower(p_email);
   if v is not null then delete from public.meditation_cards where user_id = v; delete from auth.users where id = v; end if;
@@ -1152,3 +1167,106 @@ alter table public.ebooks add column if not exists i18n jsonb;
 
 -- Places of an offer given « Sur place » (lines of « Lieux », the site's address included); none = the site's address.
 alter table public.offerings add column if not exists places text[] not null default '{}';
+
+-- ===== Bascule sur le bloc Réservation d'Usin =====
+-- Toutes les données de réservation passent dans les tables du bloc (usin_*), avec les MÊMES identifiants : liens,
+-- paiements en cours, rappels et cartes cadeaux continuent de fonctionner. Rejouable sans rien dupliquer (on conflict).
+-- Les anciennes tables sont gardées telles quelles comme historique.
+do $bascule$
+declare v_re text := '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$';
+begin
+  if to_regclass('public.usin_services') is null then return; end if;
+
+  -- Prestations : la catégorie reprend l'ancien type (soin, numérologie, formation, atelier, méditation).
+  insert into public.usin_services (id, title, slug, summary, body, duration_label, image_url, kind, modes, places, deposit_cents, is_published, sort_order, category, i18n, payment, duration_min, created_at)
+  select o.id, left(o.title, 160), o.slug, left(o.summary, 2000), left(o.body, 20000), left(o.duration_label, 80), o.image_url,
+    case when coalesce(o.is_bookable_slot, false) or o.kind in ('soin', 'numerologie') then 'appointment' else 'session' end,
+    coalesce((select array_agg(case m when 'cabinet' then 'onsite' when 'visio' then 'online' else m end) from unnest(o.modes) m), '{onsite}'),
+    coalesce(o.places, '{}'), o.deposit_cents, coalesce(o.is_published, true), coalesce(o.sort_order, 0), o.kind, o.i18n,
+    case when coalesce(o.is_bookable_slot, false) or o.kind in ('soin', 'numerologie') then 'onsite' else 'online' end,
+    60, coalesce(o.created_at, now())
+  from public.offerings o
+  on conflict do nothing;
+
+  insert into public.usin_service_prices (id, service_id, label, amount_cents, deposit_cents, installments, sort_order, i18n, created_at)
+  select p.id, p.offering_id, left(coalesce(p.label, ''), 120), greatest(0, p.amount_cents), p.deposit_cents, greatest(1, least(3, coalesce(p.installments, 1))), coalesce(p.sort_order, 0), p.i18n, coalesce(p.created_at, now())
+  from public.offering_prices p where exists (select 1 from public.usin_services s where s.id = p.offering_id)
+  on conflict do nothing;
+
+  -- Dates des formations, ateliers et méditations (groupes).
+  insert into public.usin_slots (id, service_id, price_id, starts_at, ends_at, location, is_online, capacity, status, co_host, is_featured, created_at)
+  select s.id, s.offering_id, (select p.id from public.usin_service_prices p where p.id = s.price_id), s.starts_at, s.ends_at, left(s.location, 300), coalesce(s.is_online, false),
+    greatest(1, s.capacity), case when s.status = 'cancelled' then 'cancelled' else 'open' end, left(s.co_host, 120), coalesce(s.is_featured, false), coalesce(s.created_at, now())
+  from public.sessions s where s.ends_at > s.starts_at and exists (select 1 from public.usin_services v where v.id = s.offering_id)
+  on conflict do nothing;
+
+  -- Créneaux de rendez-vous (un créneau réservé à la main, sans rendez-vous, reste bloqué).
+  insert into public.usin_slots (id, service_id, starts_at, ends_at, location, is_online, capacity, status, created_at)
+  select a.id, null, a.starts_at, a.ends_at, left(a.location, 300), coalesce(a.mode, '') = 'visio', 1,
+    case when a.is_booked and not exists (select 1 from public.appointments x where x.slot_id = a.id and x.status <> 'cancelled') then 'blocked' else 'open' end,
+    coalesce(a.created_at, now())
+  from public.availability_slots a where a.ends_at > a.starts_at
+  on conflict do nothing;
+
+  insert into public.usin_special_days (id, day, label, closed, created_at)
+  select d.id, d.day, left(coalesce(d.label, ''), 120), d.closed, coalesce(d.created_at, now()) from public.special_days d
+  on conflict do nothing;
+
+  -- Rendez-vous et demandes de rappel.
+  insert into public.usin_bookings (id, kind, slot_id, service_id, price_id, user_id, first_name, last_name, email, phone, message, mode, status, total_cents, paid_cents, created_at)
+  select a.id, case when a.type = 'callback' then 'callback' else 'slot' end,
+    (select s.id from public.usin_slots s where s.id = a.slot_id), (select v.id from public.usin_services v where v.id = a.offering_id),
+    (select p.id from public.usin_service_prices p where p.id = a.price_id), a.user_id,
+    left(coalesce(nullif(trim(a.first_name), ''), split_part(a.email, '@', 1)), 80), left(coalesce(a.last_name, ''), 80), lower(trim(a.email)), left(a.phone, 30), left(a.message, 2000),
+    case a.mode when 'cabinet' then 'onsite' when 'visio' then 'online' else a.mode end,
+    case a.status when 'done' then 'done' when 'cancelled' then 'cancelled' else 'confirmed' end,
+    coalesce((select p.amount_cents from public.offering_prices p where p.id = a.price_id), 0), case when coalesce(a.paid_online, false) then coalesce((select p.amount_cents from public.offering_prices p where p.id = a.price_id), 0) else 0 end,
+    coalesce(a.created_at, now())
+  from public.appointments a where trim(a.email) ~* v_re
+  on conflict do nothing;
+
+  -- Inscriptions aux formations et ateliers, avec leurs paiements (acompte, échéances).
+  insert into public.usin_bookings (id, kind, slot_id, service_id, price_id, user_id, first_name, last_name, email, phone, status, total_cents, paid_cents, plan, created_at)
+  select r.id, 'slot', (select s.id from public.usin_slots s where s.id = r.session_id), se.offering_id, (select p.id from public.usin_service_prices p where p.id = r.price_id), r.user_id,
+    left(coalesce(nullif(trim(pr.first_name), ''), split_part(coalesce(pr.email, u.email), '@', 1)), 80), left(coalesce(pr.last_name, ''), 80), lower(trim(coalesce(pr.email, u.email))), left(pr.phone, 30),
+    case when r.status in ('cancelled', 'refunded') then 'cancelled' when r.status = 'paid' then 'paid' when coalesce(r.paid_cents, 0) > 0 then 'partial' else 'pending' end,
+    coalesce(r.total_cents, r.amount_cents, 0), coalesce(r.paid_cents, 0), coalesce(r.plan, '[]'::jsonb), coalesce(r.created_at, now())
+  from public.registrations r
+  join public.sessions se on se.id = r.session_id
+  left join public.profiles pr on pr.id = r.user_id
+  left join auth.users u on u.id = r.user_id
+  where trim(coalesce(pr.email, u.email, '')) ~* v_re and exists (select 1 from public.usin_services v where v.id = se.offering_id)
+  on conflict do nothing;
+
+  insert into public.usin_booking_payments (id, booking_id, amount_cents, label, method, status, stripe_session_id, created_at, paid_at)
+  select p.id, p.registration_id, p.amount_cents, p.label, p.method, p.status, p.stripe_session_id, coalesce(p.created_at, now()), p.paid_at
+  from public.registration_payments p where exists (select 1 from public.usin_bookings b where b.id = p.registration_id)
+  on conflict do nothing;
+
+  -- Liste d'attente « prochaines dates » : rejoint celle d'Usin (prévenue automatiquement à chaque nouvelle date).
+  if to_regclass('public.usin_waitlist') is not null then
+    insert into public.usin_waitlist (key, email, created_at)
+    select 'service:' || w.offering_id, lower(trim(w.email)), coalesce(w.created_at, now()) from public.waitlist w where w.offering_id is not null
+    on conflict do nothing;
+  end if;
+
+  -- Rappels d'échéance : ceux de l'ancien système sont remplacés par ceux du bloc.
+  if to_regclass('public.usin_scheduled') is not null then
+    delete from public.usin_scheduled where sent_at is null and reference like 'pay:%';
+    perform public.usin_bk_schedule_reminder(b.id) from public.usin_bookings b where b.status = 'partial' and not exists (select 1 from public.usin_scheduled x where x.reference = 'bkpay:' || b.id and x.sent_at is null);
+  end if;
+end $bascule$;
+
+do $$ begin
+  if to_regclass('public.usin_services') is not null then
+    comment on table public.offerings is 'usin:archive — repris dans usin_services (bloc Réservation)';
+    comment on table public.offering_prices is 'usin:archive — repris dans usin_service_prices';
+    comment on table public.sessions is 'usin:archive — repris dans usin_slots';
+    comment on table public.availability_slots is 'usin:archive — repris dans usin_slots';
+    comment on table public.appointments is 'usin:archive — repris dans usin_bookings';
+    comment on table public.registrations is 'usin:archive — repris dans usin_bookings';
+    comment on table public.registration_payments is 'usin:archive — repris dans usin_booking_payments';
+    comment on table public.special_days is 'usin:archive — repris dans usin_special_days';
+    comment on table public.waitlist is 'usin:archive — repris dans usin_waitlist';
+  end if;
+end $$;

@@ -275,6 +275,53 @@ export function ReviewsAdmin({ supabase }: { supabase: SupabaseClient }) {
 
 // ------------------------------------------------------------------ waiting list
 
+/**
+ * Management: who is waiting, grouped by what they wait for (a full date, « the next dates » of a service…), with a
+ * button to write to them all. labelOf(key) names each list (e.g. the title of the service).
+ */
+export function WaitlistAdmin({ supabase, labelOf }: { supabase: SupabaseClient; labelOf?: (key: string) => string | undefined }) {
+  const [rows, setRows] = useState<{ key: string; email: string; name: string | null; notified_at: string | null; created_at: string }[] | null>(null);
+  useEffect(() => {
+    void supabase
+      .from("usin_waitlist")
+      .select("key, email, name, notified_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(2000)
+      .then(({ data }) => setRows((data ?? []) as never));
+  }, [supabase]);
+  if (!rows) return <div className="h-32 animate-pulse rounded-2xl bg-black/5 dark:bg-white/10" />;
+  const groups = new Map<string, typeof rows>();
+  for (const r of rows) groups.set(r.key, [...(groups.get(r.key) ?? []), r]);
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold">Liste d'attente</h2>
+        <p className="text-sm opacity-70">Les personnes sont prévenues automatiquement quand une place se libère ou qu'une nouvelle date est créée.</p>
+      </div>
+      {groups.size === 0 && <p className="rounded-xl bg-black/5 p-4 text-sm dark:bg-white/10">Personne n'attend pour le moment.</p>}
+      <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {[...groups].map(([key, list]) => {
+          const waiting = list.filter((r) => !r.notified_at);
+          return (
+            <li key={key} className="min-w-0 space-y-2 rounded-2xl border border-black/10 p-4 dark:border-white/10">
+              <p className="font-semibold">{labelOf?.(key) || key}</p>
+              <p className="text-sm opacity-70">
+                {waiting.length} en attente{list.length > waiting.length ? ` · ${list.length - waiting.length} déjà prévenue(s)` : ""}
+              </p>
+              <p className="break-words text-sm">{list.map((r) => r.email).join(", ")}</p>
+              {waiting.length > 0 && (
+                <a href={`mailto:?bcc=${encodeURIComponent(waiting.map((r) => r.email).join(","))}`} className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-4 text-sm font-medium dark:border-white/20">
+                  Écrire à ces personnes
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** Registers someone on the waiting list of a slot / class / product (`key` = its id). */
 export async function joinWaitlist(key: string, person: { name?: string; email?: string }, supabase?: SupabaseClient | null) {
   await post("/waitlist/join", { key, ...person, accessToken: await token(supabase) });

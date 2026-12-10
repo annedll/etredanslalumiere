@@ -3,7 +3,7 @@ import { Hourglass, Megaphone, Cookie, UserCog, BarChart3, FileText, Sparkles, C
 import { useSeo } from "../lib/seo";
 import { LEGAL_PAGES, legalDefaultText, type LegalKind } from "../lib/legal";
 import { NotificationSettings, notify } from "../lib/notify";
-import { ReviewsAdmin, NewsletterAdmin, releaseWaitlist } from "../lib/engage";
+import { ReviewsAdmin, NewsletterAdmin, WaitlistAdmin } from "../lib/engage";
 import { ImageEditor, uploadImage } from "../lib/image-editor";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, ListEditor, money, fmtDate, addressLine } from "../lib/data";
@@ -12,7 +12,7 @@ import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, Weekly
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
-import { AgendaBoard } from "../components/AgendaBoard";
+import { BookingServices } from "../lib/booking";
 
 type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
 
@@ -113,10 +113,13 @@ function Dashboard() {
       supabase.from("page_views").select("path").gte("created_at", d30).limit(5000),
       supabase.from("stripe_payments").select("amount,created_at,description"),
       supabase.from("feedback").select("*").order("created_at", { ascending: false }).limit(5),
-      supabase.from("appointments").select("*, offering:offerings(title), slot:availability_slots(starts_at)").in("status", ["new", "confirmed"]).order("created_at", { ascending: false }).limit(30),
-      supabase.from("registrations").select("*, session:sessions(starts_at, offering:offerings(title))").order("created_at", { ascending: false }).limit(8),
-      supabase.from("sessions").select("*, offering:offerings(title)").gte("starts_at", now.toISOString()).neq("status", "cancelled").order("starts_at").limit(8),
-      supabase.from("offerings").select("slug,title"),
+      // Rendez-vous, inscriptions et dates : bloc Réservation (présentés comme avant).
+      supabase.from("usin_bookings").select("*, offering:usin_services(title, kind), slot:usin_slots(starts_at)").in("status", ["confirmed"]).order("created_at", { ascending: false }).limit(30)
+        .then((r: any) => ({ data: (r.data || []).filter((b: any) => b.kind === "callback" || b.offering?.kind === "appointment").map((b: any) => ({ ...b, type: b.kind, status: "new" })) })),
+      supabase.from("usin_bookings").select("*, session:usin_slots(starts_at, offering:usin_services(title, kind))").eq("kind", "slot").order("created_at", { ascending: false }).limit(20)
+        .then((r: any) => ({ data: (r.data || []).filter((b: any) => b.session?.offering?.kind === "session").slice(0, 8).map((b: any) => ({ ...b, amount_cents: b.total_cents })) })),
+      supabase.from("usin_slots").select("*, offering:usin_services(title, kind)").not("service_id", "is", null).gte("starts_at", now.toISOString()).neq("status", "cancelled").order("starts_at").limit(8),
+      supabase.from("usin_services").select("slug,title"),
       supabase.from("posts").select("slug,title"),
       supabase.from("ebooks").select("slug,title"),
     ]).then(([v7, v30, pay, fb, apt, reg, ses, of, po, eb]) => {
@@ -194,7 +197,6 @@ function Content() {
                 ? <div className="relative"><Input type="number" inputMode="decimal" value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} className="pr-10" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500">€</span></div>
                 : <Input type="number" inputMode="decimal" value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />)
               : f.type === "address" ? <AddressInput value={draft[f.key] ?? ""} onChange={(v) => setDraft((d: any) => ({ ...d, [f.key]: v }))} onPick={(a) => setDraft((d: any) => ({ ...d, [f.key]: a.street || a.line, "biz.postal": a.postcode || d["biz.postal"], "biz.city": a.city || d["biz.city"], "biz.country": a.country || d["biz.country"] }))} />
-              : f.key === "booking.mode" ? <Select value={draft[f.key] || "slots"} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}><option value="slots">Créneaux du site</option><option value="calendly">Lien Calendly externe</option></Select>
               : <Input value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />}
           </Field>
           </div>
@@ -205,32 +207,9 @@ function Content() {
   );
 }
 
-/** Prices of one offer, opened from its row (an offer and its prices are edited together). */
-function OfferPrices({ offer }: { offer: any }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Tarifs</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} wide title={`Tarifs · ${offer.title}`}>
-        <Crud table="offering_prices" title="Tarifs de l'offre" where={{ offering_id: offer.id }} order="sort_order" asc cols={["label", "amount_cents", "deposit_cents", "installments"]} defaults={{ sort_order: 0, installments: 1 }}
-          fields={[{ k: "label", label: "Libellé (ex. 1 séance, 4 séances)" }, { k: "amount_cents", label: "Prix", type: "money" },
-            { k: "deposit_cents", label: "Acompte", type: "money", hint: "Montant payé à l'inscription. Vide = acompte de l'offre ou % par défaut ; 0 = pas d'acompte." },
-            { k: "installments", label: "Reste payable en", type: "select", options: [["1", "1 fois"], ["2", "2 fois"], ["3", "3 fois"]], hint: "Le client choisit : tout payer, ou l'acompte puis le reste en plusieurs fois (rappel par email avant chaque échéance)." },
-            { k: "sort_order", label: "Ordre", type: "number" }]} />
-      </Dialog>
-    </>
-  );
-}
-
 function Offers() {
-  // The places created in « Lieux » (the site's address first): an offer « Sur place » can be given in several.
-  const places = usePlaces();
-  return (
-    <div className="space-y-10">
-      <Crud table="offerings" title="Offres et leurs tarifs" order="sort_order" asc cols={["title", "kind", "is_published"]} actions={(r) => <OfferPrices offer={r} />} defaults={{ kind: "soin", modes: ["cabinet"], is_published: true, sort_order: 50 }}
-        fields={[{ k: "title", label: "Titre" }, { k: "slug", label: "Adresse de la page (ex. soin-energetique)" }, { k: "kind", label: "Catégorie", type: "select", options: KINDS }, { k: "summary", label: "Résumé", type: "textarea" }, { k: "body", label: "Description complète", type: "textarea" }, { k: "deposit_cents", label: "Acompte de cette offre en € (vide = acompte par défaut des Informations, 0 = pas d'acompte)", type: "money" }, { k: "duration_label", label: "Durée (ex. 1h30)" }, { k: "modes", label: "Modalités", type: "modes" }, { k: "places", label: "Lieux « Sur place » (liste modifiable dans « Lieux » ; aucun = adresse du site)", type: "places", options: places }, { k: "image_url", label: "Image", type: "image" }, { k: "is_bookable_slot", label: "Réservable sur créneau", type: "bool" }, { k: "is_published", label: "Publiée", type: "bool" }, { k: "sort_order", label: "Ordre d'affichage", type: "number" }]} />
-    </div>
-  );
+  // Prestations et tarifs du bloc Réservation, avec les catégories du site.
+  return <BookingServices categories={KINDS.map(([value, label]) => ({ value, label }))} />;
 }
 
 /** Places of the agenda: the site's address first, then those added in « Lieux ». */
@@ -247,64 +226,8 @@ function Places() {
     fields={[{ k: "name", label: "Nom du lieu (ex. Salle Zen, En plein air)" }, { k: "address", label: "Adresse (tapez pour voir les propositions)", type: "address" }, { k: "is_active", label: "Proposé dans l'agenda", type: "bool" }, { k: "sort_order", label: "Position dans la liste (1 = en premier)", type: "number" }]} />;
 }
 
-function Sessions() {
-  const app = useApp();
-  const places = usePlaces();
-  const offs = useOptions("offerings", (r) => r.title);
-  // Prices of the chosen offer only (picked automatically when it has one).
-  const [priceRows, setPriceRows] = useState<any[]>([]);
-  useEffect(() => { supabase.from("offering_prices").select("id, offering_id, label, amount_cents, sort_order").order("sort_order").then(({ data }) => setPriceRows(data || [])); }, []);
-  const pricesFor = (row: any): [string, string][] => priceRows.filter((p) => p.offering_id === row.offering_id).map((p) => [p.id, `${p.label} (${money(p.amount_cents)})`]);
-  const dup = async (r: any, reload: () => void) => { const { id, created_at, offering, seats_taken, ...rest } = r; const add = (s: string) => new Date(+new Date(s) + 7 * 864e5).toISOString(); const { error } = await supabase.from("sessions").insert({ ...rest, starts_at: add(r.starts_at), ends_at: add(r.ends_at), seats_taken: 0, status: "open" }); if (error) toast("Duplication impossible, réessayez.", "error"); else { toast("Session dupliquée."); releaseWaitlist(r.offering_id, { service: offering?.title, date: add(r.starts_at), url: "/agenda" }, supabase); } reload(); };
-  const regs = async (r: any) => { const { data } = await supabase.from("registrations").select("status, amount_cents, created_at, profile:profiles(first_name,last_name,email,phone)").eq("session_id", r.id); csv((data || []).map((x: any) => ({ prenom: x.profile?.first_name, nom: x.profile?.last_name, email: x.profile?.email, telephone: x.profile?.phone, statut: x.status, montant: (x.amount_cents / 100).toFixed(2), date: x.created_at })), "inscrits.csv"); };
-  const cancel = async (r: any, reload: () => void) => {
-    if (!confirm("Annuler cette session et prévenir les inscrits ?")) return;
-    await supabase.from("sessions").update({ status: "cancelled" }).eq("id", r.id);
-    const { data } = await supabase.from("registrations").select("id, profile:profiles(first_name,last_name,email)").eq("session_id", r.id).in("status", ["paid", "pending"]);
-    (data || []).forEach((x: any) => notify("booking.cancelled", { name: `${x.profile?.first_name || ""} ${x.profile?.last_name || ""}`, email: x.profile?.email, service: r.offering?.title, date: r.starts_at, reference: x.id, url: "/compte" }, supabase));
-    reload();
-  };
-  return <div className="space-y-8"><AgendaBoard /><Crud table="sessions" title="Liste des sessions" order="starts_at" select="*, offering:offerings(title)" label={(r) => `${r.offering?.title || "Session"} · ${show({ k: "", label: "", type: "datetime" }, r.starts_at)}`} cols={["seats_taken", "capacity", "status"]}
-    defaults={{ capacity: 10, seats_taken: 0, status: "open", is_online: false, location: addressLine(app.settings, app.get) }}
-    actions={(r, reload) => <><Button size="sm" variant="ghost" onClick={() => dup(r, reload)}><Copy className="h-4 w-4" />+7 jours</Button><Button size="sm" variant="ghost" onClick={() => regs(r)}><Download className="h-4 w-4" />Inscrits</Button>{r.status !== "cancelled" && <Button size="sm" variant="ghost" onClick={() => cancel(r, reload)}><XCircle className="h-4 w-4" />Annuler</Button>}</>}
-    fields={[{ k: "offering_id", label: "Offre", type: "select", options: offs }, { k: "price_id", label: "Tarif", type: "select", optionsFor: pricesFor, emptyLabel: "Au choix de la personne", hint: "Seuls les tarifs de l'offre choisie sont proposés." }, { k: "starts_at", label: "Début", type: "datetime" }, { k: "ends_at", label: "Fin", type: "datetime" }, { k: "location", label: "Lieu (liste modifiable dans « Lieux »)", type: "select", options: places }, { k: "is_online", label: "En ligne", type: "bool" }, { k: "capacity", label: "Nombre de places", type: "number" }, { k: "seats_taken", label: "Places prises", type: "number" }, { k: "co_host", label: "Co-animatrice" }, { k: "status", label: "Statut", type: "select", options: [["open", "Ouverte"], ["full", "Complète"], ["cancelled", "Annulée"]] }, { k: "is_featured", label: "Mise en avant", type: "bool" }]} /></div>;
-}
 
-function Slots() {
-  const places = usePlaces();
-  const [loc, setLoc] = useState("");
-  const [mode, setMode] = useState("cabinet");
-  const [n, setN] = useState(0);
-  return (
-    <div className="space-y-6">
-      <WeeklyPlanner
-        onCreate={async (slots) => {
-          const { error } = await supabase.from("availability_slots").insert(slots.map((x) => ({ starts_at: x.start, ends_at: x.end, mode, is_booked: false, location: loc || null })));
-          if (error) throw new Error(error.message);
-          setN((v) => v + 1);
-        }}
-        extra={
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Lieu"><Select value={loc} onChange={(e) => setLoc(e.target.value)}><option value="">Cabinet (adresse du site)</option>{places.slice(1).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-            <Field label="Mode"><Select value={mode} onChange={(e) => setMode(e.target.value)}>{MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-          </div>
-        }
-      />
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">Pour bloquer des congés, supprimez les créneaux concernés ou cochez « Réservé ».</p>
-      <Crud key={n} table="availability_slots" title="Créneaux de disponibilité" order="starts_at" asc label={(r) => show({ k: "", label: "", type: "datetime" }, r.starts_at)} cols={["mode", "is_booked"]} defaults={{ mode: "cabinet", is_booked: false }}
-        fields={[{ k: "starts_at", label: "Début", type: "datetime" }, { k: "ends_at", label: "Fin", type: "datetime" }, { k: "mode", label: "Mode", type: "select", options: MODES }, { k: "location", label: "Lieu (vide = cabinet ; liste dans « Lieux »)", type: "select", options: places }, { k: "is_booked", label: "Réservé / bloqué", type: "bool" }]} />
-    </div>
-  );
-}
 
-function Appointments() {
-  const setStatus = async (r: any, s: string, reload: () => void) => { await supabase.from("appointments").update({ status: s }).eq("id", r.id); if (s === "cancelled" && r.slot_id) await supabase.from("availability_slots").update({ is_booked: false }).eq("id", r.slot_id); if (s === "cancelled") notify("booking.cancelled", { name: `${r.first_name} ${r.last_name}`, email: r.email, service: r.offering?.title, date: r.slot?.starts_at, reference: r.id, url: "/compte" }, supabase); reload(); };
-  return <Crud table="appointments" title="Rendez-vous et demandes de rappel" noCreate select="*, offering:offerings(title), slot:availability_slots(starts_at)"
-    label={(r) => `${r.first_name} ${r.last_name} · ${r.offering?.title || ""} · ${r.type === "callback" ? "À rappeler" : r.slot ? fmtDate(r.slot.starts_at) : ""}`} cols={["status", "phone", "email"]}
-    actions={(r, reload) => <><ButtonLink to={phoneHref(r.phone)} variant="ghost" size="sm"><Phone className="h-4 w-4" />Appeler</ButtonLink><ButtonLink to={`mailto:${r.email}?subject=${encodeURIComponent("Votre rendez-vous")}`} variant="ghost" size="sm"><Mail className="h-4 w-4" />Email</ButtonLink>
-      <Select value={r.status} onChange={(e) => setStatus(r, e.target.value, reload)} className="!w-auto !h-10 text-sm"><option value="new">Nouveau</option><option value="confirmed">Confirmé</option><option value="done">Terminé</option><option value="cancelled">Annulé</option></Select></>}
-    fields={[{ k: "first_name", label: "Prénom" }, { k: "last_name", label: "Nom" }, { k: "email", label: "Email" }, { k: "phone", label: "Téléphone" }, { k: "status", label: "Statut", type: "select", options: [["new", "Nouveau"], ["confirmed", "Confirmé"], ["done", "Terminé"], ["cancelled", "Annulé"]] }, { k: "message", label: "Message", type: "textarea" }]} />;
-}
 
 function Ebooks() {
   const [n, setN] = useState(0);
@@ -314,19 +237,6 @@ function Ebooks() {
     fields={[{ k: "title", label: "Titre" }, { k: "slug", label: "Adresse de la page" }, { k: "description", label: "Description", type: "textarea" }, { k: "cover_url", label: "Couverture", type: "image" }, { k: "price_cents", label: "Prix", type: "money" }, { k: "is_published", label: "Publié", type: "bool" }]} />;
 }
 
-function Waitlist() {
-  const [rows, setRows] = useState<any[]>([]);
-  useEffect(() => { supabase.from("waitlist").select("*, offering:offerings(title)").order("created_at", { ascending: false }).then(({ data }) => setRows(data || [])); }, []);
-  const groups = rows.reduce((m: any, r: any) => { (m[r.offering?.title || "—"] ||= []).push(r.email); return m; }, {});
-  return (
-    <div className="space-y-4"><h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">Liste d'attente</h2>
-      {!rows.length ? <EmptyState title="Personne n'attend de date pour le moment" /> : Object.entries(groups).map(([t, emails]: any) => (
-        <Card key={t} className="p-5 flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{t}</p><p className="text-sm text-neutral-600 dark:text-neutral-400">{emails.length} personne(s)</p></div>
-          <ButtonLink variant="primary" size="sm" to={`mailto:?bcc=${encodeURIComponent(emails.join(","))}&subject=${encodeURIComponent("Nouvelle date : " + t)}`}><Mail className="h-4 w-4" />Prévenir tout le monde</ButtonLink></Card>
-      ))}
-    </div>
-  );
-}
 
 type LegalSection = { title: string; body: string };
 const toSections = (text: string): LegalSection[] => String(text || "").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean).map((b) => {
@@ -369,12 +279,26 @@ function Legal() {
   );
 }
 
+/** Listes d'attente : dates complètes et « prochaines dates » d'une prestation (prévenues automatiquement). */
+function WaitingLists() {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    Promise.all([supabase.from("usin_services").select("id,title"), supabase.from("usin_slots").select("id,starts_at,service:usin_services(title)").not("service_id", "is", null)]).then(([sv, sl]) => {
+      const m: Record<string, string> = {};
+      (sv.data || []).forEach((x: any) => (m["service:" + x.id] = `${x.title} · prochaines dates`));
+      (sl.data || []).forEach((x: any) => (m[x.id] = `${x.service?.title || ""} · ${fmtDate(x.starts_at)} (complet)`));
+      setNames(m);
+    });
+  }, []);
+  return <WaitlistAdmin supabase={supabase} labelOf={(k) => names[k]} />;
+}
+
 function Rgpd() {
   const [email, setEmail] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const ok = /^\S+@\S+\.\S+$/.test(email.trim());
   const exp = async () => { setBusy(true); const e = email.trim().toLowerCase(); const { data: prof } = await supabase.from("profiles").select("*").ilike("email", e); const uid = prof?.[0]?.id;
-    const [apt, msgs, wl, reg, ord] = await Promise.all([supabase.from("appointments").select("*").ilike("email", e), supabase.from("contact_messages").select("*").ilike("email", e), supabase.from("waitlist").select("*").ilike("email", e), uid ? supabase.from("registrations").select("*").eq("user_id", uid) : { data: [] }, uid ? supabase.from("orders").select("*").eq("user_id", uid) : { data: [] }] as any);
-    const blob = new Blob([JSON.stringify({ profile: prof, appointments: apt.data, contact_messages: msgs.data, waitlist: wl.data, registrations: reg.data, orders: ord.data }, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "export-rgpd.json"; a.click(); setBusy(false); };
+    const [apt, msgs, wl, reg, ord] = await Promise.all([supabase.from("usin_bookings").select("*, payments:usin_booking_payments(*)").ilike("email", e), supabase.from("contact_messages").select("*").ilike("email", e), supabase.from("usin_waitlist").select("*").ilike("email", e), Promise.resolve({ data: [] }), uid ? supabase.from("orders").select("*").eq("user_id", uid) : { data: [] }] as any);
+    const blob = new Blob([JSON.stringify({ profile: prof, bookings: apt.data, contact_messages: msgs.data, waitlist: wl.data, orders: ord.data }, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "export-rgpd.json"; a.click(); setBusy(false); };
   const del = async () => { if (!confirm("Supprimer toutes les données de cette personne ? Les données comptables (paiements) sont conservées pendant la durée légale.")) return; setBusy(true); const { error } = await supabase.rpc("admin_delete_person", { p_email: email.trim() }); setBusy(false); setMsg(error ? "Suppression impossible, réessayez." : "Données supprimées."); };
   const purge = async () => { const { error } = await supabase.rpc("purge_old_contacts"); setMsg(error ? "Opération impossible, réessayez." : "Demandes de contact de plus de 12 mois supprimées."); };
   return (
@@ -387,8 +311,8 @@ function Rgpd() {
 }
 
 const SECTIONS = [
-  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Offres & tarifs", Sparkles, "Activité"], ["places", "Lieux", MapPin, "Activité"], ["slots", "Disponibilités", Clock, "Activité"], ["sessions", "Agenda", CalendarDays, "Activité"],
-  ["apts", "Rendez-vous", PhoneCall, "Clients"], ["regs", "Inscriptions & ventes", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
+  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Offres & tarifs", Sparkles, "Activité"], ["places", "Lieux", MapPin, "Activité"],
+  ["regs", "Ventes (e-books, packs)", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
   ["posts", "Blog", Newspaper, "Contenus"], ["ebooks", "E-books", BookOpen, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
   ["news", "Newsletter", Megaphone, "Communication"], ["social", "Réseaux sociaux", Share2, "Communication"], ["notif", "Notifications", Bell, "Communication"],
   ["legal", "Pages légales", Scale, "Site et sécurité"], ["rgpd", "RGPD & bêta", Cookie, "Site et sécurité"],
@@ -402,11 +326,7 @@ export function AdminPage() {
     dash: <Dashboard />,
     content: <Content />,
     offers: <Offers />,
-    sessions: <Sessions />,
-    slots: <Slots />,
-    apts: <Appointments />,
     regs: <div className="space-y-10">
-          <Crud table="registrations" title="Inscriptions" noCreate select="*, session:sessions(starts_at, offering:offerings(title)), profile:profiles(email)" label={(r) => `${r.session?.offering?.title || ""} · ${r.profile?.email || ""}`} cols={["status", "total_cents", "paid_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["partial", "Payée en partie"], ["paid", "Payée"], ["cancelled", "Annulée"], ["refunded", "Remboursée"]] }, { k: "total_cents", label: "Total", type: "money" }, { k: "paid_cents", label: "Déjà payé", type: "money" }]} />
           <Crud table="orders" title="Commandes" noCreate select="*, ebook:ebooks(title), profile:profiles(email)" label={(r) => `${r.item_type === "ebook" ? "E-book " + (r.ebook?.title || "") : r.item_type === "meditation_card" ? "Carnet de méditations" : "Pack"} · ${r.profile?.email || ""}`} cols={["status", "amount_cents"]} fields={[{ k: "status", label: "Statut", type: "select", options: [["pending", "En attente"], ["paid", "Payée"], ["refunded", "Remboursée"]] }, { k: "amount_cents", label: "Montant", type: "money" }]} />
         </div>,
     ebooks: <Ebooks />,
@@ -414,7 +334,7 @@ export function AdminPage() {
           fields={[{ k: "title", label: "Titre" }, { k: "slug", label: "Adresse de la page" }, { k: "category", label: "Catégorie", type: "select", options: [["soins", "Soins énergétiques"], ["numerologie", "Numérologie"], ["reiki", "Reiki"], ["meditation", "Méditation"]] }, { k: "excerpt", label: "Résumé", type: "textarea" }, { k: "body", label: "Texte de l'article (laissez une ligne vide entre deux paragraphes)", type: "textarea" }, { k: "cover_url", label: "Image de couverture", type: "image" }, { k: "og_image_url", label: "Image de partage (1200×630)", type: "image" }, { k: "published_at", label: "Date de publication (planification possible)", type: "datetime" }, { k: "is_published", label: "Publié", type: "bool" }]} />,
     reviews: <ReviewsAdmin supabase={supabase} />,
     places: <Places />,
-    wait: <Waitlist />,
+    wait: <WaitingLists />,
     msgs: <Crud table="contact_messages" title="Messages de contact" noCreate cols={["email", "handled"]} label={(r) => `${r.name} · ${r.subject || String(r.message).slice(0, 50)}`}
           actions={(r, reload) => <Button size="sm" variant="secondary" onClick={async () => { await supabase.from("contact_messages").update({ handled: !r.handled }).eq("id", r.id); reload(); }}>{r.handled ? "Marquer non traité" : "Marquer traité"}</Button>}
           fields={[{ k: "name", label: "Nom" }, { k: "email", label: "Email" }, { k: "handled", label: "Traité", type: "bool" }]} />,

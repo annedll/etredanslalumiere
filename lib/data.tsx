@@ -85,12 +85,40 @@ export function useQuery<T>(fn: () => PromiseLike<{ data: any; error: any }>, fa
 }
 
 const sortPrices = (o: any) => ({ ...o, prices: [...(o.prices || [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) });
+// Les offres et les dates viennent du bloc Réservation d'Usin (tables usin_*), présentées comme avant pour les pages du site.
+const MODE_BACK: Record<string, string> = { onsite: "cabinet", online: "visio", distance: "distance", home: "domicile" };
+const toOffering = (s: any) =>
+  s && "duration_min" in s
+    ? { ...s, kind: s.category || (s.kind === "session" ? "atelier" : "soin"), modes: (s.modes || []).map((m: string) => MODE_BACK[m] || m), is_bookable_slot: s.kind === "appointment" }
+    : s;
 export function useOfferings() {
-  const q = useQuery<Offering[]>(() => supabase.from("offerings").select("*, prices:offering_prices(*)").eq("is_published", true).order("sort_order"), DEFAULT_OFFERINGS);
-  return { ...q, data: q.data.map(sortPrices) as Offering[] };
+  const q = useQuery<Offering[]>(() => supabase.from("usin_services").select("*, prices:usin_service_prices(*)").eq("is_published", true).order("sort_order"), DEFAULT_OFFERINGS);
+  return { ...q, data: q.data.map(toOffering).map(sortPrices) as Offering[] };
 }
 export function useSessions() {
-  return useQuery<any[]>(() => supabase.from("sessions").select("*, offering:offerings(id,title,slug,kind,deposit_cents,i18n,prices:offering_prices(id,label,amount_cents,i18n,sort_order,deposit_cents,installments)), price:offering_prices(id,label,amount_cents,i18n,deposit_cents,installments)").gte("starts_at", new Date().toISOString()).neq("status", "cancelled").order("starts_at"), DEFAULT_SESSIONS);
+  return useQuery<any[]>(
+    async () => {
+      const now = new Date().toISOString();
+      const [rows, open] = await Promise.all([
+        supabase
+          .from("usin_slots")
+          .select("*, offering:usin_services(id,title,slug,category,kind,deposit_cents,i18n,duration_min,modes,prices:usin_service_prices(id,label,amount_cents,i18n,sort_order,deposit_cents,installments)), price:usin_service_prices(id,label,amount_cents,i18n,deposit_cents,installments)")
+          .not("service_id", "is", null)
+          .gte("starts_at", now)
+          .neq("status", "cancelled")
+          .order("starts_at"),
+        supabase.rpc("usin_open_slots", { p_from: now, p_to: new Date(Date.now() + 400 * 864e5).toISOString(), p_service: null }),
+      ]);
+      if (rows.error) return { data: null, error: rows.error };
+      const left = new Map(((open.data as any[]) || []).map((o) => [o.id, o.places_left]));
+      const data = ((rows.data as any[]) || []).map((r) => {
+        const placesLeft = left.has(r.id) ? Number(left.get(r.id)) : 0;
+        return { ...r, offering_id: r.service_id, offering: toOffering(r.offering), seats_taken: Math.max(0, r.capacity - placesLeft), status: r.status === "open" && placesLeft <= 0 ? "full" : r.status };
+      });
+      return { data, error: null };
+    },
+    DEFAULT_SESSIONS,
+  );
 }
 
 export const KIND_BASE: Record<string, string> = { soin: "/soins", numerologie: "/soins", formation: "/formations", atelier: "/ateliers", meditation: "/ateliers" };
