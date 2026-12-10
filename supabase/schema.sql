@@ -1300,3 +1300,6 @@ do $$ begin
     comment on table public.waitlist is 'usin:archive — repris dans usin_waitlist';
   end if;
 end $$;
+
+-- ===== Ajout du 2026-12-10 08:32 =====
+

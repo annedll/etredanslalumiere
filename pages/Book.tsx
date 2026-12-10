@@ -12,7 +12,7 @@ import { phoneHref } from "../components/Layout";
 
 /** Prise de rendez-vous : le bloc Réservation d'Usin (soins sur place, demande de rappel), dans la page d'Anne. */
 export function BookPage() {
-  useSeo({ title: "Prendre rendez-vous pour un soin énergétique à Bailleul", description: "Réservez en ligne un créneau de soin énergétique, de consultation ou de numérologie avec Anne Kételair, ou demandez à être rappelée. Paiement sur place ou par virement." });
+  useSeo({ title: "Prendre rendez-vous pour un soin énergétique à Bailleul", description: "Réservez un soin énergétique ou une consultation à Bailleul (Estaimpuis) avec Anne Kételair, en ligne ou à distance. Paiement sur place ou par virement." });
   const { t } = useI18n() as any;
   const app = useApp();
   const [sp] = useSearchParams();

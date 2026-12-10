@@ -21,8 +21,8 @@
     },
     {
       "path": "/avis",
-      "title": "Votre avis sur les séances d'Anne Kételair à Estaimpuis · Être dans la lumière",
-      "description": "Partagez votre expérience après une consultation énergétique, une initiation Reiki, un atelier ou une méditation au cabinet de Bailleul (Estaimpuis) : votre note aide d'autres personnes.",
+      "title": "Avis et témoignages sur les séances d'Anne Kételair · Être dans la lumière",
+      "description": "Avis et témoignages de personnes accompagnées par Anne Kételair à Bailleul (Estaimpuis) : soins énergétiques, Reiki, numérologie, ateliers et méditations. Partagez aussi votre expérience.",
       "source": "/App.tsx#ReviewsPage"
     },
     {
@@ -30,6 +30,12 @@
       "title": "Blog : soins énergétiques, Reiki, numérologie, méditation · Être dans la lumière",
       "description": "Articles d'Anne Kételair sur les soins énergétiques, le Reiki Usui, la numérologie de la Métamorphose et la méditation, pour mieux comprendre et cheminer.",
       "source": "/pages/Public.tsx#BlogPage"
+    },
+    {
+      "path": "/boutique",
+      "title": "Boutique : guides et fichiers à télécharger à Bailleul · Être dans la lumière",
+      "description": "Guides, fichiers à télécharger et ressources à emporter chez soi, proposés par Anne Kételair à Bailleul (Estaimpuis). Paiement sécurisé en ligne.",
+      "source": "/App.tsx#ShopPage"
     },
     {
       "path": "/contact",
@@ -50,6 +56,17 @@
       "source": "/pages/Public.tsx#FormationsPage"
     },
     {
+      "path": "/offrir",
+      "title": "Offrir un soin énergétique ou une carte cadeau · Bailleul · Être dans la lumière",
+      "description": "Offrez un soin énergétique, une séance de Reiki ou une carte cadeau du montant de votre choix, à imprimer ou envoyée par email le jour de votre choix.",
+      "source": "/App.tsx#GiftOfferPage"
+    },
+    {
+      "path": "/panier",
+      "title": "Être dans la lumière · Ouvrir une porte vers la libération",
+      "description": "Anne Kételair, thérapeute énergéticienne à Bailleul : soins énergétiques, Reiki, numérologie et méditations, au cabinet ou à distance. Réservez en ligne."
+    },
+    {
       "path": "/qui-suis-je",
       "title": "Qui suis-je ? Anne Kételair, thérapeute énergéticienne · Être dans la lumière",
       "description": "Anne Kételair, thérapeute énergéticienne, coach bien-être et enseignante Reiki à Bailleul (Estaimpuis) : son approche, ses outils et les systèmes qu'elle transmet.",
@@ -58,7 +75,13 @@
     {
       "path": "/rendez-vous",
       "title": "Prendre rendez-vous pour un soin énergétique à Bailleul · Être dans la lumière",
-      "description": "Réservez en ligne un créneau de soin énergétique, de consultation ou de numérologie avec Anne Kételair, ou demandez à être rappelée. Paiement sur place ou par virement.",
+      "description": "Réservez un soin énergétique ou une consultation à Bailleul (Estaimpuis) avec Anne Kételair, en ligne ou à distance. Paiement sur place ou par virement.",
+      "source": "/pages/Book.tsx#BookPage"
+    },
+    {
+      "path": "/reserver",
+      "title": "Prendre rendez-vous pour un soin énergétique à Bailleul · Être dans la lumière",
+      "description": "Réservez un soin énergétique ou une consultation à Bailleul (Estaimpuis) avec Anne Kételair, en ligne ou à distance. Paiement sur place ou par virement.",
       "source": "/pages/Book.tsx#BookPage"
     },
     {
@@ -74,10 +97,94 @@
       "source": "/pages/SwPage.tsx#SwPage"
     },
     {
-      "path": "/offrir",
-      "title": "Offrir un soin énergétique ou une carte cadeau · Être dans la lumière",
-      "description": "Offrez un soin énergétique, une séance de Reiki ou une carte cadeau du montant de votre choix, à imprimer ou envoyée par email le jour de votre choix.",
-      "source": "/App.tsx#GiftOfferPage"
+      "path": "/formations/reiki-usui-niveau-3",
+      "title": "Reiki Usui Niveau 3 · Être dans la lumière",
+      "description": "Cette initiation vous permettra d'utiliser le symbole du Maître, plus de puissance et une pratique qui permet de travailler sur les couches plus élevées dans le"
+    },
+    {
+      "path": "/formations/lahochi",
+      "title": "Lahochi · Être dans la lumière",
+      "description": "Le Lahochi vous ouvre les portes des énergies de haute vibration, avec un protocole simple qui agit sur les méridiens et une bonne protection. Une initiation qu"
+    },
+    {
+      "path": "/soins/soin-energetique",
+      "title": "Soin énergétique seul · Être dans la lumière",
+      "description": "Un temps de soin pour prendre soin de vous, vous retrouver, vous apaiser et vous régénérer...Egalement pour votre en animal de compagnie. Recevez un soin de vot"
+    },
+    {
+      "path": "/soins/accompagnement",
+      "title": "Accompagnement · Être dans la lumière",
+      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
+    },
+    {
+      "path": "/soins/consultation-soin-energetique",
+      "title": "Consultation avec soin énergétique · Être dans la lumière",
+      "description": "Écoute, décodage biologique et soin énergétique en 1h30."
+    },
+    {
+      "path": "/soins/genealogie-soin-energetique",
+      "title": "Généalogie et soin énergétique · Être dans la lumière",
+      "description": "Prendre conscience de son arbre et de ses schémas répétitifs."
+    },
+    {
+      "path": "/ateliers/enfant-interieur",
+      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
+      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
+    },
+    {
+      "path": "/ateliers/systeme-energetique",
+      "title": "Initiation au système énergétique · Être dans la lumière",
+      "description": "Comprendre les bases du système énergétique."
+    },
+    {
+      "path": "/formations/triangle-dore-isis",
+      "title": "Triangle Doré d'Isis · Être dans la lumière",
+      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
+    },
+    {
+      "path": "/ateliers/art-therapie",
+      "title": "Art-thérapie, connaissance de soi · Être dans la lumière",
+      "description": "3 heures pour mieux se connaître par la création."
+    },
+    {
+      "path": "/ateliers/meditations-hebdomadaires",
+      "title": "Méditations hebdomadaires · Être dans la lumière",
+      "description": "Méditation guidée à thème, olfactif et oracle, chaque semaine."
+    },
+    {
+      "path": "/formations/reiki-usui-niveau-2",
+      "title": "Reiki Usui Niveau 2 · Être dans la lumière",
+      "description": "Après avoir été initié(e) au Reiki 1, ce niveau é vous amène 4 symboles et des nouvelles techniques de soin vous apportant plus de puissance et d'agir plus préc"
+    },
+    {
+      "path": "/formations/lahochi-13e-octave",
+      "title": "Lahochi / 13e Octave · Être dans la lumière",
+      "description": "Une journée d'initiation à ce système de soin par les mains. Oeuvrer dans une bulle de lumière puissante. Etre en connexion avec des énergies de haute vibration"
+    },
+    {
+      "path": "/ateliers/pendule-radiesthesie",
+      "title": "Initiation au pendule / Radiesthésie niveau 1 · Être dans la lumière",
+      "description": "Entrer dans l'univers de la radiesthésie par la pratique du pendule. Nous pratiquerons ensemble et recevrez toute la théorie, les protocoles, la protection... V"
+    },
+    {
+      "path": "/formations/reiki-usui",
+      "title": "Reiki Usui Niveau 1 · Être dans la lumière",
+      "description": "Initiation en 1er degré de Reiki Usui, pouvoir se connecter à l'énergie universelle, s'auto-traiter et faire des soins aux autres et au Vivant. Préceptes du Rei"
+    },
+    {
+      "path": "/soins/consultation-soin-energetique-vibratoire",
+      "title": "Consultation avec soin énergétique vibratoire · Être dans la lumière",
+      "description": "Je vous accompagne vers votre libération et la prochaine étape de votre évolution par l'écoute, le décodage biologique, les HE olfactives, le coaching et un soi"
+    },
+    {
+      "path": "/formations/shamballa",
+      "title": "Shamballa · Être dans la lumière",
+      "description": "Initiation au système énergétique Shamballa."
+    },
+    {
+      "path": "/soins/numerologie-metamorphose",
+      "title": "Numérologie de la Métamorphose · Être dans la lumière",
+      "description": "Réponse à une problématique à partir de votre thème de naissance."
     }
   ]
 }
