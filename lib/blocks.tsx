@@ -7,12 +7,14 @@ import { Sheet } from "./mobile";
 import { languages } from "./i18n";
 import { env } from "./env";
 import { useServices, useCategories, serviceUrl, categoryUrl, money, type BookingService, type OpenSlot } from "./booking";
+import { NewsletterSignup } from "./engage";
+import { useProducts, AddToCartButton } from "./shop";
 
 // ------------------------------------------------------------------ model
 
-export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed";
+export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed" | "gallery" | "map" | "stats" | "newsletter" | "quiz" | "team" | "steps" | "pricing" | "posts" | "products" | "float";
 type Texts = { kicker?: string; title?: string; text?: string; label?: string };
-export type BlockItem = { q?: string; a?: string; name?: string; logo?: string; url?: string; text?: string };
+export type BlockItem = { q?: string; a?: string; name?: string; logo?: string; url?: string; text?: string; role?: string; value?: string; caption?: string; price?: string; features?: string; featured?: boolean };
 export type Block = Texts & {
   id: string;
   type: BlockType;
@@ -66,6 +68,15 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Appel à l'action", d_cta: "Une phrase forte et un bouton", t_faq: "Questions fréquentes", d_faq: "Les réponses aux questions qu'on vous pose",
     t_video: "Vidéos", d_video: "Une vidéo, ou les dernières de votre chaîne YouTube", t_partner: "Partenaires", d_partner: "Un partenaire, un site ami, un lien extérieur",
     t_embed: "Intégration", d_embed: "Playlist, brochure, formulaire, billetterie, carte…",
+    t_gallery: "Galerie photo", d_gallery: "Mosaïque, carrousel, avant / après", t_map: "Carte du lieu", d_map: "Adresse, horaires et itinéraire, sans cookie",
+    t_stats: "Chiffres clés", d_stats: "Ans d'expérience, personnes accompagnées…", t_newsletter: "Newsletter", d_newsletter: "Inscription, avec un petit cadeau si vous voulez",
+    t_quiz: "Orientation", d_quiz: "« Quel soin est fait pour moi ? » : un choix, un conseil", t_team: "Équipe", d_team: "Portraits et rôles",
+    t_steps: "Étapes", d_steps: "Comment ça se passe, de 1 à 4", t_pricing: "Formules et tarifs", d_pricing: "Tableau de formules, une mise en avant",
+    t_posts: "Derniers articles", d_posts: "Le blog, toujours à jour", t_products: "Produits", d_products: "Produits de la boutique, ajout au panier",
+    t_float: "Bouton flottant", d_float: "Rendez-vous ou WhatsApp, toujours à portée de doigt", templates: "Modèles prêts", mine: "Mes modèles", saveModel: "Enregistrer comme modèle",
+    modelName: "Nom du modèle ?", modelSaved: "Modèle enregistré", photo: "Photo", caption: "Légende", address: "Adresse", hoursText: "Horaires, accès (facultatif)", directions: "Itinéraire",
+    value: "Chiffre", legend: "Légende", answer: "Réponse proposée", advice: "Ce qu'on conseille", role: "Rôle", step: "Étape", plan: "Formule", price: "Prix",
+    features: "Ce qui est compris (une ligne par point)", featured: "Mise en avant", readMore: "Lire", floatHint: "Le bouton apparaît en bas de l'écran sur cette page.", before: "Avant", after: "Après", restart: "Recommencer",
   },
   en: {
     add: "Add a section", choose: "What kind of section?", layout: "Layout", reco: "Recommended for your site", all: "All layouts", content: "Content", look: "Look", show: "Display",
@@ -84,6 +95,15 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Call to action", d_cta: "A strong sentence and a button", t_faq: "FAQ", d_faq: "Answers to the questions you are asked", t_video: "Videos",
     d_video: "A video, or the latest of your YouTube channel", t_partner: "Partners", d_partner: "A partner, a friendly site, an outside link", t_embed: "Embed",
     d_embed: "Playlist, brochure, form, ticketing, map…",
+    t_gallery: "Photo gallery", d_gallery: "Mosaic, carousel, before / after", t_map: "Map", d_map: "Address, hours and directions, no cookie",
+    t_stats: "Key figures", d_stats: "Years of experience, people helped…", t_newsletter: "Newsletter", d_newsletter: "Sign-up, with a small gift if you like",
+    t_quiz: "Guide", d_quiz: "« Which service is for me? »: one choice, one advice", t_team: "Team", d_team: "Portraits and roles",
+    t_steps: "Steps", d_steps: "How it goes, from 1 to 4", t_pricing: "Plans and prices", d_pricing: "Table of plans, one highlighted",
+    t_posts: "Latest articles", d_posts: "The blog, always up to date", t_products: "Products", d_products: "Shop products, add to cart",
+    t_float: "Floating button", d_float: "Booking or WhatsApp, always at hand", templates: "Ready-made", mine: "My templates", saveModel: "Save as template",
+    modelName: "Template name?", modelSaved: "Template saved", photo: "Photo", caption: "Caption", address: "Address", hoursText: "Hours, access (optional)", directions: "Directions",
+    value: "Figure", legend: "Caption", answer: "Answer offered", advice: "What we advise", role: "Role", step: "Step", plan: "Plan", price: "Price",
+    features: "What is included (one line per point)", featured: "Highlighted", readMore: "Read", floatHint: "The button shows at the bottom of the screen on this page.", before: "Before", after: "After", restart: "Start again",
   },
   nl: {
     add: "Sectie toevoegen", choose: "Welk soort sectie?", layout: "Opmaak", reco: "Aanbevolen voor uw site", all: "Alle opmaken", content: "Inhoud", look: "Uitzicht", show: "Weergave",
@@ -102,6 +122,15 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Oproep tot actie", d_cta: "Een sterke zin en een knop", t_faq: "Veelgestelde vragen", d_faq: "Antwoorden op de vragen die u krijgt", t_video: "Video's",
     d_video: "Een video, of de laatste van uw YouTube-kanaal", t_partner: "Partners", d_partner: "Een partner, een bevriende site, een externe link", t_embed: "Insluiten",
     d_embed: "Playlist, brochure, formulier, ticketverkoop, kaart…",
+    t_gallery: "Fotogalerij", d_gallery: "Mozaïek, carrousel, voor / na", t_map: "Kaart", d_map: "Adres, uren en route, zonder cookies",
+    t_stats: "Kerncijfers", d_stats: "Jaren ervaring, begeleide mensen…", t_newsletter: "Nieuwsbrief", d_newsletter: "Inschrijving, met een klein geschenk als u wilt",
+    t_quiz: "Keuzehulp", d_quiz: "« Welke behandeling past bij mij? »: één keuze, één advies", t_team: "Team", d_team: "Portretten en rollen",
+    t_steps: "Stappen", d_steps: "Hoe het verloopt, van 1 tot 4", t_pricing: "Formules en prijzen", d_pricing: "Tabel met formules, één in de kijker",
+    t_posts: "Laatste artikels", d_posts: "De blog, altijd bijgewerkt", t_products: "Producten", d_products: "Winkelproducten, in winkelmand",
+    t_float: "Zwevende knop", d_float: "Afspraak of WhatsApp, altijd bij de hand", templates: "Kant-en-klaar", mine: "Mijn modellen", saveModel: "Opslaan als model",
+    modelName: "Naam van het model?", modelSaved: "Model opgeslagen", photo: "Foto", caption: "Bijschrift", address: "Adres", hoursText: "Uren, toegang (optioneel)", directions: "Route",
+    value: "Cijfer", legend: "Bijschrift", answer: "Voorgesteld antwoord", advice: "Wat we aanraden", role: "Rol", step: "Stap", plan: "Formule", price: "Prijs",
+    features: "Wat inbegrepen is (één regel per punt)", featured: "In de kijker", readMore: "Lezen", floatHint: "De knop verschijnt onderaan het scherm op deze pagina.", before: "Voor", after: "Na", restart: "Opnieuw",
   },
 };
 function useW() {
@@ -122,6 +151,7 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "editorial", label: "Éditorial (magazine)", styles: ["epure", "moderne"], sketch: "editorial" },
     { id: "organic", label: "Image en arche, citation manuscrite", styles: ["chaleureux"], sketch: "organic" },
     { id: "quote", label: "Grande citation", styles: ["epure", "chaleureux"], sketch: "quote" },
+    { id: "sticky", label: "Image fixe, texte qui défile", styles: ["moderne", "epure"], sketch: "sticky" },
   ] },
   { type: "services", make: () => ({ title: "À découvrir", limit: 3 }), layouts: [
     { id: "cards", label: "Cartes avec photo", styles: ["epure", "moderne", "chaleureux"], sketch: "cards" },
@@ -176,6 +206,52 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "grid", label: "Grille de partenaires", styles: ["epure", "moderne", "chaleureux"], sketch: "cards" },
     { id: "logos", label: "Logos qui défilent", styles: ["moderne"], sketch: "marquee" },
   ] },
+  { type: "gallery", make: () => ({ title: "En images", items: [] }), layouts: [
+    { id: "mosaic", label: "Mosaïque", styles: ["moderne", "chaleureux"], sketch: "wall" },
+    { id: "grid", label: "Grille régulière", styles: ["epure"], sketch: "tiles" },
+    { id: "carousel", label: "Carrousel", styles: ["moderne"], sketch: "carousel" },
+    { id: "beforeafter", label: "Avant / après à glisser", styles: ["moderne", "epure"], sketch: "beforeafter" },
+  ] },
+  { type: "map", make: () => ({ title: "Où nous trouver" }), layouts: [
+    { id: "side", label: "Carte et adresse côte à côte", styles: ["epure", "moderne", "chaleureux"], sketch: "split" },
+    { id: "full", label: "Grande carte, adresse posée dessus", styles: ["moderne"], sketch: "overlay" },
+  ] },
+  { type: "stats", make: () => ({ items: [{ value: "15", name: "ans d'expérience" }, { value: "800", name: "personnes accompagnées" }, { value: "4,9/5", name: "note moyenne" }] }), layouts: [
+    { id: "row", label: "Grands chiffres qui comptent", styles: ["epure", "moderne"], sketch: "stats" },
+    { id: "cards", label: "Cartes", styles: ["chaleureux", "moderne"], sketch: "plain" },
+  ] },
+  { type: "newsletter", make: () => ({ title: "Recevoir nos nouvelles", text: "Conseils et dates, une à deux fois par mois. Désinscription en un clic." }), layouts: [
+    { id: "simple", label: "Simple et centré", styles: ["epure", "moderne"], sketch: "center" },
+    { id: "gift", label: "Avec un cadeau (image)", styles: ["chaleureux", "moderne"], sketch: "split" },
+  ] },
+  { type: "quiz", make: () => ({ title: "Quel soin est fait pour moi ?", items: [{ name: "J'ai besoin de me détendre", text: "Un soin énergétique vous aidera à relâcher les tensions.", url: "/" }, { name: "Je veux comprendre ce que je vis", text: "Une consultation pour faire le point ensemble.", url: "/" }] }), layouts: [
+    { id: "steps", label: "Une question, puis un conseil", styles: ["chaleureux", "moderne", "epure"], sketch: "quiz" },
+    { id: "cards", label: "Toutes les réponses en cartes", styles: ["epure", "moderne"], sketch: "plain" },
+  ] },
+  { type: "team", make: () => ({ title: "Qui sommes-nous", items: [{ name: "Prénom Nom", role: "Rôle", text: "Quelques mots." }] }), layouts: [
+    { id: "round", label: "Portraits ronds", styles: ["chaleureux", "epure"], sketch: "round" },
+    { id: "cards", label: "Cartes, texte au survol", styles: ["moderne"], sketch: "cards" },
+  ] },
+  { type: "steps", make: () => ({ title: "Comment ça se passe", items: [{ name: "Premier contact", text: "On fait connaissance." }, { name: "La séance", text: "Un moment pour vous." }, { name: "Le suivi", text: "On fait le point." }] }), layouts: [
+    { id: "line", label: "Étapes reliées par une ligne", styles: ["moderne", "epure"], sketch: "timeline" },
+    { id: "vertical", label: "Frise verticale", styles: ["chaleureux", "epure"], sketch: "vline" },
+  ] },
+  { type: "pricing", make: () => ({ title: "Formules", items: [{ name: "Découverte", price: "60 €", features: "1 séance\nBilan", url: "/" }, { name: "Accompagnement", price: "160 €", features: "3 séances\nSuivi entre les séances", url: "/", featured: true }] }), layouts: [
+    { id: "columns", label: "Colonnes, une mise en avant", styles: ["moderne", "epure", "chaleureux"], sketch: "pricing" },
+    { id: "list", label: "Liste épurée", styles: ["epure"], sketch: "menu" },
+  ] },
+  { type: "posts", make: () => ({ title: "Derniers articles", limit: 3 }), layouts: [
+    { id: "magazine", label: "Magazine (un grand, les autres à côté)", styles: ["moderne", "epure"], sketch: "feature" },
+    { id: "cards", label: "Cartes", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
+  ] },
+  { type: "products", make: () => ({ title: "La boutique", limit: 4 }), layouts: [
+    { id: "cards", label: "Cartes avec bouton panier", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
+    { id: "carousel", label: "Carrousel", styles: ["moderne"], sketch: "carousel" },
+  ] },
+  { type: "float", make: () => ({ label: "Prendre rendez-vous", to: "/", space: "s" }), layouts: [
+    { id: "pill", label: "Bouton arrondi en bas à droite", styles: ["epure", "moderne", "chaleureux"], sketch: "float" },
+    { id: "whatsapp", label: "Bulle WhatsApp", styles: ["moderne", "chaleureux"], sketch: "float" },
+  ] },
   { type: "embed", make: () => ({ title: "" }), layouts: [
     { id: "framed", label: "Dans un cadre avec titre", styles: ["epure", "moderne", "chaleureux"], sketch: "single" },
     { id: "full", label: "Pleine largeur", styles: ["moderne"], sketch: "overlay" },
@@ -229,6 +305,14 @@ function Sketch({ s }: { s: string }) {
     twocol: <div className="grid h-full grid-cols-2 gap-1"><div className="space-y-1">{l("w-full")}{l("w-4/5")}{l("w-full")}</div><div className={cx(g, "opacity-20")} /></div>,
     single: <div className={cx(b, "flex h-full items-center justify-center opacity-60")}><span className="text-white">▶</span></div>,
     feature: <div className="grid h-full grid-cols-3 gap-1"><div className={cx(b, "col-span-2 opacity-60")} /><div className="space-y-1">{l("w-full")}{l("w-full")}{l("w-full")}</div></div>,
+    sticky: <div className="grid h-full grid-cols-2 gap-1.5"><div className={cx(b, "h-7 opacity-60")} /><div className="space-y-1">{l("w-full")}{l("w-4/5")}{l("w-full")}{l("w-3/5")}{l("w-full")}</div></div>,
+    beforeafter: <div className="relative grid h-full grid-cols-2 overflow-hidden rounded"><div className={cx(b, "opacity-30")} /><div className={cx(b, "opacity-70")} /><div className="absolute inset-y-0 left-1/2 w-0.5 bg-white" /></div>,
+    stats: <div className="flex h-full items-center justify-around">{["15", "800", "4,9"].map((x) => <span key={x} className="text-sm font-black text-[var(--brand)]">{x}</span>)}</div>,
+    quiz: <div className="space-y-1">{l("w-4/5")}<div className="flex gap-1">{box(b + " h-3 w-10 rounded-full opacity-60")}{box(g + " h-3 w-10 rounded-full")}</div><div className="rounded border border-[var(--brand)] p-0.5">{l("w-3/5")}</div></div>,
+    round: <div className="flex h-full items-center justify-around">{[0, 1, 2].map((i) => <div key={i} className={cx(b, "size-7 rounded-full opacity-60")} />)}</div>,
+    vline: <div className="relative h-full space-y-1.5 pl-3"><div className="absolute inset-y-0 left-1 w-px bg-current opacity-30" />{[0, 1, 2].map((i) => <div key={i} className="flex items-center gap-1"><div className={cx(b, "size-1.5 rounded-full")} />{l("w-3/4")}</div>)}</div>,
+    pricing: <div className="grid h-full grid-cols-3 items-end gap-1">{[0, 1, 2].map((i) => <div key={i} className={cx("rounded border border-current/20", i === 1 ? "h-full bg-[var(--brand)]/40" : "h-4/5")} />)}</div>,
+    float: <div className="relative h-full rounded border border-current/20"><div className={cx(b, "absolute bottom-1 right-1 h-3 w-10 rounded-full")} /></div>,
   };
   return <div className="h-12 w-full text-neutral-700 dark:text-neutral-300">{map[s] ?? map.center}</div>;
 }
@@ -362,6 +446,13 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
             {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85">{b.text}</p>}
             <Btn b={b} dark={dark} />
           </div>
+        </div>
+      );
+    case "sticky":
+      return (
+        <div className={cx("grid gap-8 md:grid-cols-2 md:gap-14", b.flip && "md:[&>*:first-child]:order-2")}>
+          <div className="md:sticky md:top-28 md:self-start"><Img src={b.image} className="aspect-[4/5] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" /></div>
+          <div className="space-y-5 md:py-16">{words}</div>
         </div>
       );
     case "quote":
@@ -1087,8 +1178,325 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
   );
 }
 
+
+// ------------------------------------------------------------------ more bricks
+
+function GalleryBlock({ b }: { b: Block; dark: boolean }) {
+  const t = useW();
+  const pics = (b.items ?? []).filter((x) => x.logo);
+  const [pos, setPos] = useState(50);
+  if (!pics.length) return null;
+  const head = <Head b={b} center={b.align === "center"} />;
+  if (b.layout === "beforeafter" && pics.length >= 2)
+    return (
+      <div className="mx-auto max-w-4xl">
+        {head}
+        <div className="relative aspect-[4/3] select-none overflow-hidden rounded-3xl shadow-lg">
+          <Img src={pics[1].logo} className="absolute inset-0 h-full w-full" sizes="(min-width: 1024px) 896px, 100vw" />
+          <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}><Img src={pics[0].logo} className="h-full w-full" sizes="(min-width: 1024px) 896px, 100vw" /></div>
+          <div className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-white shadow" style={{ left: pos + "%" }}><span className="absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-neutral-900 shadow-lg">⇆</span></div>
+          <span className="absolute left-3 top-3 rounded-full bg-black/50 px-3 py-1 text-xs text-white">{pics[0].caption || t("before")}</span>
+          <span className="absolute right-3 top-3 rounded-full bg-black/50 px-3 py-1 text-xs text-white">{pics[1].caption || t("after")}</span>
+          <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label={`${t("before")} / ${t("after")}`} className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
+        </div>
+      </div>
+    );
+  if (b.layout === "carousel")
+    return (
+      <div>
+        {head}
+        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
+          {pics.map((x, i) => <figure key={i} className="w-[80%] shrink-0 snap-center sm:w-[28rem]"><Img src={x.logo} className="aspect-[4/3] w-full rounded-3xl" sizes="28rem" />{x.caption && <figcaption className="mt-2 text-sm opacity-75">{x.caption}</figcaption>}</figure>)}
+        </div>
+      </div>
+    );
+  if (b.layout === "grid")
+    return (
+      <div>
+        {head}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{pics.map((x, i) => <figure key={i}><Img src={x.logo} className="aspect-square w-full rounded-2xl" sizes="(min-width: 768px) 33vw, 50vw" />{x.caption && <figcaption className="mt-1.5 text-sm opacity-75">{x.caption}</figcaption>}</figure>)}</div>
+      </div>
+    );
+  return (
+    <div>
+      {head}
+      <div className="columns-2 gap-3 md:columns-3">{pics.map((x, i) => <figure key={i} className="mb-3 break-inside-avoid"><img {...imgProps(x.logo!, "(min-width: 768px) 33vw, 50vw")} alt={x.caption ?? ""} loading="lazy" className="w-full rounded-2xl" />{x.caption && <figcaption className="mt-1.5 text-sm opacity-75">{x.caption}</figcaption>}</figure>)}</div>
+    </div>
+  );
+}
+
+const notifyBase = () => (env.paymentsUrl ? env.paymentsUrl.replace("/api/pay/", "/api/app-notify/") : "");
+function MapBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const t = useW();
+  const address = (b.url ?? "").trim();
+  const { data } = useData<{ lat: number; lon: number } | null>(address && notifyBase() ? "blocks:geo:" + address : null, async () => {
+    const res = await fetch(notifyBase() + "/geocode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address }) }).catch(() => null);
+    return { data: res?.ok ? ((await res.json()) as { place: { lat: number; lon: number } | null }).place : null, error: null };
+  });
+  if (!address) return null;
+  const d = 0.006;
+  const map = data ? (
+    <iframe title={address} loading="lazy" className="h-full w-full border-0" src={`https://www.openstreetmap.org/export/embed.html?bbox=${data.lon - d},${data.lat - d / 1.6},${data.lon + d},${data.lat + d / 1.6}&layer=mapnik&marker=${data.lat},${data.lon}`} />
+  ) : (
+    <div className="grid h-full w-full place-items-center bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] text-5xl">📍</div>
+  );
+  const dir = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
+  const info = (
+    <div className="space-y-3">
+      {b.title && <h2 className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
+      <p className="text-lg font-medium">{address}</p>
+      {b.text && <p className="whitespace-pre-line opacity-80">{b.text}</p>}
+      <a href={dir} target="_blank" rel="noopener" className={btnCls(dark)}>{t("directions")} ↗</a>
+    </div>
+  );
+  if (b.layout === "full")
+    return (
+      <div className="relative h-[28rem] overflow-hidden rounded-[2rem] sm:h-[32rem]">
+        {map}
+        <div className="absolute inset-x-3 bottom-3 max-w-sm rounded-3xl bg-white/90 p-6 text-neutral-900 shadow-xl backdrop-blur sm:inset-x-auto sm:left-6 sm:bottom-6 dark:bg-neutral-900/90 dark:text-neutral-100">{info}</div>
+      </div>
+    );
+  return <div className="grid items-center gap-8 md:grid-cols-2"><div className="aspect-[4/3] overflow-hidden rounded-3xl shadow-lg">{map}</div>{info}</div>;
+}
+
+function CountUp({ value }: { value: string }) {
+  const m = value.match(/^(\D*)(\d[\d\s.]*)(.*)$/);
+  const target = m ? Number(m[2].replace(/[\s.]/g, "")) : NaN;
+  const [n, setN] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!Number.isFinite(target) || matchMedia("(prefers-reduced-motion: reduce)").matches) return setN(target);
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const start = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - start) / 1400);
+        setN(Math.round(target * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [target]);
+  if (!m || !Number.isFinite(target)) return <span>{value}</span>;
+  return <span ref={ref}>{m[1]}{n.toLocaleString("fr-BE")}{m[3]}</span>;
+}
+function StatsBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const items = (b.items ?? []).filter((x) => x.value);
+  if (!items.length) return null;
+  return (
+    <div>
+      <Head b={b} center />
+      <div className={cx("grid gap-6", items.length === 2 ? "sm:grid-cols-2" : items.length >= 4 ? "grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
+        {items.map((x, i) => (
+          <div key={i} className={cx("text-center", b.layout === "cards" && cx("rounded-3xl p-6", card(dark)))}>
+            <p className="text-5xl font-bold tabular-nums text-[var(--brand)] sm:text-6xl [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, inherit)" }}><CountUp value={x.value!} /></p>
+            {x.name && <p className="mt-2 text-lg opacity-80">{x.name}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NewsletterBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const { supabase } = useContent();
+  const form = <NewsletterSignup supabase={supabase} title={b.title} text={b.text} />;
+  if (b.layout === "gift")
+    return <div className={cx("grid items-center gap-8 rounded-[2rem] p-6 md:grid-cols-2 md:p-10", card(dark))}><Img src={b.image} className="aspect-[4/3] w-full rounded-3xl" sizes="(min-width: 768px) 40vw, 100vw" /><div>{form}</div></div>;
+  return <div className="mx-auto max-w-xl text-center">{form}</div>;
+}
+
+function QuizBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const t = useW();
+  const items = (b.items ?? []).filter((x) => x.name);
+  const [pick, setPick] = useState<number | null>(null);
+  if (!items.length) return null;
+  const result = (x: BlockItem) => (
+    <div className={cx("space-y-3 rounded-3xl p-6 text-left", card(dark))}>
+      <p className="text-sm font-semibold uppercase tracking-widest opacity-60">{x.name}</p>
+      {x.text && <p className="text-lg leading-relaxed">{x.text}</p>}
+      {x.url && <SmartLink to={x.url} className={btnCls(dark)}>{b.label || t("discover")} →</SmartLink>}
+    </div>
+  );
+  if (b.layout === "cards")
+    return <div><Head b={b} center /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((x, i) => <div key={i}>{result(x)}</div>)}</div></div>;
+  return (
+    <div className="mx-auto max-w-2xl text-center">
+      <Head b={b} center />
+      {pick === null ? (
+        <div className="flex flex-wrap justify-center gap-3">
+          {items.map((x, i) => <button key={i} type="button" onClick={() => setPick(i)} className={cx("min-h-12 rounded-full px-6 py-3 text-lg font-medium transition hover:-translate-y-0.5", dark ? "bg-white/15" : "bg-[var(--brand)]/10 text-[var(--brand)] hover:bg-[var(--brand)] hover:text-white")}>{x.name}</button>)}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {result(items[pick])}
+          <button type="button" className="text-sm font-medium underline-offset-4 opacity-75 hover:underline" onClick={() => setPick(null)}>↺ {t("restart")}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeamBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const items = (b.items ?? []).filter((x) => x.name);
+  if (!items.length) return null;
+  if (b.layout === "cards")
+    return (
+      <div>
+        <Head b={b} center />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((x, i) => (
+            <figure key={i} className="group relative aspect-[3/4] overflow-hidden rounded-3xl">
+              <Img src={x.logo} className="absolute inset-0 h-full w-full transition duration-500 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, 100vw" />
+              <figcaption className="absolute inset-x-0 bottom-0 translate-y-[calc(100%-5.5rem)] bg-gradient-to-t from-black/85 via-black/60 to-transparent p-5 text-white transition duration-500 group-hover:translate-y-0">
+                <p className="text-xl font-semibold">{x.name}</p>{x.role && <p className="text-sm opacity-85">{x.role}</p>}{x.text && <p className="mt-3 text-sm opacity-90">{x.text}</p>}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    );
+  return (
+    <div>
+      <Head b={b} center />
+      <div className="flex flex-wrap justify-center gap-10">
+        {items.map((x, i) => (
+          <figure key={i} className="w-56 space-y-3 text-center">
+            <Img src={x.logo} className="mx-auto size-40 rounded-full shadow-lg ring-4 ring-[var(--brand)]/20" sizes="160px" />
+            <p className="text-lg font-semibold">{x.name}</p>{x.role && <p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{x.role}</p>}{x.text && <p className={cx("text-sm", dark ? "opacity-85" : "opacity-75")}>{x.text}</p>}
+          </figure>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StepsBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const items = (b.items ?? []).filter((x) => x.name);
+  if (!items.length) return null;
+  const num = (i: number) => <span className={cx("grid size-12 shrink-0 place-items-center rounded-full text-lg font-bold", dark ? "bg-white text-neutral-900" : "bg-[var(--brand)] text-white")}>{i + 1}</span>;
+  if (b.layout === "vertical")
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Head b={b} center />
+        <ol className="relative space-y-8 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-current before:opacity-25">
+          {items.map((x, i) => <li key={i} className="relative flex gap-5">{num(i)}<div className="pt-2"><p className="text-lg font-semibold">{x.name}</p>{x.text && <p className="mt-1 opacity-80">{x.text}</p>}</div></li>)}
+        </ol>
+        <Btn b={b} dark={dark} className="mt-8" />
+      </div>
+    );
+  return (
+    <div>
+      <Head b={b} center />
+      <ol className={cx("relative grid gap-8 md:gap-6", items.length >= 4 ? "md:grid-cols-4" : items.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3")}>
+        <span aria-hidden className="absolute left-[12%] right-[12%] top-6 hidden h-px bg-current opacity-25 md:block" />
+        {items.map((x, i) => <li key={i} className="relative flex flex-col items-center gap-3 text-center">{num(i)}<p className="text-lg font-semibold">{x.name}</p>{x.text && <p className="opacity-80">{x.text}</p>}</li>)}
+      </ol>
+      <div className="mt-8 text-center"><Btn b={b} dark={dark} /></div>
+    </div>
+  );
+}
+
+function PricingBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const t = useW();
+  const items = (b.items ?? []).filter((x) => x.name);
+  if (!items.length) return null;
+  const lines = (x: BlockItem) => (x.features ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (b.layout === "list")
+    return (
+      <div className="mx-auto max-w-3xl">
+        <Head b={b} center />
+        <ul className="divide-y divide-current/10">
+          {items.map((x, i) => (
+            <li key={i} className="flex flex-wrap items-baseline justify-between gap-3 py-5">
+              <div><p className="text-lg font-semibold">{x.name} {x.featured && <span className="ml-2 rounded-full bg-[var(--brand)] px-2 py-0.5 text-xs text-white">★</span>}</p><p className="text-sm opacity-70">{lines(x).join(" · ")}</p></div>
+              <div className="flex items-center gap-4"><span className="text-2xl font-bold">{x.price}</span>{x.url && <SmartLink to={x.url} className="font-medium text-[var(--brand)] underline-offset-4 hover:underline [[data-dark]_&]:text-white">{b.label || t("discover")} →</SmartLink>}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  return (
+    <div>
+      <Head b={b} center />
+      <div className={cx("mx-auto grid max-w-5xl items-stretch gap-5", items.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
+        {items.map((x, i) => (
+          <div key={i} className={cx("relative flex flex-col gap-4 rounded-3xl p-7", x.featured ? (dark ? "bg-white text-neutral-900 shadow-2xl" : "bg-[var(--brand)] text-white shadow-2xl md:-my-3") : card(dark))}>
+            {x.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[var(--brand-accent,var(--brand))] px-3 py-1 text-xs font-semibold text-neutral-900 shadow">★ {t("featured")}</span>}
+            <p className="text-lg font-semibold">{x.name}</p>
+            <p className="text-4xl font-bold">{x.price}</p>
+            <ul className="space-y-2 text-sm">{lines(x).map((l, k) => <li key={k} className="flex gap-2"><span aria-hidden>✓</span>{l}</li>)}</ul>
+            {x.url && <SmartLink to={x.url} className={cx("mt-auto inline-flex min-h-11 items-center justify-center rounded-full px-5 font-medium", x.featured ? (dark ? "bg-[var(--brand)] text-white" : "bg-white text-neutral-900") : btnCls(dark))}>{b.label || t("discover")}</SmartLink>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Post = { id: string; slug: string; title: string; excerpt: string | null; cover_url: string | null; published_at: string | null };
+function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const { supabase, lang } = useContent();
+  const t = useW();
+  const { data } = useData<Post[]>("blocks:posts", async () => {
+    if (!supabase) return { data: [], error: null };
+    const res = await supabase.from("posts").select("id, slug, title, excerpt, cover_url, published_at, i18n").eq("is_published", true).lte("published_at", new Date().toISOString()).order("published_at", { ascending: false }).limit(12);
+    if (res.error) {
+      const again = await supabase.from("posts").select("id, slug, title, excerpt, cover_url, published_at").eq("is_published", true).order("published_at", { ascending: false }).limit(12);
+      return { data: again.data ?? [], error: null };
+    }
+    return { data: res.data ?? [], error: null };
+  });
+  const list = (data ?? []).slice(0, b.limit || 3);
+  if (!list.length) return null;
+  const base = b.to && !/^https?:/.test(b.to) ? b.to.replace(/\/$/, "") : "/blog";
+  const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" }) : "");
+  const tile = (p: Post, big = false) => (
+    <SmartLink key={p.id} to={`${base}/${p.slug}`} className={cx("group block overflow-hidden rounded-3xl", card(dark))}>
+      <div className="overflow-hidden"><Img src={p.cover_url} className={cx("w-full transition duration-500 group-hover:scale-105", big ? "aspect-[16/10]" : "aspect-[16/9]")} sizes="(min-width: 1024px) 50vw, 100vw" /></div>
+      <div className="space-y-2 p-5"><p className="text-xs uppercase tracking-wide opacity-60">{day(p.published_at)}</p><p className={cx("font-semibold group-hover:underline", big ? "text-2xl" : "text-lg")}>{p.title}</p>{p.excerpt && <p className="line-clamp-2 text-sm opacity-75">{p.excerpt}</p>}<p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{t("readMore")} →</p></div>
+    </SmartLink>
+  );
+  if (b.layout === "magazine" && list.length > 1)
+    return <div><Head b={b} /><div className="grid gap-5 lg:grid-cols-2">{tile(list[0], true)}<div className="grid gap-5">{list.slice(1).map((p) => tile(p))}</div></div></div>;
+  return <div><Head b={b} center={b.align === "center"} /><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((p) => tile(p))}</div></div>;
+}
+
+function ProductsBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const { lang } = useContent();
+  const { data } = useProducts();
+  const list = (data ?? []).filter((p) => !b.category || p.category === b.category).slice(0, b.limit || 4);
+  if (!list.length) return null;
+  const tile = (p: (typeof list)[number], cls = "") => (
+    <div key={p.id} className={cx("flex flex-col overflow-hidden rounded-3xl", card(dark), cls)}>
+      <SmartLink to={`/boutique/${p.slug}`} className="block"><Img src={p.image_url} className="aspect-square w-full" sizes="(min-width: 1024px) 25vw, 50vw" /></SmartLink>
+      <div className="flex flex-1 flex-col gap-2 p-4"><p className="font-semibold">{p.title}</p><p className="text-sm opacity-75">{money(p.price_cents, lang)}</p><div className="mt-auto"><AddToCartButton product={p} size="sm" className="w-full" /></div></div>
+    </div>
+  );
+  if (b.layout === "carousel") return <div><Head b={b} /><div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4">{list.map((p) => tile(p, "w-64 shrink-0 snap-start"))}</div></div>;
+  return <div><Head b={b} center={b.align === "center"} /><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{list.map((p) => tile(p))}</div><div className="mt-8 text-center"><Btn b={b} dark={dark} /></div></div>;
+}
+
+/** A button fixed at the bottom of the screen on this page (booking, WhatsApp…). */
+function FloatButton({ b }: { b: Block }) {
+  const wa = b.layout === "whatsapp";
+  const to = wa && b.to && /^\+?[\d\s]+$/.test(b.to) ? `https://wa.me/${b.to.replace(/\D/g, "")}` : b.to;
+  if (!to) return null;
+  return (
+    <SmartLink to={to} className={cx("fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-4 z-30 inline-flex items-center gap-2 shadow-xl transition hover:-translate-y-0.5 md:bottom-6 md:right-6", wa ? "size-14 justify-center rounded-full bg-[#25D366] text-white" : "min-h-12 rounded-full bg-[var(--brand)] px-5 font-semibold text-white")}>
+      {wa ? <svg viewBox="0 0 24 24" className="size-7" fill="currentColor" aria-label="WhatsApp"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.2.3-.1.5.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.2.1.4.1.5 0l.7-.9c.2-.2.3-.2.5-.1l2 1c.2.1.4.2.4.3.1.1.1.6-.1 1.2Z" /></svg> : <>{b.label} <span aria-hidden>→</span></>}
+    </SmartLink>
+  );
+}
+
 const VIEWS: Record<BlockType, (p: { b: Block; dark: boolean }) => ReactNode> = {
   text: TextBlock, services: ServicesBlock, categories: CategoriesBlock, reviews: ReviewsBlock, dates: DatesBlock, promo: PromoBlock, cta: CtaBlock, faq: FaqBlock, video: VideoBlock, partner: PartnerBlock, embed: EmbedBlock,
+  gallery: GalleryBlock, map: MapBlock, stats: StatsBlock, newsletter: NewsletterBlock, quiz: QuizBlock, team: TeamBlock, steps: StepsBlock, pricing: PricingBlock, posts: PostsBlock, products: ProductsBlock, float: () => null,
 };
 const FULL: Partial<Record<BlockType, string[]>> = { embed: ["full"] };
 
@@ -1114,6 +1522,18 @@ export function BlockView({ block, onEdit }: { block: Block; onEdit?: () => void
     setEmpty(Boolean(el && !el.childElementCount));
   });
   if (!View) return null;
+  if (b.type === "float")
+    return (
+      <>
+        <FloatButton b={b} />
+        {editMode && (
+          <div className="relative mx-auto my-4 max-w-xl rounded-2xl border-2 border-dashed border-[var(--brand)]/50 p-4 text-center text-sm">
+            {t("t_float")} · {t("floatHint")}
+            {onEdit && <button type="button" onClick={onEdit} className="ml-2 rounded-full bg-[var(--brand,#111)] px-3 py-1 text-xs font-medium text-white">✎ {t("edit")}</button>}
+          </div>
+        )}
+      </>
+    );
   return (
     <div ref={ref} className={cx("relative", editMode && "outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/40")} style={titleFont ? ({ "--font-title": titleFont } as CSSProperties) : undefined}>
       <Frame b={b} full={FULL[b.type]?.includes(b.layout)}>
@@ -1177,13 +1597,50 @@ function ImageField({ value, onChange, aspect = 4 / 3, label }: { value?: string
   );
 }
 
+type ItemField = { k: keyof BlockItem; label: string; kind?: "area" | "url" | "image" | "check" };
+const ITEMS: Partial<Record<BlockType, ItemField[]>> = {
+  faq: [{ k: "q", label: "q" }, { k: "a", label: "a", kind: "area" }],
+  partner: [{ k: "name", label: "name" }, { k: "text", label: "text", kind: "area" }, { k: "url", label: "url", kind: "url" }, { k: "logo", label: "logo", kind: "image" }],
+  gallery: [{ k: "logo", label: "photo", kind: "image" }, { k: "caption", label: "caption" }],
+  stats: [{ k: "value", label: "value" }, { k: "name", label: "legend" }],
+  quiz: [{ k: "name", label: "answer" }, { k: "text", label: "advice", kind: "area" }, { k: "url", label: "link", kind: "url" }],
+  team: [{ k: "logo", label: "photo", kind: "image" }, { k: "name", label: "name" }, { k: "role", label: "role" }, { k: "text", label: "text", kind: "area" }],
+  steps: [{ k: "name", label: "step" }, { k: "text", label: "text", kind: "area" }],
+  pricing: [{ k: "name", label: "plan" }, { k: "price", label: "price" }, { k: "features", label: "features", kind: "area" }, { k: "url", label: "link", kind: "url" }, { k: "featured", label: "featured", kind: "check" }],
+};
+/** Ready-made sets of sections (a whole part of a page in one click, then everything can be changed). */
+const TEMPLATES: { name: string; blocks: Partial<Block>[] }[] = [
+  { name: "Fêtes : cartes cadeaux", blocks: [
+    { type: "promo", layout: "season", season: "snow", kicker: "Pour les fêtes", title: "Offrez un moment de bien-être", text: "Une carte cadeau valable un an, à imprimer ou à envoyer le jour de votre choix.", label: "Offrir une carte", to: "/offrir" },
+    { type: "steps", layout: "line", title: "Comment ça marche", items: [{ name: "Choisissez un montant ou un soin" }, { name: "Ajoutez un petit mot" }, { name: "Elle part par email, le jour voulu" }] },
+  ] },
+  { name: "Lancement d'un atelier", blocks: [
+    { type: "text", layout: "overlay", kicker: "Nouveau", title: "Un nouvel atelier", text: "Présentez l'atelier en quelques phrases : pour qui, ce qu'on y vit, ce qu'on en retire." },
+    { type: "dates", layout: "tickets", title: "Prochaines dates", limit: 4 },
+    { type: "faq", layout: "accordion", title: "Questions fréquentes", items: [{ q: "Faut-il une expérience ?", a: "Non, l'atelier est ouvert à tous." }, { q: "Que faut-il apporter ?", a: "Une tenue confortable et de quoi noter." }] },
+    { type: "cta", layout: "giant", title: "Je réserve ma place", label: "Réserver", to: "/" },
+  ] },
+  { name: "À propos", blocks: [
+    { type: "text", layout: "organic", title: "Ce qui m'anime", text: "Votre histoire, votre approche, ce que vous souhaitez apporter." },
+    { type: "stats", layout: "row", items: [{ value: "15", name: "ans d'expérience" }, { value: "800", name: "personnes accompagnées" }] },
+    { type: "reviews", layout: "quote", title: "Ils en parlent" },
+  ] },
+  { name: "Accueil qui convertit", blocks: [
+    { type: "services", layout: "bento", title: "À découvrir", limit: 4 },
+    { type: "reviews", layout: "marquee", title: "Ils en parlent" },
+    { type: "cta", layout: "big", title: "Envie de commencer ?", label: "Prendre rendez-vous", to: "/" },
+  ] },
+];
+const newId = () => "b" + Math.random().toString(36).slice(2, 9);
+
 /**
  * Adds or edits a brick: kind (new one), layout (recommended first, as small drawings), content linked to the site's
  * data, look (background, edge, spacing) and dates. onSave gets the brick and its dates.
  */
-export function BlockStudio({ open, block, when, onClose, onSave }: { open: boolean; block: Block | null; when?: When; onClose: () => void; onSave: (b: Block, w: When | undefined) => void }) {
+export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: { open: boolean; block: Block | null; when?: When; onClose: () => void; onSave: (b: Block, w: When | undefined) => void; onSaveMany?: (list: Block[]) => void }) {
   const t = useW();
-  const { lang } = useContent();
+  const { lang, get, save } = useContent();
+  const models = (Array.isArray(get("blocks.models")) ? get("blocks.models") : []) as { name: string; block: Block }[];
   const [b, setB] = useState<Block | null>(block);
   const [w, setW] = useState<When | undefined>(when);
   const [allLayouts, setAllLayouts] = useState(false);
@@ -1206,6 +1663,18 @@ export function BlockStudio({ open, block, when, onClose, onSave }: { open: bool
   if (!b)
     return (
       <Sheet open={open} onClose={onClose} title={t("add")} wide>
+        {models.length > 0 && (
+          <div className="mb-5 space-y-2">
+            <p className="text-sm font-semibold">{t("mine")}</p>
+            <div className="flex flex-wrap gap-2">{models.map((m, i) => <button key={i} type="button" className={chip(false)} onClick={() => setB({ ...m.block, id: newId() })}>{m.name}</button>)}</div>
+          </div>
+        )}
+        {onSaveMany && (
+          <div className="mb-5 space-y-2">
+            <p className="text-sm font-semibold">{t("templates")}</p>
+            <div className="flex flex-wrap gap-2">{TEMPLATES.map((m) => <button key={m.name} type="button" className={chip(false)} onClick={() => onSaveMany(m.blocks.map((x) => ({ space: "m", ...x, id: newId() }) as Block))}>{m.name}</button>)}</div>
+          </div>
+        )}
         <p className="mb-3 text-sm opacity-70">{t("choose")}</p>
         <div className="grid gap-3 pb-2 sm:grid-cols-2">
           {CATALOG.map((c) => {
@@ -1246,8 +1715,8 @@ export function BlockStudio({ open, block, when, onClose, onSave }: { open: bool
           <p className={h}>{t("content")}</p>
           {<Label text={t("kicker")}><input className={field} value={tx("kicker")} onChange={(e) => setTx("kicker", e.target.value)} /></Label>}
           <Label text={t("title")}><input className={field} value={tx("title")} onChange={(e) => setTx("title", e.target.value)} /></Label>
-          {b.type !== "faq" && <Label text={t("text")}><textarea className={field + " min-h-24"} value={tx("text")} onChange={(e) => setTx("text", e.target.value)} /></Label>}
-          {["text", "promo", "partner"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
+          {!["faq", "float", "stats", "steps"].includes(b.type) && <Label text={b.type === "map" ? t("hoursText") : t("text")}><textarea className={field + " min-h-24"} value={tx("text")} onChange={(e) => setTx("text", e.target.value)} /></Label>}
+          {["text", "promo", "partner", "newsletter"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
           {["text", "promo", "partner"].includes(b.type) && b.image && ["split", "organic", "card"].includes(b.layout) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(b.flip)} onChange={(e) => set({ flip: e.target.checked })} /> {t("flip")}</label>}
           {(b.type === "services" || b.type === "dates") && main && (
             <div className="space-y-2">
@@ -1268,7 +1737,7 @@ export function BlockStudio({ open, block, when, onClose, onSave }: { open: bool
               )}
             </div>
           )}
-          {["services", "dates", "reviews", "video", "categories"].includes(b.type) && main && <Label text={t("limit")}><input type="number" min={1} max={24} className={field + " w-28"} value={b.limit ?? ""} onChange={(e) => set({ limit: Number(e.target.value) || undefined })} /></Label>}
+          {["services", "dates", "reviews", "video", "categories", "posts", "products"].includes(b.type) && main && <Label text={t("limit")}><input type="number" min={1} max={24} className={field + " w-28"} value={b.limit ?? ""} onChange={(e) => set({ limit: Number(e.target.value) || undefined })} /></Label>}
           {b.type === "video" && main && <Label text={t("videoUrl")}><input className={field} inputMode="url" placeholder="https://www.youtube.com/@…" value={b.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></Label>}
           {b.type === "embed" && main && (
             <Label text={t("embedUrl")}>
@@ -1284,34 +1753,37 @@ export function BlockStudio({ open, block, when, onClose, onSave }: { open: bool
               )}
             </>
           )}
-          {(b.type === "faq" || b.type === "partner") && (
+          {ITEMS[b.type] && (
             <div className="space-y-2">
               {items.map((x, i) => (
                 <div key={i} className="space-y-2 rounded-xl border border-black/10 p-3 dark:border-white/15">
-                  {b.type === "faq" ? (
-                    <>
-                      <input className={field} placeholder={t("q")} value={x.q ?? ""} onChange={(e) => setItems(items.map((y, k) => (k === i ? { ...y, q: e.target.value } : y)))} />
-                      <textarea className={field + " min-h-20"} placeholder={t("a")} value={x.a ?? ""} onChange={(e) => setItems(items.map((y, k) => (k === i ? { ...y, a: e.target.value } : y)))} />
-                    </>
-                  ) : (
-                    <>
-                      <input className={field} placeholder={t("name")} value={x.name ?? ""} onChange={(e) => setItems(items.map((y, k) => (k === i ? { ...y, name: e.target.value } : y)))} />
-                      <textarea className={field + " min-h-16"} placeholder={t("text")} value={x.text ?? ""} onChange={(e) => setItems(items.map((y, k) => (k === i ? { ...y, text: e.target.value } : y)))} />
-                      <input className={field} inputMode="url" placeholder="https://…" value={x.url ?? ""} onChange={(e) => setItems(items.map((y, k) => (k === i ? { ...y, url: e.target.value } : y)))} />
-                      {main && <ImageField label={t("logo")} aspect={2} value={x.logo} onChange={(v) => setItems(items.map((y, k) => (k === i ? { ...y, logo: v } : y)))} />}
-                    </>
+                  {ITEMS[b.type]!.map((f) => {
+                    const upd = (v: unknown) => setItems(items.map((y, k) => (k === i ? { ...y, [f.k]: v } : y)));
+                    if (f.kind === "image") return main ? <ImageField key={f.k} label={t(f.label)} aspect={b.type === "partner" ? 2 : b.type === "team" ? 3 / 4 : 4 / 3} value={x[f.k] as string | undefined} onChange={upd} /> : null;
+                    if (f.kind === "check") return main ? <label key={f.k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(x[f.k])} onChange={(e) => upd(e.target.checked)} /> {t(f.label)}</label> : null;
+                    if (f.kind === "url" && !main) return null;
+                    return f.kind === "area" ? (
+                      <textarea key={f.k} className={field + " min-h-20"} placeholder={t(f.label)} aria-label={t(f.label)} value={(x[f.k] as string) ?? ""} onChange={(e) => upd(e.target.value)} />
+                    ) : (
+                      <input key={f.k} className={field} inputMode={f.kind === "url" ? "url" : undefined} placeholder={f.kind === "url" ? "/page ou https://…" : t(f.label)} aria-label={t(f.label)} list={f.kind === "url" ? "usin-pages" : undefined} value={(x[f.k] as string) ?? ""} onChange={(e) => upd(e.target.value)} />
+                    );
+                  })}
+                  {main && (
+                    <div className="flex gap-2 text-sm">
+                      <button type="button" disabled={!i} className="disabled:opacity-30" onClick={() => { const l = [...items]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setItems(l); }}>↑</button>
+                      <button type="button" disabled={i === items.length - 1} className="disabled:opacity-30" onClick={() => { const l = [...items]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; setItems(l); }}>↓</button>
+                      <button type="button" className="ml-auto text-red-600" onClick={() => setItems(items.filter((_, k) => k !== i))}>{t("remove")}</button>
+                    </div>
                   )}
-                  <div className="flex gap-2 text-sm">
-                    <button type="button" disabled={!i} className="disabled:opacity-30" onClick={() => { const l = [...items]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setItems(l); }}>↑</button>
-                    <button type="button" disabled={i === items.length - 1} className="disabled:opacity-30" onClick={() => { const l = [...items]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; setItems(l); }}>↓</button>
-                    <button type="button" className="ml-auto text-red-600" onClick={() => setItems(items.filter((_, k) => k !== i))}>{t("remove")}</button>
-                  </div>
                 </div>
               ))}
-              <button type="button" className={chip(false)} onClick={() => setItems([...items, b.type === "faq" ? { q: "", a: "" } : { name: "", url: "https://" }])}>+ {t("addItem")}</button>
+              {main && <button type="button" className={chip(false)} onClick={() => setItems([...items, {}])}>+ {t("addItem")}</button>}
             </div>
           )}
-          {b.type !== "faq" && (
+          {b.type === "map" && main && (
+            <Label text={t("address")}><input className={field} autoComplete="street-address" value={b.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></Label>
+          )}
+          {!["faq", "map", "newsletter", "gallery", "team", "stats"].includes(b.type) && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Label text={t("button")}><input className={field} value={tx("label")} onChange={(e) => setTx("label", e.target.value)} /></Label>
               {main && <Label text={t("link")}><input className={field} placeholder="/offrir" list="usin-pages" value={b.to ?? ""} onChange={(e) => set({ to: e.target.value })} /></Label>}
@@ -1365,6 +1837,14 @@ export function BlockStudio({ open, block, when, onClose, onSave }: { open: bool
         </section>
 
         <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-black/10 bg-white px-1 py-3 dark:border-white/15 dark:bg-neutral-900">
+          {main && (
+            <button type="button" className="mr-auto rounded-xl px-3 py-2 text-sm font-medium text-[var(--brand,#111)]" onClick={async () => {
+              const name = window.prompt(t("modelName"), b.title || t("t_" + b.type));
+              if (!name) return;
+              await save("blocks.models", [...models.filter((m) => m.name !== name), { name, block: { ...b, i18n: undefined } }].slice(-30), { translated: false });
+              window.alert(t("modelSaved"));
+            }}>{t("saveModel")}</button>
+          )}
           <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{t("cancel")}</button>
           <button type="button" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={() => onSave(b, w && (w.from || w.to) ? w : undefined)}>{t("save")}</button>
         </div>

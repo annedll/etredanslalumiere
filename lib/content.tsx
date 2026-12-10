@@ -1287,6 +1287,13 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
             block={studio.id ? (studioBase.custom[studio.id] as never) : null}
             when={studio.id ? studioBase.when[studio.id] : undefined}
             onClose={() => setStudio(null)}
+            onSaveMany={async (blocks) => {
+              const base = studioBase;
+              const next = { ...base, list: [...base.list, ...blocks.map((b) => ({ id: b.id, label: String(b.title || b.type), node: null }))], custom: { ...base.custom, ...Object.fromEntries(blocks.map((b) => [b.id, b as unknown as SavedBlock])) } };
+              setDraft(next);
+              if (!open) await persist(next);
+              setStudio(null);
+            }}
             onSave={async (b, w) => {
               const base = studioBase;
               const isNew = !base.custom[b.id];

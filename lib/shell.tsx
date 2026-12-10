@@ -340,13 +340,14 @@ function applyMenu(nav: NavItem[], plan: MenuPlan | undefined, keepHidden = fals
   return keepHidden ? known : known.filter((n) => !(plan.hidden ?? []).includes(n.to));
 }
 
-export type Announce = { on?: boolean; text?: string; to?: string; tone?: "accent" | "brand" | "dark" | "soft"; from?: string; until?: string };
+export type Announce = { i18n?: Record<string, { text?: string }>; on?: boolean; text?: string; to?: string; tone?: "accent" | "brand" | "dark" | "soft"; from?: string; until?: string };
 const TONES: Record<string, string> = { accent: "bg-[var(--brand-accent,var(--brand))] text-neutral-900", brand: "bg-[var(--brand)] text-white", dark: "bg-neutral-900 text-white", soft: "bg-[color-mix(in_srgb,var(--brand)_12%,white)] text-neutral-900" };
 /** The banner saved by the manager; before their first edit, the older keys home.announce.* (with fallbackTo as link). */
 function useAnnounce(fallbackTo?: string): Announce {
-  const { get, flag } = useContent();
-  const a = get("announce") as Announce | undefined;
-  if (a && typeof a === "object") return a;
+  const { get, flag, lang, editMode } = useContent();
+  const a = get("announce") as (Announce & { i18n?: Record<string, { text?: string }> }) | undefined;
+  // Text in the visitor's language (translated by Usin before publishing); the manager edits the original.
+  if (a && typeof a === "object") return !editMode && a.i18n?.[lang]?.text ? { ...a, text: a.i18n[lang].text } : a;
   return { on: flag("home.announce.enabled"), text: String(get("home.announce.text") ?? ""), to: fallbackTo, tone: "accent" };
 }
 const annShown = (a: Announce) => {
