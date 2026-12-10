@@ -333,6 +333,8 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
   const nav = useNavigate();
   const { supabase, lang, get, user, session } = useContent();
   const cart = useCart();
+  // Private page (Google does not index a cart).
+  useSeo({ title: t("cart"), noindex: true });
   const { data: products, loading } = useProducts();
   const giftsOn = useGiftsOn();
   const modes = String(get("shop.delivery") || "pickup");
