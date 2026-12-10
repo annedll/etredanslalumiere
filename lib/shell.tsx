@@ -1,6 +1,6 @@
 // Injected by Usin (site frame: floating header on computers and phones, "More" and admin menus, footer, cookies,
 // errors, 404). Every app keeps its own look: brand colors, font, logo and the pages it puts inside. Do not edit.
-import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, LayoutGrid, LogOut, Menu, Pencil, Settings, Shield, User, X } from "lucide-react";
 import { brand } from "./brand";
@@ -439,15 +439,23 @@ function MenuEditor({ open, onClose, nav }: { open: boolean; onClose: () => void
   );
 }
 
-function EditBar({ nav }: { nav: NavItem[] }) {
+function EditBar({ nav, offset = 0 }: { nav: NavItem[]; offset?: number }) {
   const tr = useT();
   const { editMode, setEditMode, lang } = useContent();
   const [style, setStyle] = useState(false);
   const [menu, setMenu] = useState(false);
   const [pages, setPages] = useState(false);
+  // Under the header, which sits under the announcement banner until it scrolls away.
+  const [scrollY, setScrollY] = useState(0);
+  useEffect(() => {
+    const on = () => setScrollY(window.scrollY);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   if (!editMode) return null;
   return (
-    <div className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.25rem)] z-30 mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-3 py-2 text-sm text-white shadow-lg md:top-[5.25rem] md:px-4">
+    <div style={{ "--eb": Math.max(0, offset - scrollY) + "px" } as CSSProperties} className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+4.5rem+var(--eb))] z-30 mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full bg-[var(--brand)] px-3 py-2 text-sm text-white shadow-lg md:top-[calc(5.75rem+var(--eb))] md:px-4">
       <span className="hidden min-w-0 truncate lg:inline">✎ {tr("editing")}</span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 overflow-x-auto lg:flex-none lg:justify-end [&>button]:shrink-0">
         <button type="button" onClick={() => setStyle(true)} className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 font-medium">
@@ -867,7 +875,7 @@ export function SiteShell({
       )}
       {editMode && <AnnounceEditor open={annEdit} onClose={() => setAnnEdit(false)} a={ann} />}
       <Header offset={bannerH} nav={nav} primary={primary} maxInBar={maxInBar} adminLinks={admin} accountPath={accountPath} signInPath={signInPath} logo={logo} logoCompact={logoCompact} />
-      <EditBar nav={allNav} />
+      <EditBar nav={allNav} offset={bannerH} />
       <main
         className={cn(
           "flex-1",
