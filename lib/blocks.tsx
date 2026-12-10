@@ -63,11 +63,12 @@ const W: Record<string, Record<string, string>> = {
     places: "places", full: "Complet", seeAll: "Tout voir", noData: "Rien à montrer pour l'instant (cette section reste cachée aux visiteurs).", play: "Lire la vidéo",
     discover: "Découvrir", s: "Compact", m: "Normal", l: "Aéré", sepNone: "Droit", wave: "Vague", curve: "Courbe", tilt: "Biais", strength: "Intensité de l'image",
     t_text: "Texte et image", d_text: "Présenter, raconter, mettre une photo en valeur", t_services: "Prestations", d_services: "Quelques soins, cours ou produits choisis, toujours à jour",
-    t_categories: "Catégories", d_categories: "Les rubriques du site en tuiles cliquables", t_reviews: "Avis", d_reviews: "Ce que disent les clients",
+    t_categories: "Catégories", d_categories: "Vos catégories de prestations (toutes ou celles choisies) en tuiles cliquables", t_reviews: "Avis", d_reviews: "Ce que disent les clients",
     t_dates: "Prochaines dates", d_dates: "Ateliers et formations à venir, places restantes", t_promo: "Mise en avant", d_promo: "Cartes cadeaux, fêtes, nouveauté : idéal pour une période",
     t_cta: "Appel à l'action", d_cta: "Une phrase forte et un bouton", t_faq: "Questions fréquentes", d_faq: "Les réponses aux questions qu'on vous pose",
     t_video: "Vidéos", d_video: "Une vidéo, ou les dernières de votre chaîne YouTube", t_partner: "Partenaires", d_partner: "Un partenaire, un site ami, un lien extérieur",
     t_embed: "Intégration", d_embed: "Playlist, brochure, formulaire, billetterie, carte…",
+    whichCats: "Quelles catégories montrer (dans l'ordre où vous les cochez)", pageHint: "Pour mettre en avant une autre page du site (cartes cadeaux, e-books, contact…), utilisez plutôt « Mise en avant » ou « Texte et image » avec un bouton vers cette page.",
     t_gallery: "Galerie photo", d_gallery: "Mosaïque, carrousel, avant / après", t_map: "Carte du lieu", d_map: "Adresse, horaires et itinéraire, sans cookie",
     t_stats: "Chiffres clés", d_stats: "Ans d'expérience, personnes accompagnées…", t_newsletter: "Newsletter", d_newsletter: "Inscription, avec un petit cadeau si vous voulez",
     t_quiz: "Orientation", d_quiz: "« Quel soin est fait pour moi ? » : un choix, un conseil", t_team: "Équipe", d_team: "Portraits et rôles",
@@ -95,6 +96,7 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Call to action", d_cta: "A strong sentence and a button", t_faq: "FAQ", d_faq: "Answers to the questions you are asked", t_video: "Videos",
     d_video: "A video, or the latest of your YouTube channel", t_partner: "Partners", d_partner: "A partner, a friendly site, an outside link", t_embed: "Embed",
     d_embed: "Playlist, brochure, form, ticketing, map…",
+    whichCats: "Which categories to show (in the order you tick them)", pageHint: "To highlight another page of the site (gift cards, e-books, contact…), use « Highlight » or « Text and image » with a button to that page.",
     t_gallery: "Photo gallery", d_gallery: "Mosaic, carousel, before / after", t_map: "Map", d_map: "Address, hours and directions, no cookie",
     t_stats: "Key figures", d_stats: "Years of experience, people helped…", t_newsletter: "Newsletter", d_newsletter: "Sign-up, with a small gift if you like",
     t_quiz: "Guide", d_quiz: "« Which service is for me? »: one choice, one advice", t_team: "Team", d_team: "Portraits and roles",
@@ -122,6 +124,7 @@ const W: Record<string, Record<string, string>> = {
     t_cta: "Oproep tot actie", d_cta: "Een sterke zin en een knop", t_faq: "Veelgestelde vragen", d_faq: "Antwoorden op de vragen die u krijgt", t_video: "Video's",
     d_video: "Een video, of de laatste van uw YouTube-kanaal", t_partner: "Partners", d_partner: "Een partner, een bevriende site, een externe link", t_embed: "Insluiten",
     d_embed: "Playlist, brochure, formulier, ticketverkoop, kaart…",
+    whichCats: "Welke categorieën tonen (in de volgorde waarin u ze aanvinkt)", pageHint: "Om een andere pagina van de site in de kijker te zetten (cadeaubonnen, e-books, contact…), gebruik « In de kijker » of « Tekst en afbeelding » met een knop naar die pagina.",
     t_gallery: "Fotogalerij", d_gallery: "Mozaïek, carrousel, voor / na", t_map: "Kaart", d_map: "Adres, uren en route, zonder cookies",
     t_stats: "Kerncijfers", d_stats: "Jaren ervaring, begeleide mensen…", t_newsletter: "Nieuwsbrief", d_newsletter: "Inschrijving, met een klein geschenk als u wilt",
     t_quiz: "Keuzehulp", d_quiz: "« Welke behandeling past bij mij? »: één keuze, één advies", t_team: "Team", d_team: "Portretten en rollen",
@@ -644,7 +647,9 @@ function FlipCard({ s, to, price, dark }: { s: BookingService; to: string; price
 }
 
 function CategoriesBlock({ b, dark }: { b: Block; dark: boolean }) {
-  const cats = (useCategories().data ?? []).filter((c) => c.is_published);
+  const all = (useCategories().data ?? []).filter((c) => c.is_published);
+  // Only the categories chosen by the manager (in their order), or all of them.
+  const cats = b.ids?.length ? (b.ids.map((k) => all.find((c) => c.key === k)).filter(Boolean) as typeof all) : all;
   const services = useServices().data ?? [];
   const [tab, setTab] = useState(0);
   const { lang } = useContent();
@@ -1625,7 +1630,7 @@ const TEMPLATES: { name: string; blocks: Partial<Block>[] }[] = [
     { type: "stats", layout: "row", items: [{ value: "15", name: "ans d'expérience" }, { value: "800", name: "personnes accompagnées" }] },
     { type: "reviews", layout: "quote", title: "Ils en parlent" },
   ] },
-  { name: "Accueil qui convertit", blocks: [
+  { name: "Accueil qui donne envie de réserver", blocks: [
     { type: "services", layout: "bento", title: "À découvrir", limit: 4 },
     { type: "reviews", layout: "marquee", title: "Ils en parlent" },
     { type: "cta", layout: "big", title: "Envie de commencer ?", label: "Prendre rendez-vous", to: "/" },
@@ -1735,6 +1740,19 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany }: 
                   ))}
                 </div>
               )}
+            </div>
+          )}
+          {b.type === "categories" && main && (
+            <div className="space-y-2">
+              <span className="text-xs font-medium opacity-70">{t("whichCats")}</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" className={chip(!b.ids?.length)} onClick={() => set({ ids: undefined })}>{t("sourceAll")}</button>
+                {cats.filter((c) => c.is_published).map((c) => {
+                  const on = Boolean(b.ids?.includes(c.key));
+                  return <button key={c.key} type="button" className={chip(on)} onClick={() => set({ ids: on ? b.ids!.filter((x) => x !== c.key) : [...(b.ids ?? []), c.key] })}>{on ? "✓ " : ""}{c.label}</button>;
+                })}
+              </div>
+              <p className="text-xs opacity-60">{t("pageHint")}</p>
             </div>
           )}
           {["services", "dates", "reviews", "video", "categories", "posts", "products"].includes(b.type) && main && <Label text={t("limit")}><input type="number" min={1} max={24} className={field + " w-28"} value={b.limit ?? ""} onChange={(e) => set({ limit: Number(e.target.value) || undefined })} /></Label>}
