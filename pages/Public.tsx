@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { Phone, Mail, MapPin, Sparkles, Heart, ArrowRight, CalendarPlus, Sun, Leaf, Download, BookOpen, Quote } from "lucide-react";
 import { z } from "zod";
 import { useSeo } from "../lib/seo";
+import { GiftCodeField } from "../lib/gift";
 import { brand } from "../lib/brand";
 import { useI18n } from "../lib/i18n";
 import { Reviews, useReviews } from "../lib/engage";
@@ -208,6 +209,7 @@ export function OfferDetailPage() {
   const offers = useOfferings();
   const sessions = useSessions();
   const [err, setErr] = useState("");
+  const [gift, setGift] = useState("");
   // Chaque offre a son propre titre et sa description dans Google (nom, résumé), plus un titre générique en attendant.
   const current = offers.data.find((o: any) => o.slug === slug);
   useSeo(current ? { title: `${current.title} à Bailleul (Estaimpuis)`, description: String(current.summary || current.body || "").replace(/\s+/g, " ").slice(0, 160) } : { title: "Soin, formation ou atelier à Bailleul (Estaimpuis)", description: "Détail, durée, tarifs, modalités et prochaines dates de ce soin énergétique, de cette initiation ou de cet atelier à Bailleul (Estaimpuis)." });
@@ -222,8 +224,10 @@ export function OfferDetailPage() {
     if (!app.session) { nav("/compte?next=" + encodeURIComponent(location.pathname)); return; }
     setBusy(p.id);
     try {
-      const { data, error } = await supabase.rpc("create_order", { p_item_type: "pack", p_ebook_id: null, p_price_id: p.id, p_waiver: false });
-      if (error) throw error;
+      const { data, error } = await supabase.rpc("create_order", { p_item_type: "pack", p_ebook_id: null, p_price_id: p.id, p_waiver: false, p_gift: gift || null });
+      if (error) throw new Error(/gift/i.test(error.message) ? "Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée)." : error.message);
+      // Entièrement payé avec la carte cadeau : rien à payer par carte bancaire.
+      if (data.paid) { nav("/compte?onglet=ord"); return; }
       await startCheckout({ amount: data.amount_cents / 100, description: `${o.title} – ${p.label}`, reference: "ord:" + data.id, accessToken: app.session?.access_token });
     } catch (e: any) { setErr(e.message || t("common.error")); }
     setBusy("");
@@ -262,8 +266,9 @@ export function OfferDetailPage() {
               {o.kind !== "meditation" && !dated && /séances|thème|mantra/i.test(p.label + o.kind) && p.amount_cents > 0 && !isDemoId(p.id) && <Button size="sm" variant="secondary" className="w-full" loading={busy === p.id} onClick={() => payPack(p)}>{t("offer.payOnline")}</Button>}
             </li>
           ))}</ul> : <p className="text-neutral-600 dark:text-neutral-400">{t("common.onRequest")}</p>}
+          {o.kind !== "meditation" && !dated && o.prices.some((p) => /séances|thème|mantra/i.test(p.label + o.kind) && p.amount_cents > 0 && !isDemoId(p.id)) && <GiftCodeField value={gift} onChange={(code) => setGift(code)} />}
           {err && <p className="text-sm text-red-600">{err}</p>}
-          {dated ? <ButtonLink to="/agenda" className="w-full">{t("nav.agenda")}</ButtonLink> : <ButtonLink to={`/rendez-vous?offre=${o.slug}`} className="w-full">{t("offer.book")}</ButtonLink>}
+          {dated ? <ButtonLink to="/agenda" className="w-full">{t("nav.agenda")}</ButtonLink> : <ButtonLink to={`/rendez-vous?prestation=${o.slug}`} className="w-full">{t("offer.book")}</ButtonLink>}
           <ButtonLink to={phoneHref(app.get("biz.phone"))} variant="outline" className="w-full"><Phone className="h-4 w-4" />{t("nav.call")}</ButtonLink>
           {!dated && <PayTerms />}
         </Card>
@@ -404,6 +409,7 @@ export function EbookPage() {
   const [waiver, setWaiver] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [gift, setGift] = useState("");
   const e = q.data.find((x) => x.slug === slug);
   if (q.loading) return <Container className="py-14"><Skeleton className="h-96" /></Container>;
   if (!e) return <Container className="py-14"><EmptyState title={t("eb.empty")} action={<ButtonLink to="/e-books">{t("common.back")}</ButtonLink>} /></Container>;
@@ -413,8 +419,9 @@ export function EbookPage() {
     if (!app.session) { nav("/compte?next=" + encodeURIComponent(location.pathname)); return; }
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc("create_order", { p_item_type: "ebook", p_ebook_id: e.id, p_price_id: null, p_waiver: true });
-      if (error) throw error;
+      const { data, error } = await supabase.rpc("create_order", { p_item_type: "ebook", p_ebook_id: e.id, p_price_id: null, p_waiver: true, p_gift: gift || null });
+      if (error) throw new Error(/gift/i.test(error.message) ? "Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée)." : error.message);
+      if (data.paid) { nav("/compte?onglet=ord"); return; }
       await startCheckout({ amount: data.amount_cents / 100, description: "E-book : " + e.title, reference: "ord:" + data.id, accessToken: app.session?.access_token });
     } catch (x: any) { setErr(x.message || t("common.error")); }
     setBusy(false);
@@ -430,6 +437,7 @@ export function EbookPage() {
         <p className={lead}>{e.description}</p>
         <p className="text-2xl font-bold text-[var(--brand)]">{money(e.price_cents, lang)}</p>
         <Checkbox checked={waiver} onChange={setWaiver}>{t("eb.waiver")}</Checkbox>
+        <GiftCodeField value={gift} total={e.price_cents} onChange={(code) => setGift(code)} />
         {err && <p className="text-sm text-red-600">{err}</p>}
         <Button size="lg" className="w-full sm:w-auto" loading={busy} disabled={isDemoId(e.id)} onClick={buy}><Download className="h-5 w-5" />{t("eb.buy")}</Button>
         <PayTerms />

@@ -567,23 +567,41 @@ end $$;
 drop trigger if exists trg_registration_closed on public.registrations;
 create trigger trg_registration_closed after update of status on public.registrations for each row execute function public.on_registration_closed();
 
-create or replace function public.create_order(p_item_type text, p_ebook_id uuid, p_price_id uuid, p_waiver boolean) returns json language plpgsql security definer set search_path = public as $$
-declare v_amount int; v_id uuid;
+-- Commandes (e-book, pack) : le prix vient des tarifs du bloc Réservation ; une carte cadeau paie d'abord, la carte
+-- bancaire seulement le reste (rien si la carte cadeau couvre tout).
+alter table public.orders add column if not exists gift_cents int not null default 0;
+do $$ declare c text; begin
+  for c in select conname from pg_constraint where conrelid = 'public.orders'::regclass and confrelid = 'public.offering_prices'::regclass loop
+    execute format('alter table public.orders drop constraint %I', c);
+  end loop;
+end $$;
+drop function if exists public.create_order(text, uuid, uuid, boolean);
+create or replace function public.create_order(p_item_type text, p_ebook_id uuid, p_price_id uuid, p_waiver boolean, p_gift text default null) returns json language plpgsql security definer set search_path = public as $$
+declare v_amount int; v_id uuid; v_gift int := 0;
 begin
   if auth.uid() is null then raise exception 'login required'; end if;
+  perform public.gift_must_be_valid(p_gift);
   if p_item_type = 'ebook' then
     if not coalesce(p_waiver, false) then raise exception 'waiver required'; end if;
     select price_cents into v_amount from public.ebooks where id = p_ebook_id and is_published;
   elsif p_item_type = 'meditation_card' then
     v_amount := (public.setting_num('meditation.card_price', 110) * 100)::int;
   elsif p_item_type = 'pack' then
-    select amount_cents into v_amount from public.offering_prices where id = p_price_id;
+    if to_regclass('public.usin_service_prices') is not null then
+      execute 'select amount_cents from public.usin_service_prices where id = $1' into v_amount using p_price_id;
+    end if;
+    if v_amount is null then select amount_cents into v_amount from public.offering_prices where id = p_price_id; end if;
   else raise exception 'invalid item'; end if;
   if coalesce(v_amount, 0) <= 0 then raise exception 'price missing'; end if;
   insert into public.orders (user_id, ebook_id, price_id, item_type, amount_cents, withdrawal_waiver)
   values (auth.uid(), case when p_item_type = 'ebook' then p_ebook_id end, case when p_item_type = 'pack' then p_price_id end, p_item_type, v_amount, coalesce(p_waiver, false))
   returning id into v_id;
-  return json_build_object('id', v_id, 'amount_cents', v_amount);
+  if coalesce(trim(p_gift), '') <> '' and to_regprocedure('public.usin_gift_redeem(text,integer,text)') is not null then
+    execute 'select public.usin_gift_redeem($1, $2, $3)' into v_gift using p_gift, v_amount, 'commande:' || v_id;
+    v_gift := coalesce(v_gift, 0);
+    update public.orders set gift_cents = v_gift, status = case when v_gift >= v_amount then 'paid' else status end where id = v_id;
+  end if;
+  return json_build_object('id', v_id, 'amount_cents', v_amount - v_gift, 'gift_cents', v_gift, 'paid', v_gift >= v_amount);
 end $$;
 
 create or replace function public.count_download(p_order_id uuid) returns void language sql security definer set search_path = public as $$
@@ -624,7 +642,7 @@ begin
   elsif v_ref like 'ord:%' then
     v_id := nullif(substr(v_ref, 5), '')::uuid;
     select * into o from public.orders where id = v_id;
-    if o.id is not null and o.status = 'pending' and new.amount >= o.amount_cents then
+    if o.id is not null and o.status = 'pending' and new.amount >= o.amount_cents - coalesce(o.gift_cents, 0) then
       update public.orders set status = 'paid', stripe_session_id = new.stripe_session_id where id = v_id;
       if o.item_type = 'meditation_card' and o.user_id is not null then
         insert into public.meditation_cards (user_id, credits) values (o.user_id, 10)
