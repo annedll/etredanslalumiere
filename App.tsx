@@ -12,7 +12,9 @@ import { ContentProvider } from "./lib/content";
 import { SiteShell, NotFound } from "./lib/shell";
 import { AuthPage, ResetPasswordPage, RequireAuth } from "./lib/auth";
 import { ReviewForm, Reviews } from "./lib/engage";
-import { useApp } from "./lib/data";
+import { GiftPage, GiftCardPage } from "./lib/gift";
+import { Editable as TextBlock } from "./lib/content";
+import { useOfferings, useApp } from "./lib/data";
 import { DEFAULT_SETTINGS } from "./lib/defaults";
 import { Footer, Logo, TopBanners, MAIN, EXTRA, manageLabel } from "./components/Layout";
 import { HomeModern } from "./pages/Home";
@@ -92,6 +94,28 @@ function ReviewsPage() {
     </Container>
   );
 }
+function GiftOfferPage() {
+  useSeo({ title: "Offrir un soin énergétique ou une carte cadeau · Bailleul", description: "Offrez un soin énergétique, une séance de Reiki ou une carte cadeau du montant de votre choix, à imprimer ou envoyée par email le jour de votre choix." });
+  const offers = useOfferings();
+  // Ce qu'on peut offrir en plus d'un montant : les soins, à leur prix.
+  const items = offers.data
+    .filter((o: any) => o.kind === "soin" || o.kind === "numerologie")
+    .flatMap((o: any) => (o.prices || []).filter((p: any) => p.amount_cents > 0).map((p: any) => ({ label: o.prices.length > 1 ? `${o.title} – ${p.label}` : o.title, amount_cents: p.amount_cents })))
+    .slice(0, 8);
+  return (
+    <Container className="py-10 sm:py-14 space-y-8">
+      <div className="space-y-3">
+        <TextBlock k="gift.title" as="h1" fallback="Offrir un moment de lumière" className="font-script text-4xl sm:text-5xl text-[var(--brand)]" />
+        <TextBlock k="gift.intro" as="p" fallback="Une carte cadeau pour un soin ou du montant de votre choix, à imprimer ou envoyée par email le jour que vous choisissez. Valable un an, utilisable en ligne ou au cabinet." className="max-w-3xl text-lg text-neutral-600 dark:text-neutral-400" />
+      </div>
+      <GiftPage items={items} />
+    </Container>
+  );
+}
+function GiftCard() {
+  useSeo({ title: "Votre carte cadeau", noindex: true } as any);
+  return <Container className="py-10 sm:py-14"><GiftCardPage bookPath="/rendez-vous" /></Container>;
+}
 function Legal({ kind }: { kind: "mentions" | "confidentialite" | "cgv" | "cgu" }) {
   const { settings } = useApp();
   return <LegalPage kind={kind} custom={(settings["legal_" + kind] as string) || null} />;
@@ -158,6 +182,8 @@ function Site() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/compte" element={<RequireAuth><AccountPage /></RequireAuth>} />
           <Route path="/avis" element={<ReviewsPage />} />
+          <Route path="/offrir" element={<GiftOfferPage />} />
+          <Route path="/carte-cadeau/:code" element={<GiftCard />} />
           <Route path="/gestion" element={<RequireAuth admin><GestionPage /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />
           <Route path={LEGAL_PAGES.mentions.path} element={<Legal kind="mentions" />} />

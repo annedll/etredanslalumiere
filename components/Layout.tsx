@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Home, Sparkles, CalendarDays, CalendarPlus, User, Pencil, ChevronDown, Link as LinkIcon, MessageSquare, Newspaper, BookOpen, Mail, Star, Shield, LayoutDashboard, Settings } from "lucide-react";
+import { Home, Sparkles, CalendarDays, CalendarPlus, User, Pencil, ChevronDown, Link as LinkIcon, MessageSquare, Newspaper, BookOpen, Gift, Mail, Star, Shield, LayoutDashboard, Settings } from "lucide-react";
 import { z } from "zod";
 import { brand } from "../lib/brand";
 import { useI18n, LanguageSwitcher } from "../lib/i18n";
@@ -39,6 +39,7 @@ export const EXTRA: [string, string, string, any, string][] = [
   ["/e-books", "nav.ebooks", "nav.desc.ebooks", BookOpen, ""],
   ["/contact", "nav.contact", "nav.desc.contact", Mail, ""],
   ["/avis", "nav.reviews", "nav.desc.reviews", Star, ""],
+  ["/offrir", "nav.gift", "nav.desc.gift", Gift, ""],
 ];
 
 export function TopBanners() {
@@ -122,7 +123,7 @@ export function Footer() {
           </div>
         </div>
         <nav aria-label="Plan du site" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm lg:order-1 lg:grid-cols-1 xl:grid-cols-2">
-          {[["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"]].map(([to, k]) => (
+          {[["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]].map(([to, k]) => (
             <Link key={to} to={to} className="py-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[var(--brand)] transition-colors">{t(k)}</Link>
           ))}
           </nav>

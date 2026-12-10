@@ -369,6 +369,30 @@ create table if not exists public.registration_payments (
   stripe_session_id text, created_at timestamptz default now(), paid_at timestamptz
 );
 create index if not exists registration_payments_reg_idx on public.registration_payments (registration_id);
+-- Une carte cadeau (bloc Cartes cadeaux d'Usin) est aussi un moyen de paiement.
+alter table public.registration_payments drop constraint if exists registration_payments_method_check;
+alter table public.registration_payments add constraint registration_payments_method_check check (method in ('card','cash','transfer','other','gift'));
+
+-- Paie une partie d'une inscription avec une carte cadeau : montant utilisé, noté comme un paiement reçu.
+create or replace function public.reg_pay_gift(p_reg uuid, p_code text, p_max int) returns int language plpgsql security definer set search_path = public as $$
+declare v_used int := 0;
+begin
+  if coalesce(trim(p_code), '') = '' or coalesce(p_max, 0) <= 0 or to_regprocedure('public.usin_gift_redeem(text,integer,text)') is null then return 0; end if;
+  execute 'select public.usin_gift_redeem($1, $2, $3)' into v_used using p_code, p_max, 'inscription:' || p_reg;
+  if coalesce(v_used, 0) <= 0 then return 0; end if;
+  insert into public.registration_payments (registration_id, amount_cents, label, method, status, paid_at) values (p_reg, v_used, 'Carte cadeau', 'gift', 'paid', now());
+  perform public.reg_record_payment(p_reg, v_used, null);
+  return v_used;
+end $$;
+-- Une carte cadeau qui ne peut pas payer (inconnue, utilisée, expirée) est refusée avant toute inscription.
+create or replace function public.gift_must_be_valid(p_code text) returns void language plpgsql stable security definer set search_path = public as $$
+declare v json;
+begin
+  if coalesce(trim(p_code), '') = '' then return; end if;
+  if to_regprocedure('public.usin_gift_check(text)') is null then raise exception 'gift invalid'; end if;
+  execute 'select public.usin_gift_check($1)' into v using p_code;
+  if not coalesce((v ->> 'ok')::boolean, false) then raise exception 'gift invalid'; end if;
+end $$;
 alter table public.registration_payments enable row level security;
 drop policy if exists regpay_read on public.registration_payments;
 create policy regpay_read on public.registration_payments for select using (public.is_admin() or exists (select 1 from public.registrations r where r.id = registration_id and r.user_id = auth.uid()));
@@ -432,14 +456,17 @@ begin
   perform public.reg_schedule_reminder(p_reg);
 end $$;
 revoke execute on function public.reg_record_payment(uuid, int, text) from public, anon, authenticated;
+revoke execute on function public.reg_pay_gift(uuid, text, int) from public, anon, authenticated;
 revoke execute on function public.reg_schedule_reminder(uuid) from public, anon, authenticated;
 revoke execute on function public.reg_next_due(uuid) from public, anon, authenticated;
 
 drop function if exists public.create_registration(uuid, boolean);
-create or replace function public.create_registration(p_session_id uuid, p_deposit boolean, p_price_id uuid default null) returns json language plpgsql security definer set search_path = public as $$
-declare s record; pr record; v_total int; v_dep int; v_n int; v_parts int; v_first int; v_rest int; v_due date; v_plan jsonb := '[]'::jsonb; v_id uuid; v_pay uuid; v_label text; i int;
+drop function if exists public.create_registration(uuid, boolean, uuid);
+create or replace function public.create_registration(p_session_id uuid, p_deposit boolean, p_price_id uuid default null, p_gift text default null) returns json language plpgsql security definer set search_path = public as $$
+declare s record; pr record; v_total int; v_dep int; v_n int; v_parts int; v_first int; v_rest int; v_due date; v_plan jsonb := '[]'::jsonb; v_id uuid; v_pay uuid; v_label text; i int; v_gift int := 0;
 begin
   if auth.uid() is null then raise exception 'login required'; end if;
+  perform public.gift_must_be_valid(p_gift);
   select se.*, o.deposit_cents as offer_deposit into s from public.sessions se join public.offerings o on o.id = se.offering_id where se.id = p_session_id for update of se;
   if s.id is null or s.status = 'cancelled' or s.starts_at < now() then raise exception 'not found'; end if;
   if s.status = 'full' or s.seats_taken >= s.capacity then raise exception 'full'; end if;
@@ -472,16 +499,34 @@ begin
   insert into public.registrations (session_id, user_id, price_id, amount_cents, total_cents, is_deposit, plan)
   values (p_session_id, auth.uid(), pr.id, v_first, v_total, coalesce(p_deposit, false), v_plan) returning id into v_id;
   insert into public.registration_payments (registration_id, amount_cents, label) values (v_id, v_first, v_label) returning id into v_pay;
-  return json_build_object('id', v_id, 'payment_id', v_pay, 'amount_cents', v_first, 'label', v_label);
+  -- Carte cadeau : elle paie d'abord (sur le prix total), seul le reste du premier paiement passe par la carte bancaire.
+  v_gift := public.reg_pay_gift(v_id, p_gift, v_total);
+  if v_gift > 0 then
+    v_first := greatest(0, v_first - v_gift);
+    if v_first = 0 then
+      delete from public.registration_payments where id = v_pay;
+      return json_build_object('id', v_id, 'payment_id', null, 'amount_cents', 0, 'label', 'Carte cadeau', 'gift_cents', v_gift);
+    end if;
+    update public.registration_payments set amount_cents = v_first where id = v_pay;
+  end if;
+  return json_build_object('id', v_id, 'payment_id', v_pay, 'amount_cents', v_first, 'label', v_label, 'gift_cents', v_gift);
 end $$;
 
 -- Le client règle la prochaine échéance (ou tout le reste) depuis son espace.
-create or replace function public.pay_balance(p_registration_id uuid, p_all boolean) returns json language plpgsql security definer set search_path = public as $$
-declare r record; n record; v_amount int; v_pay uuid; v_label text; v_done int;
+drop function if exists public.pay_balance(uuid, boolean);
+create or replace function public.pay_balance(p_registration_id uuid, p_all boolean, p_gift text default null) returns json language plpgsql security definer set search_path = public as $$
+declare r record; n record; v_amount int; v_pay uuid; v_label text; v_done int; v_gift int := 0;
 begin
   if auth.uid() is null then raise exception 'login required'; end if;
   select * into r from public.registrations where id = p_registration_id and user_id = auth.uid() and status = 'partial';
   if r.id is null then raise exception 'not found'; end if;
+  -- Carte cadeau : elle règle ce qu'elle peut du reste à payer, sans passer par la carte bancaire.
+  if coalesce(trim(p_gift), '') <> '' then
+    perform public.gift_must_be_valid(p_gift);
+    v_gift := public.reg_pay_gift(r.id, p_gift, r.total_cents - r.paid_cents);
+    delete from public.registration_payments where registration_id = r.id and status = 'pending';
+    return json_build_object('id', r.id, 'payment_id', null, 'amount_cents', 0, 'gift_cents', v_gift);
+  end if;
   select * into n from public.reg_next_due(r.id);
   if coalesce(p_all, false) or n.amount_cents is null then
     v_amount := r.total_cents - r.paid_cents; v_label := 'Solde';

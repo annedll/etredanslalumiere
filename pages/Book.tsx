@@ -14,6 +14,7 @@ import { Button, ButtonLink, Card, Container, EmptyState, Field, Input, Select, 
 import { PayTerms } from "../components/Offers";
 import { computePlan, Schedule, iw } from "../components/Installments";
 import { phoneHref } from "../components/Layout";
+import { GiftCodeField } from "../lib/gift";
 
 const schema = z.object({
   first_name: z.string().trim().min(1).max(80), last_name: z.string().trim().min(1).max(80), email: z.string().trim().email().max(200),
@@ -158,6 +159,7 @@ export function RegisterPage() {
   const [busy, setBusy] = useState("");
   const [chosen, setChosen] = useState("");
   const [split, setSplit] = useState(false);
+  const [gift, setGift] = useState({ code: "", balance: 0 });
   const s = sessions.data.find((x) => x.id === id);
   if (sessions.loading) return <Container className="py-14"><Skeleton className="h-64" /></Container>;
   if (!s) return <Container className="py-14"><EmptyState title={t("reg.notFound")} action={<ButtonLink to="/agenda">{t("nav.agenda")}</ButtonLink>} /></Container>;
@@ -171,6 +173,8 @@ export function RegisterPage() {
   const depositCents = picked?.deposit_cents != null ? Number(picked.deposit_cents) : s.offering?.deposit_cents != null ? Number(s.offering.deposit_cents) : Math.round((priceCents * pct) / 100);
   const plan = computePlan({ total: priceCents, deposit: depositCents, installments: Number(picked?.installments) || 1, startsAt: s.starts_at, balanceDays: Number(app.get("pay.balance_days") || 7) });
   const several = Boolean(plan && split);
+  // Ce que la carte cadeau paie d'abord, puis ce qui reste à payer maintenant par carte bancaire.
+  const dueNow = Math.max(0, (several && plan ? plan.first : priceCents) - Math.min(gift.balance, priceCents));
   const w = iw(lang);
   const firstLabel = plan?.firstIsDeposit ? w("deposit") : w("first");
   const pay = async () => {
@@ -178,8 +182,13 @@ export function RegisterPage() {
     if (!app.session) { nav("/compte?next=" + encodeURIComponent(location.pathname)); return; }
     setBusy("f");
     try {
-      const { data, error } = await supabase.rpc("create_registration", { p_session_id: s.id, p_deposit: several, p_price_id: s.price ? null : picked?.id ?? null });
-      if (error) throw new Error(/full|complet/i.test(error.message) ? t("common.full") : error.message);
+      const { data, error } = await supabase.rpc("create_registration", { p_session_id: s.id, p_deposit: several, p_price_id: s.price ? null : picked?.id ?? null, p_gift: gift.code || null });
+      if (error) {
+        if (/gift/i.test(error.message)) { setGift({ code: "", balance: 0 }); throw new Error("Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée)."); }
+        throw new Error(/full|complet/i.test(error.message) ? t("common.full") : error.message);
+      }
+      // Entièrement réglé par la carte cadeau : rien à payer par carte bancaire.
+      if (!data.amount_cents) { nav("/compte?onglet=reg"); return; }
       await startCheckout({ amount: data.amount_cents / 100, description: `${s.offering?.title} – ${fmtDate(s.starts_at, "fr")} – ${data.label}`, reference: "regp:" + data.payment_id, accessToken: app.session?.access_token });
     } catch (e: any) { setErr(e.message || t("common.error")); }
     setBusy("");
@@ -210,10 +219,11 @@ export function RegisterPage() {
           {several && <Schedule total={priceCents} plan={plan.plan} firstLabel={firstLabel} lang={lang} />}
         </section>
       )}
+      {priceCents > 0 && <GiftCodeField value={gift.code} total={priceCents} onChange={(code, balance) => setGift({ code, balance })} />}
       {!app.session && <p className="rounded-xl bg-[var(--brand)]/10 p-4 text-neutral-800 dark:text-neutral-200">{t("reg.loginFirst")}</p>}
       {err && <p className="text-sm text-red-600">{err}</p>}
       <Button size="lg" className="w-full sm:w-auto" loading={busy === "f"} disabled={!left || isDemoId(s.id) || !priceCents} onClick={pay}>
-        {priceCents ? `${t("reg.payNow")} ${money(several && plan ? plan.first : priceCents, lang)}` : t("reg.pay")}
+        {priceCents ? (dueNow > 0 ? `${t("reg.payNow")} ${money(dueNow, lang)}` : t("reg.pay")) : t("reg.pay")}
       </Button>
       <PayTerms />
       <p className="text-sm text-neutral-600 dark:text-neutral-400">{app.get("cancel.policy")}</p>

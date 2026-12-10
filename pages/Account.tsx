@@ -10,6 +10,7 @@ import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate } from "../lib/data";
 import { AccountPrivacy } from "../lib/auth";
 import { startCheckout } from "../lib/payments";
+import { GiftCodeField } from "../lib/gift";
 import { PaidBar, Schedule, nextDue, isLate, iw, fmtDay } from "../components/Installments";
 import { Button, Card, Container, EmptyState, Field, Input, Tabs, Badge, Skeleton, H1, toast } from "../components/ui";
 
@@ -43,7 +44,16 @@ function ProfileForm({ uid, t }: { uid: string; t: any }) {
 function RegCard({ r, lang, t, st, token, onError }: { r: any; lang: string; t: any; st: (s: string) => React.ReactNode; token?: string; onError: (e: string) => void }) {
   const w = iw(lang);
   const [busy, setBusy] = useState("");
-  const lbl = (l: string) => ({ Acompte: w("deposit"), "Premier versement": w("first"), Solde: w("balance"), "Paiement complet": w("once"), Virement: w("transfer"), "Espèces": w("cash") } as Record<string, string>)[l] ?? l.replace(/^Échéance/, w("due"));
+  const [gift, setGift] = useState("");
+  const payWithGift = async () => {
+    onError(""); setBusy("gift");
+    const { error } = await supabase.rpc("pay_balance", { p_registration_id: r.id, p_all: false, p_gift: gift });
+    setBusy("");
+    if (error) { onError("Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée)."); return; }
+    toast("Payé avec la carte cadeau ✓");
+    window.location.reload();
+  };
+  const lbl = (l: string) => ({ Acompte: w("deposit"), "Premier versement": w("first"), Solde: w("balance"), "Paiement complet": w("once"), Virement: w("transfer"), "Espèces": w("cash"), "Carte cadeau": "Carte cadeau" } as Record<string, string>)[l] ?? l.replace(/^Échéance/, w("due"));
   const total = r.total_cents ?? r.amount_cents;
   const paid = r.paid_cents ?? (r.status === "paid" ? total : 0);
   const next = r.status === "partial" ? nextDue({ total_cents: total, paid_cents: paid, plan: r.plan }) : null;
@@ -72,6 +82,8 @@ function RegCard({ r, lang, t, st, token, onError }: { r: any; lang: string; t: 
             <Button loading={busy === "next"} onClick={() => payBalance(false)}>{w("payNext")} ({money(next.amount, lang)})</Button>
             {rest > next.amount && <Button variant="outline" loading={busy === "all"} onClick={() => payBalance(true)}>{w("payAll")} ({money(rest, lang)})</Button>}
           </div>
+          <GiftCodeField value={gift} total={rest} onChange={(code) => setGift(code)} />
+          {gift && <Button variant="secondary" loading={busy === "gift"} onClick={payWithGift}>Utiliser la carte cadeau</Button>}
         </div>
       )}
       {r.status === "partial" && (r.plan || []).length > 0 && <Schedule total={total} plan={r.plan} paid={paid} firstLabel={lbl(received[0]?.label || "Acompte")} lang={lang} />}

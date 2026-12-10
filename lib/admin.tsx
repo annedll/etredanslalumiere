@@ -702,6 +702,7 @@ export function CrudTable({
   label,
   actions,
   noCreate,
+  noDelete,
   limit = 500,
 }: {
   table: string;
@@ -722,6 +723,8 @@ export function CrudTable({
   actions?: (row: Row, reload: () => void) => ReactNode;
   /** Rows created elsewhere (bookings, messages…): no « Add » button, the window only edits. */
   noCreate?: boolean;
+  /** Records that must be kept (gift cards, payments…): no « Supprimer » button. */
+  noDelete?: boolean;
   limit?: number;
 }) {
   const tr = useT();
@@ -834,17 +837,19 @@ export function CrudTable({
                   {actions(r, refresh)}
                 </div>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-red-600"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void remove(r);
-                }}
-              >
-                {tr("del")}
-              </Button>
+              {!noDelete && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-red-600"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void remove(r);
+                  }}
+                >
+                  {tr("del")}
+                </Button>
+              )}
               </div>
             </Card>
           ))}

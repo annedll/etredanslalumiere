@@ -17,6 +17,7 @@ const STATUS: [string, string][] = [["new", "Nouveau"], ["confirmed", "Confirmé
 const title = "text-lg font-semibold text-neutral-900 dark:text-neutral-100";
 const muted = "text-sm text-neutral-600 dark:text-neutral-400";
 
+import { giftSections } from "../lib/gift";
 function Contact({ phone, email }: { phone?: string; email?: string }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -345,6 +346,7 @@ function GestionConsole() {
     { id: "orders", label: "Commandes", icon: <ShoppingBag />, element: <Orders /> },
     { id: "news", label: "Newsletter", icon: <Newspaper />, element: <NewsletterAdmin supabase={supabase} /> },
     { id: "reviews", label: "Avis et témoignages", icon: <Star />, element: <Moderation /> },
+    ...giftSections(),
   ];
   return <AdminConsole title="Gestion" seo={false} sections={sections} actions={<ButtonLink to="/admin" variant="outline"><Settings className="h-4 w-4" />Réglages du site</ButtonLink>} />;
 }

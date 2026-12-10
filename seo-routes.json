@@ -72,6 +72,12 @@
       "title": "Soins énergétiques et accompagnement à Bailleul (Estaimpuis) · Être dans la lumière",
       "description": "Découvrez l'accompagnement d'Anne Kételair à Bailleul (Estaimpuis) : soins énergétiques, Reiki et méditation, au cabinet, à distance ou en visio, près de Mouscron et Lille.",
       "source": "/pages/SwPage.tsx#SwPage"
+    },
+    {
+      "path": "/offrir",
+      "title": "Offrir un soin énergétique ou une carte cadeau · Être dans la lumière",
+      "description": "Offrez un soin énergétique, une séance de Reiki ou une carte cadeau du montant de votre choix, à imprimer ou envoyée par email le jour de votre choix.",
+      "source": "/App.tsx#GiftOfferPage"
     }
   ]
 }
