@@ -84,6 +84,16 @@
       "description": "Le Lahochi vous ouvre les portes des énergies de haute vibration, avec un protocole simple qui agit sur les méridiens et une bonne protection. Une initiation qu"
     },
     {
+      "path": "/ateliers/enfant-interieur",
+      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
+      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
+    },
+    {
+      "path": "/soins/numerologie-metamorphose",
+      "title": "Numérologie de la Métamorphose · Être dans la lumière",
+      "description": "Réponse à une problématique à partir de votre thème de naissance."
+    },
+    {
       "path": "/ateliers/pendule-radiesthesie",
       "title": "Initiation au pendule / Radiesthésie niveau 1 · Être dans la lumière",
       "description": "Entrer dans l'univers de la radiesthésie par la pratique du pendule. Nous pratiquerons ensemble et recevrez toute la théorie, les protocoles, la protection... V"
@@ -92,6 +102,11 @@
       "path": "/formations/reiki-usui-niveau-3",
       "title": "Reiki Usui Niveau 3 · Être dans la lumière",
       "description": "Cette initiation vous permettra d'utiliser le symbole du Maître, plus de puissance et une pratique qui permet de travailler sur les couches plus élevées dans le"
+    },
+    {
+      "path": "/ateliers/art-therapie",
+      "title": "Art-thérapie, connaissance de soi · Être dans la lumière",
+      "description": "3 heures pour mieux se connaître par la création."
     },
     {
       "path": "/formations/cursus-maitrise-reiki-usui",
@@ -104,14 +119,9 @@
       "description": "Un temps de soin pour prendre soin de vous, vous retrouver, vous apaiser et vous régénérer...Egalement pour votre en animal de compagnie. Recevez un soin de vot"
     },
     {
-      "path": "/soins/numerologie-metamorphose",
-      "title": "Numérologie de la Métamorphose · Être dans la lumière",
-      "description": "Réponse à une problématique à partir de votre thème de naissance."
-    },
-    {
-      "path": "/soins/accompagnement",
-      "title": "Accompagnement · Être dans la lumière",
-      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
+      "path": "/soins/genealogie-soin-energetique",
+      "title": "Généalogie et soin énergétique · Être dans la lumière",
+      "description": "Prendre conscience de son arbre et de ses schémas répétitifs."
     },
     {
       "path": "/soins/consultation-soin-energetique-vibratoire",
@@ -124,34 +134,9 @@
       "description": "Méditation guidée à thème, olfactif et oracle, chaque semaine."
     },
     {
-      "path": "/formations/triangle-dore-isis",
-      "title": "Triangle Doré d'Isis · Être dans la lumière",
-      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
-    },
-    {
       "path": "/formations/reiki-usui",
       "title": "Reiki Usui Niveau 1 · Être dans la lumière",
       "description": "Initiation en 1er degré de Reiki Usui, pouvoir se connecter à l'énergie universelle, s'auto-traiter et faire des soins aux autres et au Vivant. Préceptes du Rei"
-    },
-    {
-      "path": "/ateliers/art-therapie",
-      "title": "Art-thérapie, connaissance de soi · Être dans la lumière",
-      "description": "3 heures pour mieux se connaître par la création."
-    },
-    {
-      "path": "/soins/genealogie-soin-energetique",
-      "title": "Généalogie et soin énergétique · Être dans la lumière",
-      "description": "Prendre conscience de son arbre et de ses schémas répétitifs."
-    },
-    {
-      "path": "/ateliers/systeme-energetique",
-      "title": "Initiation au système énergétique · Être dans la lumière",
-      "description": "Comprendre les bases du système énergétique."
-    },
-    {
-      "path": "/formations/shamballa",
-      "title": "Shamballa · Être dans la lumière",
-      "description": "Initiation au système énergétique Shamballa."
     },
     {
       "path": "/formations/reiki-usui-niveau-2",
@@ -159,14 +144,29 @@
       "description": "Après avoir été initié(e) au Reiki 1, ce niveau é vous amène 4 symboles et des nouvelles techniques de soin vous apportant plus de puissance et d'agir plus préc"
     },
     {
-      "path": "/ateliers/enfant-interieur",
-      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
-      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
-    },
-    {
       "path": "/soins/consultation-soin-energetique",
       "title": "Consultation avec soin énergétique · Être dans la lumière",
       "description": "Écoute, décodage biologique et soin énergétique en 1h30."
+    },
+    {
+      "path": "/formations/shamballa",
+      "title": "Shamballa · Être dans la lumière",
+      "description": "Initiation au système énergétique Shamballa."
+    },
+    {
+      "path": "/soins/accompagnement",
+      "title": "Accompagnement · Être dans la lumière",
+      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
+    },
+    {
+      "path": "/formations/triangle-dore-isis",
+      "title": "Triangle Doré d'Isis · Être dans la lumière",
+      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
+    },
+    {
+      "path": "/ateliers/systeme-energetique",
+      "title": "Initiation au système énergétique · Être dans la lumière",
+      "description": "Comprendre les bases du système énergétique."
     },
     {
       "path": "/boutique/mediter-au-quotidien",
