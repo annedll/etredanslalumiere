@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, FolderTree, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
-import { useContent, useData, invalidate, useContact } from "./content";
+import { useContent, useData, invalidate, useContact, Sections } from "./content";
 import { AgendaCalendar, CrudTable, WeeklyPlanner, SectionTitle, type AdminSection, type CalendarEvent } from "./admin";
 import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
 import { notify, scheduleReminder } from "./notify";
@@ -793,17 +793,36 @@ export function CategoryPage({ base = "/prestations" }: { base?: string }) {
   if (cats.loading) return <Skeleton className="h-96" />;
   if (!c || !c.is_published) return <EmptyState title={t("noDates")} action={<ButtonLink to={base}>{t("more")}</ButtonLink>} />;
   if (c.slug !== category || (c.path && c.path !== `${base}/${category}`)) return <Navigate to={categoryUrl(c, base)} replace />;
+  return <CategorySections c={c} base={base} />;
+}
+
+/** A category's page, editable like every page: its title and introduction, its items, and any brick added around. */
+function CategorySections({ c, base }: { c: BookingCategory; base: string }) {
+  const { editMode } = useContent();
+  const products = useProducts();
+  const onlyProducts = (products.data ?? []).some((x) => x.category === c.key) && !(useServices().data ?? []).some((x) => x.category === c.key);
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2">
-        <div className="space-y-3">
-          <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{c.label}</h1>
-          {c.intro && <p className="whitespace-pre-line text-lg text-neutral-700 dark:text-neutral-300">{c.intro}</p>}
-        </div>
-        {c.image_url && <img src={c.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
-      </div>
-      <CategoryItems category={c.key} base={base} />
-    </div>
+    <Sections
+      k={`category.${c.key}.sections`}
+      items={[
+        {
+          id: "head",
+          label: "Titre et introduction",
+          fixed: true,
+          node: (
+            <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2">
+              <div className="space-y-3">
+                <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{c.label}</h1>
+                {c.intro && <p className="whitespace-pre-line text-lg text-neutral-700 dark:text-neutral-300">{c.intro}</p>}
+                {editMode && <ButtonLink to="/admin?s=offers" size="sm" variant="secondary" className="mb-4">Modifier le nom, l'introduction et la photo (Catalogue)</ButtonLink>}
+              </div>
+              {c.image_url && <img src={c.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
+            </div>
+          ),
+        },
+        { id: "list", label: onlyProducts ? "Liste des produits" : "Liste des prestations et produits", block: { type: onlyProducts ? "products" : "services", layout: "cards", category: c.key, limit: 60 }, node: <CategoryItems category={c.key} base={base} /> },
+      ]}
+    />
   );
 }
 
@@ -814,9 +833,10 @@ function CategoryItems({ category, base }: { category: string; base: string }) {
   const hasServices = (services.data ?? []).some((x) => x.category === category);
   const hasProducts = (products.data ?? []).some((x) => x.category === category);
   if (services.loading) return <Skeleton className="h-40" />;
+  if (!hasServices && !hasProducts) return <EmptyState title="Rien dans cette catégorie pour le moment." />;
   return (
     <>
-      {(hasServices || !hasProducts) && <ServiceList category={category} base={base} />}
+      {hasServices && <ServiceList category={category} base={base} />}
       {hasProducts && <ProductList category={category} base="/boutique" />}
     </>
   );
