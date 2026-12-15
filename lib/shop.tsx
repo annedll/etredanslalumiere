@@ -883,12 +883,15 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
   const [drag, setDrag] = useState(false);
+  const [doc, setDoc] = useState<string | null>(null);
   useEffect(() => { if (autoOpen) void start(); }, [autoOpen]);
   if (row.kind !== "digital" || !supabase) return null;
   const token = async () => (await supabase.auth.getSession()).data.session?.access_token ?? "";
   const files = (e: Extras) => [...e.images, ...e.media.flatMap((m) => [m.path, ...(m.images ?? [])])];
   const start = async () => {
     const { data } = await supabase.from("usin_product_extras").select("body, images, media").eq("product_id", row.id).maybeSingle();
+    const prod = await supabase.from("usin_products").select("file_path").eq("id", row.id).maybeSingle();
+    setDoc((prod.data as { file_path?: string | null } | null)?.file_path ?? null);
     const v = { body: data?.body ?? "", images: data?.images ?? [], media: data?.media ?? [] };
     setX(v); setSaved(v); setOpen(true);
   };
@@ -907,7 +910,7 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   const sendImage = async (file: File) => {
     const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
     const { error } = await supabase.storage.from("usin-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
-    if (error) { toast("Envoi de l'image impossible, réessayez.", "error"); return null; }
+    if (error) { toast(/size|large|exceed|413/i.test(error.message) ? `« ${file.name} » est trop lourd (${Math.round(file.size / 1048576)} Mo, limite environ 50 Mo).` : `Envoi de « ${file.name} » impossible : ${error.message}`, "error"); return null; }
     return "usin-files/" + path;
   };
   const put = (url: string, blob: Blob, type: string, onBytes: (n: number) => void) => new Promise<boolean>((done) => {
@@ -986,6 +989,33 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
     setX((v) => to === null ? { ...v, images: [...v.images, ...paths] } : { ...v, media: v.media.map((m, k) => k === to ? { ...m, images: [...(m.images ?? []), ...paths] } : m) });
     setBusy("");
   };
+  /** The one way in: any file, put in the right place by its kind (video or sound, image, document to download). */
+  const addAny = async (list: FileList | null) => {
+    if (!list?.length) return;
+    const all = Array.from(list);
+    const media = all.filter((f) => /^(video|audio)\//.test(f.type));
+    const images = all.filter((f) => f.type.startsWith("image/"));
+    const docs = all.filter((f) => !media.includes(f) && !images.includes(f));
+    if (media.length) { const dt = new DataTransfer(); media.forEach((f) => dt.items.add(f)); await addMedia(dt.files); }
+    if (images.length) { const dt = new DataTransfer(); images.forEach((f) => dt.items.add(f)); await addImages(dt.files, null); }
+    for (const f of docs.slice(0, 1)) {
+      setBusy("doc");
+      const path = await sendImage(f);
+      if (path) {
+        const up = await supabase.from("usin_products").update({ file_path: path }).eq("id", row.id);
+        if (up.error) toast("Fichier envoyé, mais pas relié au produit : " + up.error.message, "error");
+        else { if (doc && doc !== path && doc.startsWith("usin-files/")) supabase.storage.from("usin-files").remove([doc.slice("usin-files/".length)]); setDoc(path); toast("Fichier à télécharger enregistré ✓"); }
+      }
+      setBusy("");
+    }
+    if (docs.length > 1) toast("Un seul fichier à télécharger par produit : le premier a été gardé.", "error");
+  };
+  const removeDoc = async () => {
+    if (!doc || !(await confirmAction("Retirer le fichier à télécharger ?"))) return;
+    await supabase.from("usin_products").update({ file_path: null }).eq("id", row.id);
+    if (doc.startsWith("usin-files/")) supabase.storage.from("usin-files").remove([doc.slice("usin-files/".length)]);
+    setDoc(null);
+  };
   const edit = (k: number, patch: Partial<ExtraMedia>) => setX((v) => ({ ...v, media: v.media.map((m, j) => j === k ? { ...m, ...patch } : m) }));
   const move = (k: number, d: number) => setX((v) => { const a = [...v.media]; [a[k], a[k + d]] = [a[k + d], a[k]]; return { ...v, media: a }; });
   const pick = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-black/20 px-4 text-sm font-medium transition hover:border-[var(--brand)] hover:text-[var(--brand)] dark:border-white/20";
@@ -993,10 +1023,18 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   const sum = x.media.reduce((a, m) => a + (m.duration ?? 0), 0);
   return (
     <>
-      {!autoOpen && <Button size="sm" variant="secondary" onClick={start}><Lock className="size-4" /> Contenu réservé</Button>}
-      <Dialog open={open} onClose={async () => { if (!dirty || (await confirmAction("Enregistrer les changements avant de fermer ?"))) { if (dirty) await persist(x); } setOpen(false); onClosed?.(); }} title={`Contenu réservé · ${row.title ?? ""}`} wide
+      {!autoOpen && <Button size="sm" onClick={start}><Plus className="size-4" /> Ajouter le contenu</Button>}
+      <Dialog open={open} onClose={async () => { if (!dirty || (await confirmAction("Enregistrer les changements avant de fermer ?"))) { if (dirty) await persist(x); } setOpen(false); onClosed?.(); }} title={`Contenu de l'achat · ${row.title ?? ""}`} wide
         footer={<Button loading={busy === "save"} disabled={!!busy && busy !== "save"} onClick={async () => { setBusy("save"); if (await persist(x)) { setOpen(false); onClosed?.(); } setBusy(""); }}>Enregistrer</Button>}>
         <div className="space-y-6">
+          <label className={cn(pick, "min-h-36 w-full flex-col justify-center gap-1 text-center text-base", drag && "border-[var(--brand)] bg-[var(--brand)]/5 text-[var(--brand)]")}
+            onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); if (!busy) void addAny(e.dataTransfer.files); }}>
+            <input type="file" multiple className="sr-only" disabled={!!busy} onChange={(e) => { const f = e.target.files; void addAny(f).then(() => { e.target.value = ""; }); }} />
+            <span className="flex items-center gap-2 font-semibold"><Plus className="size-5" /> {busy === "media" ? `Envoi… ${progress} %` : busy ? "Envoi…" : "Glissez vos fichiers ici, ou cliquez"}</span>
+            {!busy && <span className="text-sm font-normal text-neutral-500">Vidéos, sons, PDF ou images : chacun est rangé au bon endroit</span>}
+            {busy === "media" && <span className="mt-2 block h-2 w-full max-w-sm overflow-hidden rounded-full bg-black/5 dark:bg-white/10"><span className="block h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: progress + "%" }} /></span>}
+          </label>
           <p className="rounded-2xl bg-[var(--brand)]/5 p-3 text-sm text-neutral-700 dark:text-neutral-300">
             <Lock className="mr-1 inline size-4 text-[var(--brand)]" /> Visible uniquement par les acheteurs, dans « Ma bibliothèque ». Les fichiers restent privés : aucun lien public, et les liens d'écoute expirent.
           </p>
@@ -1030,16 +1068,16 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
                 </details>
               </Card>
             ))}
-            <label className={cn(pick, "min-h-28 w-full flex-col justify-center text-center", drag && "border-[var(--brand)] bg-[var(--brand)]/5 text-[var(--brand)]")}
-              onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-              onDrop={(e) => { e.preventDefault(); setDrag(false); if (!busy) void addMedia(e.dataTransfer.files); }}>
-              <input type="file" multiple accept="video/*,audio/*" className="sr-only" disabled={!!busy} onChange={(e) => addMedia(e.target.files)} />
-              <span className="flex items-center gap-2"><Plus className="size-4" /> {busy === "media" ? `Envoi… ${progress} %` : "Ajouter des vidéos ou des sons"}</span>
-              {busy !== "media" && <span className="text-xs font-normal text-neutral-500">Cliquez pour choisir, ou glissez les fichiers ici</span>}
-            </label>
-            {busy === "media" && <div className="h-2 overflow-hidden rounded-full bg-black/5 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: progress + "%" }} /></div>}
+
             <p className="text-xs text-neutral-500">Jusqu'à 5 Go par fichier. Si la connexion coupe, relancez le même fichier : l'envoi reprend où il s'était arrêté.</p>
           </section>
+          {doc && (
+            <section className="flex items-center gap-3 rounded-2xl border border-black/10 p-3 dark:border-white/10">
+              <Download className="size-5 shrink-0 text-[var(--brand)]" />
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Fichier à télécharger</span><span className="block truncate text-sm text-neutral-500">{doc.split("/").pop()?.replace(/^\d+-/, "")}</span></span>
+              <Button size="sm" variant="ghost" aria-label="Retirer le fichier" onClick={removeDoc}><Trash2 className="size-4" /></Button>
+            </section>
+          )}
           <section className="space-y-3">
             <h3 className="font-semibold">Introduction (pour tout le contenu)</h3>
             <Textarea aria-label="Introduction" placeholder="Comment profiter de ces méditations, dans quel ordre, à quel moment de la journée…" value={x.body} maxLength={20000} onChange={(e) => setX({ ...x, body: e.target.value })} />
@@ -1052,26 +1090,43 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   );
 }
 
-/** Sends the file of a product « à télécharger » to the app's private storage (sold, never public). */
+/**
+ * The file of a product « à télécharger » (PDF, e-book, archive) to the app's private storage, with the progress shown.
+ * Videos and sounds are refused here with a clear pointer: they go in « Contenu réservé » (made for them, no size limit).
+ */
 export function ProductFileButton({ row, reload }: { row: { id: string; file_path?: string | null; kind?: string }; reload: () => void }) {
   const { supabase } = useContent();
-  const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
   if (row.kind !== "digital" || !supabase) return null;
+  const send = async (file: File) => {
+    if (/^(video|audio)\//.test(file.type)) return toast("Ceci est une vidéo ou un son : ajoutez-le avec « Contenu réservé » (Vidéos et sons). Ce bouton sert aux fichiers à télécharger (PDF, e-book…).", "error");
+    const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    setPct(0);
+    const { data, error } = await supabase.storage.from("usin-files").createSignedUploadUrl(path);
+    let status = 0;
+    if (!error && data?.signedUrl) {
+      status = await new Promise<number>((done) => {
+        const x = new XMLHttpRequest();
+        x.open("PUT", data.signedUrl);
+        x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        x.upload.onprogress = (e) => e.lengthComputable && setPct(Math.round((e.loaded / e.total) * 100));
+        x.onload = () => done(x.status);
+        x.onerror = () => done(-1);
+        x.send(file);
+      });
+    }
+    setPct(null);
+    if (status === 413 || (status >= 400 && file.size > 50 * 1024 * 1024)) return toast(`Fichier trop lourd (${Math.round(file.size / 1048576)} Mo) : la limite des fichiers à télécharger est d'environ 50 Mo. Compressez-le, ou pour une vidéo ou un son, utilisez « Contenu réservé ».`, "error");
+    if (error || status < 200 || status >= 300) return toast(status === -1 ? "Envoi interrompu : vérifiez la connexion et réessayez." : `Envoi impossible${error ? " : " + error.message : ` (code ${status})`}. Réessayez.`, "error");
+    const up = await supabase.from("usin_products").update({ file_path: "usin-files/" + path }).eq("id", row.id);
+    if (up.error) return toast("Fichier envoyé, mais pas relié au produit : " + up.error.message, "error");
+    toast("Fichier enregistré ✓");
+    reload();
+  };
   return (
     <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 px-3 text-sm dark:border-white/15">
-      <input type="file" className="sr-only" disabled={busy} onChange={async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setBusy(true);
-        const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-        const { error } = await supabase.storage.from("usin-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
-        if (!error) await supabase.from("usin_products").update({ file_path: "usin-files/" + path }).eq("id", row.id);
-        setBusy(false);
-        if (error) return toast("Envoi du fichier impossible, réessayez.", "error");
-        toast("Fichier enregistré ✓");
-        reload();
-      }} />
-      <Download className="size-4 rotate-180" /> {busy ? "…" : row.file_path ? "Remplacer le fichier" : "Envoyer le fichier"}
+      <input type="file" className="sr-only" accept=".pdf,.epub,.mobi,.zip,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png" disabled={pct !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void send(f); }} />
+      <Download className="size-4 rotate-180" /> {pct !== null ? `Envoi… ${pct} %` : row.file_path ? "Remplacer le fichier à télécharger" : "Fichier à télécharger (PDF, e-book…)"}
     </label>
   );
 }
@@ -1256,7 +1311,7 @@ export function ShopProducts() {
         { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit, il reste privé et n'est donné qu'aux acheteurs." },
         { key: "sort_order", label: "Ordre", type: "number" },
       ]}
-      actions={(r, reload) => <><ProductFileButton row={r as never} reload={reload} /><ProductExtrasButton row={r as never} /></>}
+      actions={(r) => <ProductExtrasButton row={r as never} />}
     />
   );
 }
