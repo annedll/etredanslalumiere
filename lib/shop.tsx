@@ -25,7 +25,7 @@ const T: Record<string, Record<string, string>> = {
     download: "Télécharger", track: "Piste {n} sur {of}", resumed: "reprise à {at}", next: "Suivant", about: "Introduction", tracks1: "1 piste", tracksN: "{n} pistes", libEmpty: "Les vidéos et sons que vous achetez apparaîtront ici, prêts à être lus.", containsAudio1: "1 enregistrement audio", containsAudioN: "{n} enregistrements audio", containsVideo1: "1 vidéo", containsVideoN: "{n} vidéos", containsMixed: "{n} vidéos et sons", afterBuy: "Accessible juste après l'achat, dans « Ma bibliothèque » de votre compte.", extract: "Extrait", extractEnd: "Fin de l'extrait : la suite est accessible après l'achat.", locked: "Après achat", library: "Ma bibliothèque", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
     s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_done: "Terminée", s_cancelled: "Annulée",
     waiver: "J'accepte que le téléchargement soit disponible tout de suite et je renonce ainsi à mon droit de rétractation pour ce contenu numérique.", waiverNeeded: "Cochez la case pour pouvoir télécharger tout de suite.",
-    all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique",
+    all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique", backAny: "Retour",
   },
   en: {
     add: "Add to cart", added: "Added to cart", cart: "Cart", seeCart: "View cart", empty: "Your cart is empty", continue: "Continue shopping",
@@ -39,7 +39,7 @@ const T: Record<string, Record<string, string>> = {
     download: "Download", track: "Track {n} of {of}", resumed: "resumed at {at}", next: "Next", about: "Introduction", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "The videos and sounds you buy will appear here, ready to play.", containsAudio1: "1 audio recording", containsAudioN: "{n} audio recordings", containsVideo1: "1 video", containsVideoN: "{n} videos", containsMixed: "{n} videos and sounds", afterBuy: "Available right after purchase, in « My library » in your account.", extract: "Preview", extractEnd: "End of the preview: the rest is available after purchase.", locked: "After purchase", library: "My library", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
     s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_done: "Completed", s_cancelled: "Cancelled",
     waiver: "I agree that the download is available right away and I therefore give up my right of withdrawal for this digital content.", waiverNeeded: "Tick the box to download right away.",
-    all: "All", noProducts: "No products yet.", back: "Back to the shop",
+    all: "All", noProducts: "No products yet.", back: "Back to the shop", backAny: "Back",
   },
   nl: {
     add: "In winkelmand", added: "Toegevoegd aan winkelmand", cart: "Winkelmand", seeCart: "Winkelmand bekijken", empty: "Uw winkelmand is leeg", continue: "Verder winkelen",
@@ -53,7 +53,7 @@ const T: Record<string, Record<string, string>> = {
     download: "Downloaden", track: "Track {n} van {of}", resumed: "hervat op {at}", next: "Volgende", about: "Inleiding", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "De video's en geluiden die u koopt verschijnen hier, klaar om af te spelen.", containsAudio1: "1 audio-opname", containsAudioN: "{n} audio-opnames", containsVideo1: "1 video", containsVideoN: "{n} video's", containsMixed: "{n} video's en geluiden", afterBuy: "Direct na aankoop beschikbaar, in « Mijn bibliotheek » van uw account.", extract: "Fragment", extractEnd: "Einde van het fragment: de rest is beschikbaar na aankoop.", locked: "Na aankoop", library: "Mijn bibliotheek", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
     s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_done: "Afgerond", s_cancelled: "Geannuleerd",
     waiver: "Ik ga ermee akkoord dat de download meteen beschikbaar is en zie daarmee af van mijn herroepingsrecht voor deze digitale inhoud.", waiverNeeded: "Vink het vakje aan om meteen te downloaden.",
-    all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel",
+    all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel", backAny: "Terug",
   },
 };
 function useT() {
@@ -265,6 +265,7 @@ export function ProductList({ category, base = "/boutique", cartPath = "/panier"
 
 /** A product: photo, text, price, quantity, add to cart. <Route path="/boutique/:slug" element={<ProductPage />} /> */
 export function ProductPage({ slug: given, base = "/boutique", cartPath = "/panier" }: { slug?: string; base?: string; cartPath?: string }) {
+  const navigate = useNavigate();
   const t = useT();
   const { slug: param = "" } = useParams();
   const slug = given ?? param;
@@ -286,8 +287,9 @@ export function ProductPage({ slug: given, base = "/boutique", cartPath = "/pani
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-10">
       <div className="aspect-square overflow-hidden rounded-3xl bg-neutral-100 dark:bg-neutral-800">{p.image_url ? <img src={p.image_url} alt={p.title} className="h-full w-full object-cover" /> : <Package className="m-auto h-full w-16 text-neutral-400" />}</div>
       <div className="min-w-0 space-y-5">
-        <Link to={base} className="text-sm text-[var(--brand)]">
-          ← {t("back")}
+        {/* Back to where the visitor came from (a category page, the home page…), else to the shop. */}
+        <Link to={base} className="text-sm text-[var(--brand)]" onClick={(e) => { const idx = (window.history.state as { idx?: number } | null)?.idx; if (idx ? idx > 0 : window.history.length > 1) { e.preventDefault(); navigate(-1); } }}>
+          ← {t("backAny")}
         </Link>
         <h1 className="text-3xl font-bold text-neutral-900 dark:text-neutral-100">{p.title}</h1>
         <Price p={p} className="text-xl" />
