@@ -104,19 +104,24 @@
       "description": "Une journée d'initiation à ce système de soin par les mains. Oeuvrer dans une bulle de lumière puissante. Etre en connexion avec des énergies de haute vibration"
     },
     {
+      "path": "/ateliers/enfant-interieur",
+      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
+      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
+    },
+    {
       "path": "/ateliers/pendule-radiesthesie",
       "title": "Initiation au pendule / Radiesthésie niveau 1 · Être dans la lumière",
       "description": "Entrer dans l'univers de la radiesthésie par la pratique du pendule. Nous pratiquerons ensemble et recevrez toute la théorie, les protocoles, la protection... V"
     },
     {
-      "path": "/formations/reiki-usui-niveau-3",
-      "title": "Reiki Usui Niveau 3 · Être dans la lumière",
-      "description": "Cette initiation vous permettra d'utiliser le symbole du Maître, plus de puissance et une pratique qui permet de travailler sur les couches plus élevées dans le"
-    },
-    {
       "path": "/ateliers/art-therapie",
       "title": "Art-thérapie, connaissance de soi · Être dans la lumière",
       "description": "3 heures pour mieux se connaître par la création."
+    },
+    {
+      "path": "/formations/reiki-usui-niveau-3",
+      "title": "Reiki Usui Niveau 3 · Être dans la lumière",
+      "description": "Cette initiation vous permettra d'utiliser le symbole du Maître, plus de puissance et une pratique qui permet de travailler sur les couches plus élevées dans le"
     },
     {
       "path": "/soins/consultation-soin-energetique-vibratoire",
@@ -142,11 +147,6 @@
       "path": "/formations/shamballa",
       "title": "Shamballa · Être dans la lumière",
       "description": "Initiation au système énergétique Shamballa."
-    },
-    {
-      "path": "/ateliers/enfant-interieur",
-      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
-      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
     },
     {
       "path": "/soins/numerologie-metamorphose",
