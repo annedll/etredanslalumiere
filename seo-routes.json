@@ -84,16 +84,6 @@
       "description": "Le Lahochi vous ouvre les portes des énergies de haute vibration, avec un protocole simple qui agit sur les méridiens et une bonne protection. Une initiation qu"
     },
     {
-      "path": "/ateliers/enfant-interieur",
-      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
-      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
-    },
-    {
-      "path": "/soins/numerologie-metamorphose",
-      "title": "Numérologie de la Métamorphose · Être dans la lumière",
-      "description": "Réponse à une problématique à partir de votre thème de naissance."
-    },
-    {
       "path": "/ateliers/pendule-radiesthesie",
       "title": "Initiation au pendule / Radiesthésie niveau 1 · Être dans la lumière",
       "description": "Entrer dans l'univers de la radiesthésie par la pratique du pendule. Nous pratiquerons ensemble et recevrez toute la théorie, les protocoles, la protection... V"
@@ -109,9 +99,9 @@
       "description": "3 heures pour mieux se connaître par la création."
     },
     {
-      "path": "/formations/cursus-maitrise-reiki-usui",
-      "title": "Cursus Maîtrise Reiki Usui · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette phylosophie de vie, cette énergie et sa pratique, avancez vers "
+      "path": "/soins/consultation-soin-energetique-vibratoire",
+      "title": "Consultation avec soin énergétique vibratoire · Être dans la lumière",
+      "description": "Je vous accompagne vers votre libération et la prochaine étape de votre évolution par l'écoute, le décodage biologique, les HE olfactives, le coaching et un soi"
     },
     {
       "path": "/soins/soin-energetique",
@@ -124,14 +114,9 @@
       "description": "Prendre conscience de son arbre et de ses schémas répétitifs."
     },
     {
-      "path": "/soins/consultation-soin-energetique-vibratoire",
-      "title": "Consultation avec soin énergétique vibratoire · Être dans la lumière",
-      "description": "Je vous accompagne vers votre libération et la prochaine étape de votre évolution par l'écoute, le décodage biologique, les HE olfactives, le coaching et un soi"
-    },
-    {
-      "path": "/ateliers/meditations-hebdomadaires",
-      "title": "Méditations hebdomadaires · Être dans la lumière",
-      "description": "Méditation guidée à thème, olfactif et oracle, chaque semaine."
+      "path": "/soins/accompagnement",
+      "title": "Accompagnement · Être dans la lumière",
+      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
     },
     {
       "path": "/formations/reiki-usui",
@@ -154,9 +139,24 @@
       "description": "Initiation au système énergétique Shamballa."
     },
     {
-      "path": "/soins/accompagnement",
-      "title": "Accompagnement · Être dans la lumière",
-      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
+      "path": "/ateliers/enfant-interieur",
+      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
+      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
+    },
+    {
+      "path": "/soins/numerologie-metamorphose",
+      "title": "Numérologie de la Métamorphose · Être dans la lumière",
+      "description": "Réponse à une problématique à partir de votre thème de naissance."
+    },
+    {
+      "path": "/formations/cursus-maitrise-reiki-usui",
+      "title": "Cursus Maîtrise Reiki Usui · Être dans la lumière",
+      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette phylosophie de vie, cette énergie et sa pratique, avancez vers "
+    },
+    {
+      "path": "/ateliers/meditations-hebdomadaires",
+      "title": "Méditations hebdomadaires · Être dans la lumière",
+      "description": "Méditation guidée à thème, olfactif et oracle, chaque semaine."
     },
     {
       "path": "/formations/triangle-dore-isis",
