@@ -1,3 +1,10 @@
+-- ===== Reprises de données faites une seule fois =====
+-- Chaque reprise ci-dessous note son nom ici quand elle est faite : republier ne la rejoue jamais, donc une catégorie,
+-- une prestation, un avis, un lien ou un e-book supprimé ensuite ne revient pas. Table interne, fermée au site.
+create table if not exists public.app_migrations (name text primary key, done_at timestamptz not null default now());
+alter table public.app_migrations enable row level security;
+revoke all on public.app_migrations from anon, authenticated;
+
 create extension if not exists pgcrypto;
 
 -- ADMIN
@@ -240,12 +247,17 @@ create policy tes_admin on public.testimonials for all using (public.is_admin())
 -- Les témoignages rejoignent les avis (une seule page « Avis ») : copiés une fois, sans note (Anne leur donne les étoiles
 -- dans Gestion → Avis). Le tableau d'origine est gardé tel quel.
 do $$ begin
+  if exists (select 1 from public.app_migrations where name = 'temoignages-avis') then return; end if;
   if to_regclass('public.usin_reviews') is not null then
     alter table public.usin_reviews alter column rating drop not null;
-    insert into public.usin_reviews (rating, comment, name, reference, approved, created_at)
-    select null, t.content, t.author_name, 'tes:' || t.id, t.status = 'approved' and t.consent_publish, coalesce(t.created_at, now())
-    from public.testimonials t
-    where not exists (select 1 from public.usin_reviews r where r.reference = 'tes:' || t.id);
+    -- Déjà copiés avant ce marqueur : on le note sans rien recopier (un avis supprimé ne revient pas).
+    if not exists (select 1 from public.usin_reviews where reference like 'tes:%') then
+      insert into public.usin_reviews (rating, comment, name, reference, approved, created_at)
+      select null, t.content, t.author_name, 'tes:' || t.id, t.status = 'approved' and t.consent_publish, coalesce(t.created_at, now())
+      from public.testimonials t
+      where not exists (select 1 from public.usin_reviews r where r.reference = 'tes:' || t.id);
+    end if;
+    insert into public.app_migrations (name) values ('temoignages-avis') on conflict do nothing;
   end if;
 end $$;
 comment on table public.testimonials is 'usin:archive — historique, repris dans les avis (usin_reviews)';
@@ -914,7 +926,9 @@ where not exists (select 1 from public.offering_prices p where p.offering_id = o
 -- Réseau social de départ
 insert into public.social_links (network, url, sort_order, is_active)
 select 'Facebook', 'https://www.facebook.com/search/top?q=Etre%20dans%20la%20lumi%C3%A8re', 1, true
-where not exists (select 1 from public.social_links where network = 'Facebook');
+where not exists (select 1 from public.app_migrations where name = 'lien-facebook')
+  and not exists (select 1 from public.social_links);
+insert into public.app_migrations (name) values ('lien-facebook') on conflict do nothing;
 
 -- ===== Ajout du 2026-11-11 16:20 =====
 -- Aucun changement de base de données nécessaire pour cette correction.
@@ -1168,10 +1182,14 @@ create policy places_read on public.places for select using (is_active or public
 drop policy if exists places_admin on public.places;
 create policy places_admin on public.places for all using (public.is_admin()) with check (public.is_admin());
 -- The meditation card is over: texts that mentioned it.
-update public.offerings set body = replace(body, ' La 11e séance est offerte grâce au carnet de fidélité.', '') where body like '%carnet de fidélité%';
-update public.posts set body = replace(body, E'\n\nLe carnet de fidélité vous offre la 11e séance.', '') where body like '%carnet de fidélité%';
-update public.app_settings set value = to_jsonb('Chaque semaine, une méditation guidée à thème d''une heure (11 €), avec olfactif et oracle.'::text)
-where key = 'faq.6.a' and value #>> '{}' like '%carnet de fidélité%';
+do $$ begin
+  if exists (select 1 from public.app_migrations where name = 'fin-carnet-fidelite') then return; end if;
+  update public.offerings set body = replace(body, ' La 11e séance est offerte grâce au carnet de fidélité.', '') where body like '%carnet de fidélité%';
+  update public.posts set body = replace(body, E'\n\nLe carnet de fidélité vous offre la 11e séance.', '') where body like '%carnet de fidélité%';
+  update public.app_settings set value = to_jsonb('Chaque semaine, une méditation guidée à thème d''une heure (11 €), avec olfactif et oracle.'::text)
+  where key = 'faq.6.a' and value #>> '{}' like '%carnet de fidélité%';
+  insert into public.app_migrations (name) values ('fin-carnet-fidelite') on conflict do nothing;
+end $$;
 
 -- ===== Ajout du 2026-11-12 14:42 =====
 -- Aucune modification de la base de données pour cette mise à jour.
@@ -1185,13 +1203,6 @@ alter table public.ebooks add column if not exists i18n jsonb;
 
 -- Places of an offer given « Sur place » (lines of « Lieux », the site's address included); none = the site's address.
 alter table public.offerings add column if not exists places text[] not null default '{}';
-
--- ===== Reprises de données faites une seule fois =====
--- Chaque reprise ci-dessous note son nom ici quand elle est faite : republier ne la rejoue jamais, donc une catégorie,
--- une prestation ou un e-book supprimé ensuite ne revient pas. Table interne, fermée au site.
-create table if not exists public.app_migrations (name text primary key, done_at timestamptz not null default now());
-alter table public.app_migrations enable row level security;
-revoke all on public.app_migrations from anon, authenticated;
 
 -- ===== Bascule sur le bloc Réservation d'Usin =====
 -- Toutes les données de réservation passent dans les tables du bloc (usin_*), avec les MÊMES identifiants : liens,
