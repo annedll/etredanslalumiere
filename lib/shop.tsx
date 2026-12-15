@@ -875,13 +875,15 @@ function PrivateThumbs({ paths, onRemove }: { paths: string[]; onRemove: (p: str
  * The manager sets what buyers get after paying: videos or sounds (each with its own text and images, and an optional
  * free extract), plus an introduction for the whole. Every change is kept at once; removed files are really deleted.
  */
-export function ProductExtrasButton({ row }: { row: { id: string; kind?: string; title?: string } }) {
+export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: string; kind?: string; title?: string }; /** Opens at once (right after a new product is saved), without its own button. */ autoOpen?: boolean; onClosed?: () => void }) {
   const { supabase } = useContent();
   const [open, setOpen] = useState(false);
   const [x, setX] = useState<Extras>({ body: "", images: [], media: [] });
   const [saved, setSaved] = useState<Extras | null>(null);
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
+  const [drag, setDrag] = useState(false);
+  useEffect(() => { if (autoOpen) void start(); }, [autoOpen]);
   if (row.kind !== "digital" || !supabase) return null;
   const token = async () => (await supabase.auth.getSession()).data.session?.access_token ?? "";
   const files = (e: Extras) => [...e.images, ...e.media.flatMap((m) => [m.path, ...(m.images ?? [])])];
@@ -991,9 +993,9 @@ export function ProductExtrasButton({ row }: { row: { id: string; kind?: string;
   const sum = x.media.reduce((a, m) => a + (m.duration ?? 0), 0);
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={start}><Lock className="size-4" /> Contenu réservé</Button>
-      <Dialog open={open} onClose={async () => { if (!dirty || (await confirmAction("Enregistrer les changements avant de fermer ?"))) { if (dirty) await persist(x); } setOpen(false); }} title={`Contenu réservé · ${row.title ?? ""}`} wide
-        footer={<Button loading={busy === "save"} disabled={!!busy && busy !== "save"} onClick={async () => { setBusy("save"); if (await persist(x)) setOpen(false); setBusy(""); }}>Enregistrer</Button>}>
+      {!autoOpen && <Button size="sm" variant="secondary" onClick={start}><Lock className="size-4" /> Contenu réservé</Button>}
+      <Dialog open={open} onClose={async () => { if (!dirty || (await confirmAction("Enregistrer les changements avant de fermer ?"))) { if (dirty) await persist(x); } setOpen(false); onClosed?.(); }} title={`Contenu réservé · ${row.title ?? ""}`} wide
+        footer={<Button loading={busy === "save"} disabled={!!busy && busy !== "save"} onClick={async () => { setBusy("save"); if (await persist(x)) { setOpen(false); onClosed?.(); } setBusy(""); }}>Enregistrer</Button>}>
         <div className="space-y-6">
           <p className="rounded-2xl bg-[var(--brand)]/5 p-3 text-sm text-neutral-700 dark:text-neutral-300">
             <Lock className="mr-1 inline size-4 text-[var(--brand)]" /> Visible uniquement par les acheteurs, dans « Ma bibliothèque ». Les fichiers restent privés : aucun lien public, et les liens d'écoute expirent.
@@ -1028,9 +1030,12 @@ export function ProductExtrasButton({ row }: { row: { id: string; kind?: string;
                 </details>
               </Card>
             ))}
-            <label className={cn(pick, "w-full justify-center")}>
+            <label className={cn(pick, "min-h-28 w-full flex-col justify-center text-center", drag && "border-[var(--brand)] bg-[var(--brand)]/5 text-[var(--brand)]")}
+              onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+              onDrop={(e) => { e.preventDefault(); setDrag(false); if (!busy) void addMedia(e.dataTransfer.files); }}>
               <input type="file" multiple accept="video/*,audio/*" className="sr-only" disabled={!!busy} onChange={(e) => addMedia(e.target.files)} />
-              <Plus className="size-4" /> {busy === "media" ? `Envoi… ${progress} %` : "Ajouter des vidéos ou des sons"}
+              <span className="flex items-center gap-2"><Plus className="size-4" /> {busy === "media" ? `Envoi… ${progress} %` : "Ajouter des vidéos ou des sons"}</span>
+              {busy !== "media" && <span className="text-xs font-normal text-neutral-500">Cliquez pour choisir, ou glissez les fichiers ici</span>}
             </label>
             {busy === "media" && <div className="h-2 overflow-hidden rounded-full bg-black/5 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: progress + "%" }} /></div>}
             <p className="text-xs text-neutral-500">Jusqu'à 5 Go par fichier. Si la connexion coupe, relancez le même fichier : l'envoi reprend où il s'était arrêté.</p>

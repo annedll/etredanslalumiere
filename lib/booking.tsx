@@ -1530,6 +1530,7 @@ export function Catalogue() {
   const [sel, setSel] = useState<string>("");
   const [allPrices, setAllPrices] = useState(false);
   const [view, setView] = useState<"svc" | "prd" | null>(null);
+  const [extrasFor, setExtrasFor] = useState<{ id: string; kind: string; title: string } | null>(null);
   const prices = useRef<{ list: PriceDraft[]; original: string[] }>({ list: [], original: [] });
   const shop = useData<{ category: string | null }[] | null>("catalogue:shop", async () => {
     if (!supabase) return { data: null, error: null };
@@ -1627,6 +1628,7 @@ export function Catalogue() {
       hint="Ce qu'on achète : un objet, un e-book, des vidéos ou des sons."
       addLabel="Nouveau produit"
       onChange={refreshAll}
+      afterSave={async (saved) => { if (saved.kind === "digital" && saved.id) setExtrasFor({ id: saved.id, kind: "digital", title: saved.title }); return null; }}
       nouns={{ add: "Nouveau produit", edit: "Modifier le produit" }}
       orderBy="sort_order"
       ascending
@@ -1636,7 +1638,7 @@ export function Catalogue() {
       extra={{ before: "Avancé", node: (r) => r.kind === "digital" ? (
         <div className="space-y-2 rounded-2xl bg-[var(--brand)]/5 p-4">
           <p className="text-sm font-semibold">Ce que reçoit l'acheteur</p>
-          {r.id ? <div className="flex flex-wrap gap-2"><ProductExtrasButton row={r as never} /><ProductFileButton row={r as never} reload={() => invalidate("admin:usin_products")} /></div> : <p className="text-sm text-neutral-600 dark:text-neutral-400">Enregistrez d'abord le produit, puis ajoutez ici les vidéos, sons, textes ou le fichier.</p>}
+          {r.id ? <div className="flex flex-wrap gap-2"><ProductExtrasButton row={r as never} /><ProductFileButton row={r as never} reload={() => invalidate("admin:usin_products")} /></div> : <p className="text-sm text-neutral-600 dark:text-neutral-400">En enregistrant, la fenêtre pour ajouter les vidéos, sons, textes et images s'ouvre aussitôt.</p>}
         </div>
       ) : null }}
       columns={[
@@ -1650,7 +1652,7 @@ export function Catalogue() {
         { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
         { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "Numérique (fichier, vidéo ou son)" }] },
         { key: "stock", label: "Stock", type: "number", hint: "Vide = illimité", showIf: (r) => r.kind !== "digital" },
-        { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : envoyez le fichier ci-dessous, il reste privé.", showIf: (r) => r.kind === "digital" },
+        { key: "file_url", label: "Lien d'un fichier à télécharger (facultatif, rare)", type: "url", hint: "Pas pour les vidéos ni les sons : ils s'ajoutent dans « Contenu réservé », où ils restent privés.", showIf: (r) => r.kind === "digital" && !!r.file_url },
         { key: "slug", label: "Adresse de la page", type: "slug", section: "Avancé" },
         { key: "sort_order", label: "Ordre", type: "number" },
       ]}
@@ -1727,6 +1729,7 @@ export function Catalogue() {
           </details>
         )}
         {shown === "prd" ? productsTable : servicesTable}
+        {extrasFor && <ProductExtrasButton row={extrasFor} autoOpen onClosed={() => setExtrasFor(null)} />}
         {shown === "svc" && <div>
           <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => setAllPrices(!allPrices)}>{allPrices ? "Masquer la vue d'ensemble des tarifs" : "Voir tous les tarifs d'un coup d'œil"}</button>
           {allPrices && (

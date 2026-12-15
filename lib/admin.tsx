@@ -795,6 +795,8 @@ export function CrudTable({
     if (missing) return toast(missing.label + " : " + tr("required"), "error");
     const payload: Row = {};
     for (const c of columns) if (!c.readOnly) payload[c.key] = fromInput(c, editing[c.key]);
+    // A new row: a field left empty keeps the database's default (e.g. the order), never a null it refuses.
+    if (!editing.id) for (const k of Object.keys(payload)) if (payload[k] === null || payload[k] === undefined) delete payload[k];
     setBusy(true);
     const q = editing.id ? supabase.from(table).update(payload).eq("id", editing.id) : supabase.from(table).insert({ ...defaults, ...where, ...payload });
     const res = afterSave ? await q.select().single() : await q;
