@@ -326,7 +326,8 @@ function Header({
         <nav className="grid gap-1 pb-2">
           {nav.map((i) => (
             <Link key={i.to} to={i.to} className={cn("flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium", isActive(pathname, i.to) ? "bg-[var(--brand)]/10 text-[var(--brand)]" : "text-neutral-800 dark:text-neutral-100")}>
-              {i.icon && <span className="text-[var(--brand)] [&_svg]:size-5">{i.icon}</span>}
+              {/* Same column for every item: a link without an icon keeps the alignment of the others. */}
+              {nav.some((n) => n.icon) && <span className="grid w-5 shrink-0 place-items-center text-[var(--brand)] [&_svg]:size-5">{i.icon}</span>}
               {i.label}
             </Link>
           ))}

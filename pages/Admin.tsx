@@ -90,7 +90,7 @@ function useOptions(table: string, labelFn: (r: any) => string, select = "*") {
 }
 
 const PAGE_NAMES: Record<string, string> = {
-  "/": "Accueil", "/soins-energetiques": "Soins énergétiques (par où commencer)", "/qui-suis-je": "Qui suis-je ?", "/soins": "Soins", "/formations": "Formations", "/ateliers": "Ateliers",
+  "/": "Accueil", "/qui-suis-je": "Qui suis-je ?", "/soins": "Soins", "/formations": "Formations", "/ateliers": "Ateliers",
   "/agenda": "Agenda", "/blog": "Blog", "/e-books": "E-books", "/contact": "Contact", "/rendez-vous": "Prendre rendez-vous", "/avis": "Avis",
   "/compte": "Espace client", "/paiement/merci": "Confirmation de paiement", "/mentions-legales": "Mentions légales", "/confidentialite": "Confidentialité", "/conditions": "Conditions de vente", "/conditions-utilisation": "Conditions d'utilisation",
 };

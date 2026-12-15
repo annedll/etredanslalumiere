@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Home, Sparkles, CalendarDays, CalendarPlus, User, Pencil, ChevronDown, Link as LinkIcon, MessageSquare, Newspaper, BookOpen, Gift, Mail, Star, Shield, LayoutDashboard, Settings } from "lucide-react";
+import { Home, Sparkles, CalendarDays, CalendarPlus, User, Pencil, ChevronDown, Link as LinkIcon, MessageSquare, Newspaper, BookOpen, Gift, Mail, Star, GraduationCap, Users, Shield, LayoutDashboard, Settings } from "lucide-react";
 import { z } from "zod";
 import { brand } from "../lib/brand";
 import { useCategories, categoryUrl } from "../lib/booking";
@@ -32,9 +32,8 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
-export const MAIN: [string, string, string][] = [["/soins", "nav.care", ""], ["/formations", "nav.trainings", ""], ["/ateliers", "nav.workshops", ""], ["/agenda", "nav.agenda", "hidden xl:block"]];
+export const MAIN: [string, string, string, any][] = [["/soins", "nav.care", "", Sparkles], ["/formations", "nav.trainings", "", GraduationCap], ["/ateliers", "nav.workshops", "", Users], ["/agenda", "nav.agenda", "hidden xl:block", CalendarDays]];
 export const EXTRA: [string, string, string, any, string][] = [
-  ["/soins-energetiques", "nav.sw", "nav.desc.sw", Sparkles, ""],
   ["/agenda", "nav.agenda", "nav.desc.agenda", CalendarDays, "xl:hidden"],
   ["/qui-suis-je", "nav.about", "nav.desc.about", User, ""],
   ["/blog", "nav.blog", "nav.desc.blog", Newspaper, ""],
@@ -135,7 +134,7 @@ export function Footer() {
     ),
     links: (
         <nav aria-label="Plan du site" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm lg:grid-cols-1 xl:grid-cols-2">
-          {footerLinks([["/soins-energetiques", "nav.sw"], ["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]]).map(([to, k]) => (
+          {footerLinks([["/qui-suis-je", "nav.about"], ["/soins", "nav.care"], ["/formations", "nav.trainings"], ["/ateliers", "nav.workshops"], ["/agenda", "nav.agenda"], ["/blog", "nav.blog"], ["/e-books", "nav.ebooks"], ["/contact", "nav.contact"], ["/rendez-vous", "nav.book"], ["/offrir", "nav.gift"]]).map(([to, k]) => (
             <Link key={to} to={to} className="py-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[var(--brand)] transition-colors">{k}</Link>
           ))}
           </nav>

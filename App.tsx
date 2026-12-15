@@ -32,7 +32,6 @@ const chunks = {
   account: () => import("./pages/Account"),
   admin: () => import("./pages/Admin"),
   gestion: () => import("./pages/Gestion"),
-  sw: () => import("./pages/SwPage"),
 };
 const L = (f: () => Promise<any>, name: string) => lazy(() => f().then((m: any) => ({ default: m[name] })));
 const AboutPage = L(chunks.pub, "AboutPage");
@@ -52,7 +51,6 @@ const ThanksPage = L(chunks.book, "ThanksPage");
 const AccountPage = L(chunks.account, "AccountPage");
 const AdminPage = L(chunks.admin, "AdminPage");
 const GestionPage = L(chunks.gestion, "GestionPage");
-const SwPage = L(chunks.sw, "SwPage");
 
 // Styles propres à l'ambiance de l'app (aquarelle, police script). Le défilement et les apparitions sont gérés par Usin.
 const CSS = `
@@ -142,7 +140,7 @@ function Site() {
   const labelOf = (to: string, k: string) => catOf(to).find((c) => c.is_published)?.label ?? t(k);
   const extraCats = cats.filter((c) => c.is_published && !c.path).map((c) => ({ to: categoryUrl(c), label: c.label, icon: <Sparkles /> }));
   const nav = [
-    ...MAIN.filter(([to]) => shown(to)).map(([to, k]) => ({ to, label: labelOf(to, k) })),
+    ...MAIN.filter(([to]) => shown(to)).map(([to, k, , Icon]) => ({ to, label: labelOf(to, k), icon: <Icon /> })),
     ...extraCats,
     ...EXTRA.filter(([to]) => !MAIN.some(([m]) => m === to)).map(([to, k, d, Icon]) => ({ to, label: t(k), description: t(d), icon: <Icon /> })),
   ];
@@ -171,7 +169,7 @@ function Site() {
       >
         <Routes>
           <Route path="/" element={<HomeModern />} />
-          <Route path="/soins-energetiques" element={<SwPage />} />
+          <Route path="/soins-energetiques" element={<Navigate to="/" replace />} />
           <Route path="/qui-suis-je" element={<AboutPage />} />
           <Route path="/soins" element={<SoinsPage />} />
           <Route path="/soins/:slug" element={<OfferDetailPage />} />

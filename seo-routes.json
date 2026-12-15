@@ -74,12 +74,6 @@
       "source": "/pages/Public.tsx#SoinsPage"
     },
     {
-      "path": "/soins-energetiques",
-      "title": "Soins énergétiques et accompagnement à Bailleul (Estaimpuis) · Être dans la lumière",
-      "description": "Découvrez l'accompagnement d'Anne Kételair à Bailleul (Estaimpuis) : soins énergétiques, Reiki et méditation, au cabinet, à distance ou en visio, près de Mouscron et Lille.",
-      "source": "/pages/SwPage.tsx#SwPage"
-    },
-    {
       "path": "/ateliers/enfant-interieur",
       "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
       "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
