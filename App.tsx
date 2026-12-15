@@ -8,7 +8,7 @@ import { LegalPage, LEGAL_PAGES } from "./lib/legal";
 import { brand } from "./lib/brand";
 import { useSeo } from "./lib/seo";
 import { supabase, isConfigured } from "./lib/supabase";
-import { ContentProvider } from "./lib/content";
+import { ContentProvider, Sections } from "./lib/content";
 import { SiteShell, NotFound } from "./lib/shell";
 import { AuthPage, ResetPasswordPage, RequireAuth } from "./lib/auth";
 import { ReviewForm, Reviews } from "./lib/engage";
@@ -78,20 +78,23 @@ function ReviewsPage() {
   const { t } = useI18n();
   useSeo({ title: "Avis et témoignages sur les séances d'Anne Kételair", description: "Avis et témoignages de personnes accompagnées par Anne Kételair à Bailleul (Estaimpuis) : soins énergétiques, Reiki, numérologie, ateliers et méditations. Partagez aussi votre expérience." });
   return (
-    <Container className="py-10 sm:py-14 space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <Sections
+      k="reviews.sections"
+      items={[
+        { id: "head", label: "Titre et bouton « Laisser un avis »", fixed: true, node: <Container className="pt-10 sm:pt-14"><div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-3">
           <img src={brand.logo} alt={brand.name} width={40} height={40} className="h-10 w-10 rounded-full shrink-0" />
           <h1 className="text-3xl font-bold tracking-tight text-[var(--brand)]">{t("nav.reviews")}</h1>
         </div>
         <a href="#laisser-un-avis" className="inline-flex min-h-11 items-center rounded-full bg-[var(--brand)] px-5 font-medium text-white">{t("rev.title")}</a>
-      </div>
-      {isConfigured && <Reviews supabase={supabase} title="" limit={200} />}
-      <section id="laisser-un-avis" className="mx-auto max-w-xl scroll-mt-24 space-y-4 rounded-3xl border border-neutral-200 p-6 dark:border-neutral-800">
+      </div></Container> },
+        { id: "list", label: "Avis publiés", block: { type: "reviews", layout: "cards", limit: 30 }, node: <Container>{isConfigured && <Reviews supabase={supabase} title="" limit={200} />}</Container> },
+        { id: "form", label: "Formulaire « Laisser un avis »", node: <Container className="pb-10 sm:pb-14"><section id="laisser-un-avis" className="mx-auto max-w-xl scroll-mt-24 space-y-4 rounded-3xl border border-neutral-200 p-6 dark:border-neutral-800">
         <h2 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("rev.title")}</h2>
         {isConfigured && <ReviewForm supabase={supabase} />}
-      </section>
-    </Container>
+      </section></Container> },
+      ]}
+    />
   );
 }
 function GiftOfferPage() {
@@ -103,13 +106,16 @@ function GiftOfferPage() {
     .flatMap((o: any) => (o.prices || []).filter((p: any) => p.amount_cents > 0).map((p: any) => ({ label: o.prices.length > 1 ? `${o.title} – ${p.label}` : o.title, amount_cents: p.amount_cents })))
     .slice(0, 8);
   return (
-    <Container className="py-10 sm:py-14 space-y-8">
-      <div className="space-y-3">
+    <Sections
+      k="gift.sections"
+      items={[
+        { id: "head", label: "Titre et introduction", fixed: true, node: <Container className="pt-10 sm:pt-14"><div className="space-y-3">
         <TextBlock k="gift.title" as="h1" fallback="Offrir un moment de lumière" className="font-script text-4xl sm:text-5xl text-[var(--brand)]" />
         <TextBlock k="gift.intro" as="p" fallback="Une carte cadeau pour un soin ou du montant de votre choix, à imprimer ou envoyée par email le jour que vous choisissez. Valable un an, utilisable en ligne ou au cabinet." className="max-w-3xl text-lg text-neutral-600 dark:text-neutral-400" />
-      </div>
-      <GiftPage items={items} />
-    </Container>
+      </div></Container> },
+        { id: "card", label: "Carte cadeau (choix et paiement)", node: <Container className="pb-10 sm:pb-14"><GiftPage items={items} /></Container> },
+      ]}
+    />
   );
 }
 function GiftCard() {

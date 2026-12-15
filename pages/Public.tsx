@@ -174,15 +174,21 @@ export function HomePage() {
 export function AboutPage() {
   useSeo({ title: "Qui suis-je ? Anne Kételair, thérapeute énergéticienne", description: "Anne Kételair, thérapeute énergéticienne, coach bien-être et enseignante Reiki à Bailleul (Estaimpuis) : son approche, ses outils et les systèmes qu'elle transmet." });
   const { t } = useI18n();
+  const { get } = useApp();
   return (
-    <Container className="py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
+    <Sections
+      k="about.sections"
+      items={[
+        { id: "main", label: "Portrait et présentation", block: { type: "text", layout: "organic", title: get("about.title"), text: get("about.body"), image: get("about.image") }, node: <Container className="py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
       <div className="lg:col-span-2"><EditableImage settingKey="about.image" alt="Portrait d'Anne Kételair" aspect={1} eager className="rounded-full mx-auto" /></div>
       <div className="lg:col-span-3 space-y-5">
         <Editable settingKey="about.title" as={H1} className={h1} />
         <Editable settingKey="about.body" multiline className="text-neutral-700 dark:text-neutral-300 leading-relaxed text-[17px]" />
         <div className="flex flex-wrap gap-3"><ButtonLink to="/rendez-vous">{t("nav.book")}</ButtonLink><ButtonLink to="/formations" variant="outline">{t("nav.trainings")}</ButtonLink></div>
       </div>
-    </Container>
+    </Container> },
+      ]}
+    />
   );
 }
 
@@ -295,11 +301,14 @@ export function AgendaPage() {
   const { t } = useI18n();
   const ld = s.data.map((x) => ({ "@context": "https://schema.org", "@type": "Event", name: x.offering?.title, startDate: x.starts_at, endDate: x.ends_at, location: { "@type": "Place", name: x.location, address: x.location }, offers: x.price ? { "@type": "Offer", price: (x.price.amount_cents / 100).toFixed(2), priceCurrency: "EUR" } : undefined }));
   return (
-    <Container>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      <Header titleKey="agenda.title" introKey="agenda.intro" />
-      {s.loading ? <Skeleton className="h-40" /> : s.data.length ? <div className="grid grid-cols-1 gap-4">{s.data.map((x) => <SessionCard key={x.id} s={x} />)}</div> : <EmptyState title={t("offer.noDates")} action={<ButtonLink to="/formations">{t("nav.trainings")}</ButtonLink>} />}
-    </Container>
+    <Sections
+      k="agenda.sections"
+      items={[
+        { id: "head", label: "Titre et introduction", fixed: true, node: <Container><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      <Header titleKey="agenda.title" introKey="agenda.intro" /></Container> },
+        { id: "list", label: "Prochaines dates", block: { type: "dates", layout: "list", limit: 60 }, node: <Container>{s.loading ? <Skeleton className="h-40" /> : s.data.length ? <div className="grid grid-cols-1 gap-4">{s.data.map((x) => <SessionCard key={x.id} s={x} />)}</div> : <EmptyState title={t("offer.noDates")} action={<ButtonLink to="/formations">{t("nav.trainings")}</ButtonLink>} />}</Container> },
+      ]}
+    />
   );
 }
 
@@ -312,9 +321,11 @@ export function BlogPage() {
   const [cat, setCat] = useState("all");
   const list = q.data.filter((p) => cat === "all" || p.category === cat);
   return (
-    <Container>
-      <Header titleKey="blog.title" introKey="blog.intro" />
-      <div className="mb-6"><Tabs value={cat} onChange={setCat} tabs={["all", "soins", "numerologie", "reiki", "meditation"].map((c) => ({ id: c, label: t("cat." + c) }))} /></div>
+    <Sections
+      k="blog.sections"
+      items={[
+        { id: "head", label: "Titre et introduction", fixed: true, node: <Container><Header titleKey="blog.title" introKey="blog.intro" /></Container> },
+        { id: "list", label: "Liste des articles", block: { type: "posts", layout: "cards", limit: 60 }, node: <Container><div className="mb-6"><Tabs value={cat} onChange={setCat} tabs={["all", "soins", "numerologie", "reiki", "meditation"].map((c) => ({ id: c, label: t("cat." + c) }))} /></div>
       {q.loading ? <Loading /> : list.length ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{list.map((p) => (
           <Link key={p.id} to={`/blog/${p.slug}`} className="group"><Card className="overflow-hidden h-full transition-all group-hover:shadow-xl">
@@ -322,8 +333,9 @@ export function BlogPage() {
             <div className="p-5 space-y-2"><Badge tone="brand">{t("cat." + p.category)}</Badge><h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{p.title}</h2><p className="text-sm text-neutral-600 dark:text-neutral-400">{p.excerpt}</p><p className="text-xs text-neutral-500">{fmtDate(p.published_at, lang, { day: "numeric", month: "long", year: "numeric" })}</p></div>
           </Card></Link>
         ))}</div>
-      ) : <EmptyState title={t("blog.empty")} />}
-    </Container>
+      ) : <EmptyState title={t("blog.empty")} />}</Container> },
+      ]}
+    />
   );
 }
 
@@ -370,15 +382,14 @@ export function TestimonialsPage() {
     setBusy(false); if (error) setErr(t("common.error")); else setDone(true);
   };
   return (
-    <Container>
-      <Header titleKey="testimonials.title" introKey="testimonials.intro" />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 grid gap-4">
-          {q.loading ? <Skeleton className="h-40" /> : q.data.length ? q.data.map((x) => (
+    <Sections
+      k="testimonials.sections"
+      items={[
+        { id: "head", label: "Titre et introduction", fixed: true, node: <Container><Header titleKey="testimonials.title" introKey="testimonials.intro" /></Container> },
+        { id: "list", label: "Avis publiés", block: { type: "reviews", layout: "cards", limit: 30 }, node: <Container><div className="grid gap-4">{q.loading ? <Skeleton className="h-40" /> : q.data.length ? q.data.map((x) => (
             <Card key={x.id} className="p-6 space-y-3"><Quote className="h-6 w-6 text-[var(--brand)]" /><p className="text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line">{x.content}</p><p className="font-medium text-[var(--brand)]">{x.author_name}</p></Card>
-          )) : <EmptyState icon={<Heart />} title={t("tes.empty")} />}
-        </div>
-        <Card className="p-6 space-y-4 self-start">
+          )) : <EmptyState icon={<Heart />} title={t("tes.empty")} />}</div></Container> },
+        { id: "form", label: "Formulaire « Laisser un avis »", node: <Container className="max-w-2xl"><Card className="p-6 space-y-4 self-start">
           <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">{t("tes.form")}</h2>
           {done ? <p className="text-lime-800 dark:text-lime-300">{t("tes.ok")}</p> : <>
             <Field label={t("tes.name")}><Input value={f.author_name} maxLength={60} onChange={(e) => setF({ ...f, author_name: e.target.value })} /></Field>
@@ -387,19 +398,22 @@ export function TestimonialsPage() {
             {err && <p className="text-sm text-red-600">{err}</p>}
             <Button className="w-full" loading={busy} onClick={send}>{t("tes.send")}</Button>
           </>}
-        </Card>
-      </div>
-    </Container>
+        </Card></Container> },
+      ]}
+    />
   );
 }
 
 export function EbooksPage() {
   useSeo({ title: "E-books méditation, numérologie et bien-être à télécharger", description: "Guides numériques d'Anne Kételair sur la méditation, la numérologie et les soins énergétiques, disponibles en téléchargement immédiat après un paiement sécurisé." });
   return (
-    <Container>
-      <div className="flex items-start justify-between gap-4"><Header titleKey="ebooks.title" introKey="ebooks.intro" /><div className="pt-10 sm:pt-14"><CartButton /></div></div>
-      <ProductList category="e-books" base="/e-books" />
-    </Container>
+    <Sections
+      k="ebooks.sections"
+      items={[
+        { id: "head", label: "Titre et panier", fixed: true, node: <Container><div className="flex items-start justify-between gap-4"><Header titleKey="ebooks.title" introKey="ebooks.intro" /><div className="pt-10 sm:pt-14"><CartButton /></div></div></Container> },
+        { id: "list", label: "Liste des e-books", block: { type: "products", layout: "cards", category: "e-books", limit: 60 }, node: <Container><ProductList category="e-books" base="/e-books" /></Container> },
+      ]}
+    />
   );
 }
 
@@ -429,9 +443,11 @@ export function ContactPage() {
   };
   const up = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   return (
-    <Container>
-      <Header titleKey="contact.title" introKey="contact.intro" />
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+    <Sections
+      k="contact.sections"
+      items={[
+        { id: "head", label: "Titre et introduction", fixed: true, node: <Container><Header titleKey="contact.title" introKey="contact.intro" /></Container> },
+        { id: "main", label: "Coordonnées et formulaire", block: { type: "contact", layout: "split" }, node: <Container><div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <Card className="p-6 space-y-3 text-neutral-800 dark:text-neutral-200">
             <p className="font-semibold">{app.get("biz.practitioner")}</p>
@@ -457,7 +473,8 @@ export function ContactPage() {
             <Button loading={busy} onClick={send}>{t("contact.send")}</Button>
           </>}
         </Card>
-      </div>
-    </Container>
+      </div></Container> },
+      ]}
+    />
   );
 }

@@ -765,7 +765,10 @@ function ReviewsBlock({ b, dark }: { b: Block; dark: boolean }) {
   const { data } = useData<Rev[]>("blocks:reviews", async () => {
     if (!supabase) return { data: [], error: null };
     const res = await supabase.from("usin_reviews").select("id, rating, comment, name").order("created_at", { ascending: false }).limit(30);
-    return { data: res.data ?? [], error: null };
+    if (res.data?.length) return { data: res.data, error: null };
+    // Apps that keep their own testimonials table (approved ones only): the same brick shows them.
+    const own = await supabase.from("testimonials").select("id, content, author_name").eq("status", "approved").order("created_at", { ascending: false }).limit(30);
+    return { data: (own.data ?? []).map((r: any) => ({ id: r.id, rating: 5, comment: r.content, name: r.author_name })), error: null };
   });
   const list = (data ?? []).filter((r) => r.comment && r.comment.length > 10).slice(0, b.limit || 9);
   const [i, setI] = useState(0);
