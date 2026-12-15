@@ -1864,17 +1864,25 @@ function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
 
 function ProductsBlock({ b, dark }: { b: Block; dark: boolean }) {
   const t = useW();
+  const { get } = useContent();
+  const cats = useCategories().data ?? [];
+  const pages = (Array.isArray(get("pages.custom")) ? get("pages.custom") : []) as { slug: string; category?: string }[];
   const { lang } = useContent();
   const { data } = useProducts();
   const list = (data ?? []).filter((p) => !b.category || p.category === b.category).slice(0, b.limit || 4);
   if (!list.length) return null;
+  // A product opens under its category's page when there is one (e.g. /e-books/<product>), else /boutique/<product>.
+  const link = (p: (typeof list)[number]) => {
+    const c = cats.find((x) => x.key === p.category);
+    const page = pages.find((x) => x.category && x.category === p.category);
+    return c?.path ? `${c.path.replace(/\/$/, "")}/${p.slug}` : page ? `/${page.slug}/${p.slug}` : `/boutique/${p.slug}`;
+  };
   const tile = (p: (typeof list)[number], cls = "") => (
     <div key={p.id} className={cx("flex flex-col overflow-hidden rounded-3xl", card(dark), cls)}>
-      <SmartLink to={`/boutique/${p.slug}`} className="block"><Img src={p.image_url} className="aspect-square w-full" sizes="(min-width: 1024px) 25vw, 50vw" /></SmartLink>
+      <SmartLink to={link(p)} className="block"><Img src={p.image_url} className="aspect-square w-full" sizes="(min-width: 1024px) 25vw, 50vw" /></SmartLink>
       <div className="flex flex-1 flex-col gap-2 p-4"><p className="font-semibold">{p.title}</p><p className="text-sm opacity-75">{money(p.price_cents, lang)}</p><div className="mt-auto"><AddToCartButton product={p} size="sm" className="w-full" /></div></div>
     </div>
   );
-  const link = (p: (typeof list)[number]) => `/boutique/${p.slug}`;
   if (b.layout === "showcase") {
     const [first, ...rest] = list;
     return (
@@ -2278,7 +2286,7 @@ const CTA = (title = "Envie d'en savoir plus ?"): Partial<Block> => ({ type: "ct
 /** Ready-made pages: each one a set of sections whose layouts follow the site's style. */
 const PAGE_MODELS: PageModel[] = [
   { id: "blank", name: "Page vide", desc: "Vous ajoutez vos sections une à une", styles: ["epure", "moderne", "chaleureux"], make: () => [] },
-  { id: "catalog", name: "Prestations ou produits", desc: "Une catégorie, présentée joliment, toujours à jour", styles: ["epure", "moderne", "chaleureux"], needsCategory: true, make: ({ category }) => [{ type: "services", category, limit: 60 }, CTA("Une question avant de choisir ?")] },
+  { id: "catalog", name: "Prestations ou produits", desc: "Une catégorie, présentée joliment, toujours à jour", styles: ["epure", "moderne", "chaleureux"], needsCategory: true, make: ({ category }) => [{ type: "services", category, limit: 60 }, { type: "products", layout: "cards", category, limit: 60 }, CTA("Une question avant de choisir ?")] },
   { id: "service", name: "Présenter un soin ou un service", desc: "Pour qui, déroulement, tarifs, avis, questions", styles: ["chaleureux", "epure", "moderne"], make: ({ title }) => [
     { type: "text", layout: "sticky", title, text: "À qui s'adresse ce soin, ce qu'il apporte, comment vous vous sentirez après." },
     { type: "steps", title: "Comment se passe une séance", items: [{ name: "Accueil", text: "On fait le point ensemble." }, { name: "Le soin", text: "Un moment pour vous." }, { name: "Après", text: "Conseils pour prolonger les bienfaits." }] },

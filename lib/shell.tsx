@@ -704,11 +704,12 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 /** Page for an unknown address: <Route path="*" element={<NotFound />} />. */
 // ------------------------------------------------------------------ pages created from the site (edit mode → « Pages et menu »)
 
-const LazyServicePage = lazy(() => import("./booking").then((m) => ({ default: m.ServicePage })));
+const LazyItemPage = lazy(() => import("./booking").then((m) => ({ default: m.ItemPage })));
+const LazyProductPage = lazy(() => import("./shop").then((m) => ({ default: m.ProductPage })));
 function CreatedServicePage({ slug, base }: { slug: string; base: string }) {
   const { get } = useContent();
   const plan = (get("nav.menu") ?? {}) as MenuPlan;
-  return <Container className="py-10 sm:py-14"><LazyServicePage slug={slug} base={base} bookPath={plan.primary?.to || "/rendez-vous"} /></Container>;
+  return <Container className="py-10 sm:py-14"><LazyItemPage slug={slug} base={base} bookPath={plan.primary?.to || "/rendez-vous"} /></Container>;
 }
 
 export type SitePage = { slug: string; title: string; description?: string; menu?: boolean; category?: string };
@@ -935,6 +936,8 @@ export function NotFound() {
   // A service of a category whose page was created from the site: /<page>/<service>.
   const parent = pages.find((p) => p.category && path.startsWith("/" + p.slug + "/") && path.split("/").length === 3);
   if (parent) return <Suspense fallback={<PageSkeleton />}><CreatedServicePage slug={path.split("/")[2]} base={"/" + parent.slug} /></Suspense>;
+  // A product linked from a brick (/boutique/<product>), even in an app without a shop route.
+  if (/^\/boutique\/[a-z0-9-]+$/.test(path)) return <Suspense fallback={<PageSkeleton />}><Container className="py-10 sm:py-14"><LazyProductPage slug={path.split("/")[2]} base="/" /></Container></Suspense>;
   return <NotFoundView />;
 }
 function NotFoundView() {

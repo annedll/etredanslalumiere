@@ -12,7 +12,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { useSeo } from "./seo";
 import { startCheckout } from "./payments";
 import { GiftCodeField } from "./gift";
-import { ProductFileButton, ProductExtrasButton } from "./shop";
+import { ProductFileButton, ProductExtrasButton, ProductList, ProductPage, useProducts } from "./shop";
 
 // ------------------------------------------------------------------ texts
 
@@ -802,9 +802,31 @@ export function CategoryPage({ base = "/prestations" }: { base?: string }) {
         </div>
         {c.image_url && <img src={c.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
       </div>
-      <ServiceList category={c.key} base={base} />
+      <CategoryItems category={c.key} base={base} />
     </div>
   );
+}
+
+/** What a category holds: its services, then its products (a category may hold only products, e.g. Méditations). */
+function CategoryItems({ category, base }: { category: string; base: string }) {
+  const services = useServices();
+  const products = useProducts();
+  const hasServices = (services.data ?? []).some((x) => x.category === category);
+  const hasProducts = (products.data ?? []).some((x) => x.category === category);
+  if (services.loading) return <Skeleton className="h-40" />;
+  return (
+    <>
+      {(hasServices || !hasProducts) && <ServiceList category={category} base={base} />}
+      {hasProducts && <ProductList category={category} base="/boutique" />}
+    </>
+  );
+}
+
+/** /<page>/<item> of a page created from the site: the service with that address, or else the product. */
+export function ItemPage({ slug, base, bookPath }: { slug: string; base: string; bookPath: string }) {
+  const services = useServices();
+  if (services.loading) return <Skeleton className="h-96" />;
+  return (services.data ?? []).some((x) => x.slug === slug) ? <ServicePage slug={slug} base={base} bookPath={bookPath} /> : <ProductPage slug={slug} base={base} />;
 }
 
 /** Upcoming group sessions (workshops, classes) with the places left and a « Réserver » button. */
