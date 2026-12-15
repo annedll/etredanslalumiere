@@ -1247,7 +1247,7 @@ export function ShopProducts() {
         { key: "body", label: "Description", type: "textarea" },
         { key: "category", label: "Catégorie", hint: "Ex. Bougies, Livres… (filtres de la boutique)" },
         { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
-        { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "À télécharger" }] },
+        { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "Numérique (fichier, vidéo ou son)" }] },
         { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit, il reste privé et n'est donné qu'aux acheteurs." },
         { key: "sort_order", label: "Ordre", type: "number" },
       ]}

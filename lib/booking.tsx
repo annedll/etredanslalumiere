@@ -1575,7 +1575,7 @@ export function Catalogue() {
               { key: "price_cents", label: "Prix", type: "money", required: true, list: true },
               { key: "is_published", label: "En vente", type: "boolean", list: true },
               { key: "category", label: "Catégorie", type: "select", options },
-              { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "À télécharger" }] },
+              { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "Numérique (fichier, vidéo ou son)" }] },
               { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit : il reste privé, seuls les acheteurs le reçoivent." },
               { key: "stock", label: "Stock", type: "number", hint: "Vide = illimité" },
               { key: "summary", label: "Résumé", type: "textarea" },
