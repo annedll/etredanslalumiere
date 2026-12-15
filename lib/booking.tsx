@@ -800,7 +800,8 @@ export function CategoryPage({ base = "/prestations" }: { base?: string }) {
 function CategorySections({ c, base }: { c: BookingCategory; base: string }) {
   const { editMode } = useContent();
   const products = useProducts();
-  const onlyProducts = (products.data ?? []).some((x) => x.category === c.key) && !(useServices().data ?? []).some((x) => x.category === c.key);
+  const services = useServices();
+  const onlyProducts = (products.data ?? []).some((x) => x.category === c.key) && !(services.data ?? []).some((x) => x.category === c.key);
   return (
     <Sections
       k={`category.${c.key}.sections`}
