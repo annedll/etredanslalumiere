@@ -1186,14 +1186,27 @@ alter table public.ebooks add column if not exists i18n jsonb;
 -- Places of an offer given « Sur place » (lines of « Lieux », the site's address included); none = the site's address.
 alter table public.offerings add column if not exists places text[] not null default '{}';
 
+-- ===== Reprises de données faites une seule fois =====
+-- Chaque reprise ci-dessous note son nom ici quand elle est faite : republier ne la rejoue jamais, donc une catégorie,
+-- une prestation ou un e-book supprimé ensuite ne revient pas. Table interne, fermée au site.
+create table if not exists public.app_migrations (name text primary key, done_at timestamptz not null default now());
+alter table public.app_migrations enable row level security;
+revoke all on public.app_migrations from anon, authenticated;
+
 -- ===== Bascule sur le bloc Réservation d'Usin =====
 -- Toutes les données de réservation passent dans les tables du bloc (usin_*), avec les MÊMES identifiants : liens,
--- paiements en cours, rappels et cartes cadeaux continuent de fonctionner. Rejouable sans rien dupliquer (on conflict).
+-- paiements en cours, rappels et cartes cadeaux continuent de fonctionner. Faite une seule fois (app_migrations).
 -- Les anciennes tables sont gardées telles quelles comme historique.
 do $bascule$
 declare v_re text := '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$';
 begin
   if to_regclass('public.usin_services') is null then return; end if;
+  if exists (select 1 from public.app_migrations where name = 'bascule-reservation') then return; end if;
+  -- Déjà reprise avant ce marqueur (des prestations existent) : on le note, sans rien rejouer.
+  if exists (select 1 from public.usin_services) then
+    insert into public.app_migrations (name) values ('bascule-reservation') on conflict do nothing;
+    return;
+  end if;
 
   -- Catégories d'Anne (modifiables ensuite dans Réglages → Catégories) : chacune garde la page du site qu'elle avait.
   if to_regclass('public.usin_service_categories') is not null then
@@ -1285,6 +1298,7 @@ begin
     delete from public.usin_scheduled where sent_at is null and reference like 'pay:%';
     perform public.usin_bk_schedule_reminder(b.id) from public.usin_bookings b where b.status = 'partial' and not exists (select 1 from public.usin_scheduled x where x.reference = 'bkpay:' || b.id and x.sent_at is null);
   end if;
+  insert into public.app_migrations (name) values ('bascule-reservation') on conflict do nothing;
 end $bascule$;
 
 do $$ begin
@@ -1309,6 +1323,11 @@ end $$;
 -- Repris avec leur fichier privé (bucket « ebooks », lien temporaire après paiement), leur prix et leur traduction.
 -- Les anciennes commandes et leurs téléchargements restent dans « orders » (historique). Rejouable.
 do $eb$ begin
+  if exists (select 1 from public.app_migrations where name = 'ebooks-catalogue') then return; end if;
+  if to_regclass('public.usin_products') is not null and exists (select 1 from public.usin_products where legacy_id is not null) then
+    insert into public.app_migrations (name) values ('ebooks-catalogue') on conflict do nothing;
+    return;
+  end if;
   if to_regclass('public.usin_products') is not null and to_regclass('public.usin_service_categories') is not null and to_regclass('public.ebooks') is not null then
     insert into public.usin_service_categories (slug, label, path, sort_order) values ('e-books', 'E-books', '/e-books', 50) on conflict do nothing;
     insert into public.usin_products (slug, title, summary, image_url, category, price_cents, kind, file_path, is_published, legacy_id, i18n)
@@ -1318,5 +1337,6 @@ do $eb$ begin
     where e.slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
       and not exists (select 1 from public.usin_products p where p.legacy_id = e.id or p.slug = e.slug);
     comment on table public.ebooks is 'usin:archive — e-books repris dans usin_products (Catalogue)';
+    insert into public.app_migrations (name) values ('ebooks-catalogue') on conflict do nothing;
   end if;
 end $eb$;
