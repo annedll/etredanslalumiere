@@ -1638,7 +1638,6 @@ export function Catalogue() {
       extra={{ before: "Avancé", node: (r) => r.kind === "digital" ? (
         <div className="space-y-2 rounded-2xl bg-[var(--brand)]/5 p-4">
           <p className="text-sm font-semibold">Ce que reçoit l'acheteur</p>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">Vidéos et sons (avec textes, images et extraits gratuits) : « Contenu réservé ». Un document à télécharger : l'autre bouton.</p>
           {r.id ? <div className="flex flex-wrap gap-2"><ProductExtrasButton row={r as never} /><ProductFileButton row={r as never} reload={() => invalidate("admin:usin_products")} /></div> : <p className="text-sm text-neutral-600 dark:text-neutral-400">En enregistrant, la fenêtre pour ajouter les vidéos, sons, textes et images s'ouvre aussitôt.</p>}
         </div>
       ) : null }}
