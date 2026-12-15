@@ -14,7 +14,7 @@ import { useProducts, AddToCartButton } from "./shop";
 // ------------------------------------------------------------------ model
 
 export type BlockType = "text" | "services" | "categories" | "reviews" | "dates" | "promo" | "cta" | "faq" | "video" | "partner" | "embed" | "gallery" | "map" | "stats" | "newsletter" | "quiz" | "team" | "steps" | "pricing" | "posts" | "products" | "float" | "contact" | "hero";
-type Texts = { kicker?: string; title?: string; text?: string; label?: string; label2?: string };
+type Texts = { kicker?: string; title?: string; text?: string; label?: string; label2?: string; /** contact: hours / access; text « portrait »: signature. */ note?: string };
 export type BlockItem = { q?: string; a?: string; name?: string; logo?: string; url?: string; text?: string; role?: string; value?: string; caption?: string; price?: string; features?: string; featured?: boolean };
 export type Block = Texts & {
   id: string;
@@ -62,7 +62,7 @@ const W: Record<string, Record<string, string>> = {
     season: "Décor de saison", none: "Aucun", q: "Question", a: "Réponse", addItem: "Ajouter", remove: "Retirer", url: "Adresse", videoUrl: "Lien d'une vidéo YouTube ou Vimeo, ou d'une chaîne YouTube",
     embedUrl: "Lien à intégrer (Spotify, Vimeo, YouTube, Google Maps, Calaméo, Canva, Google Forms, Typeform, HelloAsso, Eventbrite, page Facebook, post Instagram)",
     embedBad: "Ce lien n'est pas reconnu : seuls les services connus et sûrs peuvent être intégrés.", name: "Nom", logo: "Logo", partners: "Partenaires",
-    showContent: "Afficher le contenu", consent: "Ce contenu vient de {x}, qui dépose des cookies.", days: "j", hours: "h", min: "min", from_: "à partir de",
+    showContent: "Afficher le contenu", call: "Appeler", write: "Écrire", visit: "Venir", reviewsN: "{x} avis", more: "En savoir plus", signature: "Signature (manuscrite)", consent: "Ce contenu vient de {x}, qui dépose des cookies.", days: "j", hours: "h", min: "min", from_: "à partir de",
     places: "places", full: "Complet", seeAll: "Tout voir", noData: "Rien à montrer pour l'instant (cette section reste cachée aux visiteurs).", play: "Lire la vidéo",
     discover: "Découvrir", s: "Compact", m: "Normal", l: "Aéré", sepNone: "Droit", wave: "Vague", curve: "Courbe", tilt: "Biais", strength: "Intensité de l'image",
     t_text: "Texte et image", d_text: "Présenter, raconter, mettre une photo en valeur", t_services: "Prestations", d_services: "Quelques soins, cours ou produits choisis, toujours à jour",
@@ -94,7 +94,7 @@ const W: Record<string, Record<string, string>> = {
     season: "Seasonal decor", none: "None", q: "Question", a: "Answer", addItem: "Add", remove: "Remove", url: "Address", videoUrl: "Link of a YouTube or Vimeo video, or of a YouTube channel",
     embedUrl: "Link to embed (Spotify, Vimeo, YouTube, Google Maps, Calaméo, Canva, Google Forms, Typeform, HelloAsso, Eventbrite, Facebook page, Instagram post)",
     embedBad: "This link is not recognised: only known, safe services can be embedded.", name: "Name", logo: "Logo", partners: "Partners", showContent: "Show the content",
-    consent: "This content comes from {x}, which sets cookies.", days: "d", hours: "h", min: "min", from_: "from", places: "places", full: "Full", seeAll: "See all",
+    call: "Call", write: "Write", visit: "Visit", reviewsN: "{x} reviews", more: "Learn more", signature: "Signature (handwritten)", consent: "This content comes from {x}, which sets cookies.", days: "d", hours: "h", min: "min", from_: "from", places: "places", full: "Full", seeAll: "See all",
     noData: "Nothing to show yet (this section stays hidden from visitors).", play: "Play the video", discover: "Discover", s: "Compact", m: "Normal", l: "Airy", sepNone: "Straight",
     wave: "Wave", curve: "Curve", tilt: "Slant", strength: "Image strength", t_text: "Text and image", d_text: "Present, tell, show a photo", t_services: "Services",
     d_services: "A few chosen services or products, always up to date", t_categories: "Categories", d_categories: "The sections of the site as tiles", t_reviews: "Reviews",
@@ -125,7 +125,7 @@ const W: Record<string, Record<string, string>> = {
     season: "Seizoensdecor", none: "Geen", q: "Vraag", a: "Antwoord", addItem: "Toevoegen", remove: "Verwijderen", url: "Adres", videoUrl: "Link van een YouTube- of Vimeo-video, of van een YouTube-kanaal",
     embedUrl: "Link om in te sluiten (Spotify, Vimeo, YouTube, Google Maps, Calaméo, Canva, Google Forms, Typeform, HelloAsso, Eventbrite, Facebookpagina, Instagrampost)",
     embedBad: "Deze link wordt niet herkend: alleen gekende, veilige diensten kunnen ingesloten worden.", name: "Naam", logo: "Logo", partners: "Partners", showContent: "Inhoud tonen",
-    consent: "Deze inhoud komt van {x}, dat cookies plaatst.", days: "d", hours: "u", min: "min", from_: "vanaf", places: "plaatsen", full: "Volzet", seeAll: "Alles bekijken",
+    call: "Bellen", write: "Schrijven", visit: "Langskomen", reviewsN: "{x} beoordelingen", more: "Meer weten", signature: "Handtekening (handgeschreven)", consent: "Deze inhoud komt van {x}, dat cookies plaatst.", days: "d", hours: "u", min: "min", from_: "vanaf", places: "plaatsen", full: "Volzet", seeAll: "Alles bekijken",
     noData: "Nog niets te tonen (deze sectie blijft verborgen voor bezoekers).", play: "Video afspelen", discover: "Ontdekken", s: "Compact", m: "Normaal", l: "Ruim", sepNone: "Recht",
     wave: "Golf", curve: "Boog", tilt: "Schuin", strength: "Sterkte van de afbeelding", t_text: "Tekst en afbeelding", d_text: "Voorstellen, vertellen, een foto tonen", t_services: "Diensten",
     d_services: "Enkele gekozen diensten of producten, altijd bijgewerkt", t_categories: "Categorieën", d_categories: "De rubrieken van de site als tegels", t_reviews: "Beoordelingen",
@@ -174,6 +174,8 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "organic", label: "Image en arche, citation manuscrite", styles: ["chaleureux"], sketch: "organic" },
     { id: "quote", label: "Grande citation", styles: ["epure", "chaleureux"], sketch: "quote" },
     { id: "sticky", label: "Image fixe, texte qui défile", styles: ["moderne", "epure"], sketch: "sticky" },
+    { id: "portrait", label: "Portrait rond et signature", styles: ["chaleureux", "epure"], sketch: "round" },
+    { id: "tall", label: "Photo pleine hauteur", styles: ["moderne", "epure"], sketch: "split" },
   ] },
   { type: "services", make: () => ({ title: "À découvrir", limit: 3 }), layouts: [
     { id: "cards", label: "Cartes avec photo", styles: ["epure", "moderne", "chaleureux"], sketch: "cards" },
@@ -195,12 +197,18 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "wall", label: "Mur de post-it", styles: ["chaleureux", "moderne"], sketch: "wall" },
     { id: "marquee", label: "Bandeau qui défile", styles: ["moderne"], sketch: "marquee" },
     { id: "cards", label: "Trois cartes", styles: ["epure", "moderne"], sketch: "cards" },
+    { id: "summary", label: "Note moyenne en grand, puis les avis", styles: ["epure", "moderne"], sketch: "stats" },
+    { id: "masonry", label: "Colonnes en cascade", styles: ["moderne", "chaleureux"], sketch: "wall" },
+    { id: "bubbles", label: "Bulles avec initiales", styles: ["chaleureux"], sketch: "plain" },
   ] },
   { type: "dates", make: () => ({ title: "Prochaines dates", limit: 4 }), layouts: [
     { id: "list", label: "Liste avec grand jour", styles: ["epure"], sketch: "list" },
     { id: "timeline", label: "Frise à faire défiler", styles: ["moderne"], sketch: "timeline" },
     { id: "tickets", label: "Tickets avec places restantes", styles: ["chaleureux", "moderne"], sketch: "tickets" },
     { id: "calendar", label: "Calendrier du mois", styles: ["epure", "moderne", "chaleureux"], sketch: "tiles" },
+    { id: "cards", label: "Cartes avec photo", styles: ["chaleureux", "moderne"], sketch: "cards" },
+    { id: "compact", label: "Compact, une ligne par date", styles: ["epure"], sketch: "menu" },
+    { id: "featured", label: "Prochain rendez-vous en grand", styles: ["moderne", "chaleureux"], sketch: "feature" },
   ] },
   { type: "promo", make: () => ({ kicker: "Pour les fêtes", title: "Offrez un moment de bien-être", text: "Une carte cadeau, valable un an, à imprimer ou à envoyer.", label: "Offrir une carte", to: "/offrir" }), layouts: [
     { id: "card3d", label: "Carte cadeau en relief", styles: ["moderne", "chaleureux"], sketch: "card3d" },
@@ -267,14 +275,26 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "magazine", label: "Magazine (un grand, les autres à côté)", styles: ["moderne", "epure"], sketch: "feature" },
     { id: "cards", label: "Cartes", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
     { id: "list", label: "Liste épurée avec vignettes", styles: ["epure"], sketch: "menu" },
+    { id: "text", label: "Grille sans images, très lisible", styles: ["epure"], sketch: "plain" },
+    { id: "featured", label: "Un article à la une, puis la liste", styles: ["moderne", "chaleureux"], sketch: "feature" },
+    { id: "carousel", label: "Carrousel à faire glisser", styles: ["moderne"], sketch: "carousel" },
+    { id: "mosaic", label: "Mosaïque", styles: ["moderne", "chaleureux"], sketch: "bento" },
   ] },
   { type: "products", make: () => ({ title: "La boutique", limit: 4 }), layouts: [
     { id: "cards", label: "Cartes avec bouton panier", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
     { id: "carousel", label: "Carrousel", styles: ["moderne"], sketch: "carousel" },
+    { id: "showcase", label: "Grande vitrine, un produit mis en avant", styles: ["moderne", "chaleureux"], sketch: "feature" },
+    { id: "list", label: "Liste détaillée", styles: ["epure"], sketch: "menu" },
+    { id: "books", label: "Couvertures de livres en relief", styles: ["chaleureux", "epure"], sketch: "tiles" },
+    { id: "plain", label: "Sans image, prix en avant", styles: ["epure"], sketch: "plain" },
   ] },
   { type: "contact", make: () => ({ title: "Une question ?", text: "Écrivez-nous, nous répondons rapidement." }), layouts: [
     { id: "split", label: "Coordonnées et formulaire", styles: ["epure", "moderne", "chaleureux"], sketch: "split" },
     { id: "simple", label: "Formulaire centré", styles: ["epure"], sketch: "center" },
+    { id: "map", label: "Formulaire et carte", styles: ["epure", "moderne"], sketch: "split" },
+    { id: "hours", label: "Coordonnées, horaires et formulaire", styles: ["epure", "chaleureux"], sketch: "twocol" },
+    { id: "choices", label: "Appeler, écrire ou venir", styles: ["moderne", "chaleureux"], sketch: "cards" },
+    { id: "bubble", label: "Bulle de message chaleureuse", styles: ["chaleureux"], sketch: "center" },
   ] },
   { type: "float", make: () => ({ label: "Prendre rendez-vous", to: "/", space: "s" }), layouts: [
     { id: "pill", label: "Bouton arrondi en bas à droite", styles: ["epure", "moderne", "chaleureux"], sketch: "float" },
@@ -393,6 +413,11 @@ function Img({ src, className, alt = "", sizes }: { src?: string | null; classNa
   if (!src) return <div className={cx("bg-[color-mix(in_srgb,var(--brand)_18%,transparent)]", className)} />;
   return <img {...imgProps(src, sizes)} alt={alt} loading="lazy" decoding="async" className={cx("object-cover", className)} />;
 }
+/** Small line icons (no emoji): phone, mail, pin, clock, quote. */
+const ICONS = { phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2", mail: "M4 6h16v12H4zM4 7l8 6 8-6", pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", quote: "M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" } as const;
+function Ico({ n, className = "size-5" }: { n: keyof typeof ICONS; className?: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]} /></svg>;
+}
 const card = (dark: boolean) => (dark ? "bg-white/10 ring-1 ring-white/15" : "bg-white shadow-sm ring-1 ring-black/5 dark:bg-neutral-900 dark:ring-white/10");
 const fromPrice = (s: BookingService) => (s.prices.length ? Math.min(...s.prices.map((p) => p.amount_cents)) : null);
 
@@ -453,6 +478,29 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
     </div>
   );
   switch (b.layout) {
+    case "portrait":
+      return (
+        <div className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-14">
+          <div className="relative mx-auto w-full max-w-xs">
+            <div className="absolute -inset-5 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--brand)_28%,transparent),transparent_70%)] blur-xl" aria-hidden="true" />
+            {b.image ? <Img src={b.image} className="relative aspect-square w-full rounded-full ring-8 ring-white/70 [[data-dark]_&]:ring-white/15" sizes="320px" /> : <div className="relative aspect-square w-full rounded-full bg-[var(--brand)]/15" />}
+          </div>
+          <div className="space-y-5">
+            {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
+            {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
+            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85">{b.text}</p>}
+            {b.note && <p className="pt-2 text-4xl text-[var(--brand)] [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, cursive)" }}>{b.note}</p>}
+            <Btn b={b} dark={dark} className="mt-2" />
+          </div>
+        </div>
+      );
+    case "tall":
+      return (
+        <div className="grid overflow-hidden rounded-[2rem] md:min-h-[38rem] md:grid-cols-2">
+          {b.image ? <Img src={b.image} className="aspect-[4/5] h-full w-full md:aspect-auto" sizes="(min-width: 768px) 50vw, 100vw" /> : <div className="min-h-64 bg-[var(--brand)]/15" />}
+          <div className={cx("flex flex-col justify-center p-6 sm:p-12", card(dark))}>{words}</div>
+        </div>
+      );
     case "center":
       return (
         <div className="mx-auto max-w-3xl space-y-10 text-center">
@@ -763,6 +811,7 @@ function CategoriesBlock({ b, dark }: { b: Block; dark: boolean }) {
 
 type Rev = { id: string; rating: number | null; comment: string | null; name: string | null };
 function ReviewsBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const t = useW();
   const { supabase } = useContent();
   const { data } = useData<Rev[]>("blocks:reviews", async () => {
     if (!supabase) return { data: [], error: null };
@@ -782,6 +831,56 @@ function ReviewsBlock({ b, dark }: { b: Block; dark: boolean }) {
   if (!list.length) return null;
   const stars = (r: Rev) => (r.rating ? <span aria-label={`${r.rating}/5`} className="text-amber-500">{"★".repeat(r.rating)}</span> : null);
   const head = <Head b={b} center />;
+  const initial = (r: Rev) => (r.name ?? "?").trim().charAt(0).toUpperCase() || "?";
+  if (b.layout === "summary") {
+    const rated = list.filter((r) => r.rating);
+    const avg = rated.length ? rated.reduce((a, r) => a + (r.rating ?? 0), 0) / rated.length : 0;
+    return (
+      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+        <div className={cx("space-y-2 rounded-3xl p-6 text-center lg:sticky lg:top-24", card(dark))}>
+          {b.title && <p className="font-semibold">{b.title}</p>}
+          {avg > 0 && <p className="text-6xl font-bold tabular-nums" style={{ fontFamily: "var(--font-title, inherit)" }}>{avg.toFixed(1).replace(".", ",")}</p>}
+          {avg > 0 && <p className="text-xl text-amber-500" aria-label={`${avg.toFixed(1)}/5`}>{"★".repeat(Math.round(avg))}<span className="opacity-30">{"★".repeat(5 - Math.round(avg))}</span></p>}
+          <p className="text-sm opacity-70">{t("reviewsN", String(list.length))}</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {list.map((r) => <figure key={r.id} className={cx("space-y-2 rounded-3xl p-5", card(dark))}>{stars(r)}<blockquote className="leading-relaxed">« {r.comment} »</blockquote><figcaption className="text-sm font-medium opacity-75">{r.name}</figcaption></figure>)}
+        </div>
+      </div>
+    );
+  }
+  if (b.layout === "masonry")
+    return (
+      <div>
+        {head}
+        <div className="gap-4 sm:columns-2 lg:columns-3">
+          {list.map((r) => (
+            <figure key={r.id} className={cx("mb-4 break-inside-avoid space-y-3 rounded-3xl p-6", card(dark))}>
+              <Ico n="quote" className="size-6 text-[var(--brand)] [[data-dark]_&]:text-white" />
+              <blockquote className="leading-relaxed">{r.comment}</blockquote>
+              <figcaption className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">{r.name}</span>{stars(r)}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    );
+  if (b.layout === "bubbles")
+    return (
+      <div className="mx-auto max-w-4xl">
+        {head}
+        <div className="grid gap-6 md:grid-cols-2">
+          {list.map((r, k) => (
+            <figure key={r.id} className={cx("flex items-end gap-3", k % 2 && "md:translate-y-8")}>
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--brand)] text-lg font-semibold text-white [[data-dark]_&]:bg-white [[data-dark]_&]:text-neutral-900" aria-hidden="true">{initial(r)}</span>
+              <div className={cx("relative min-w-0 flex-1 space-y-2 rounded-3xl rounded-bl-md p-5", card(dark))}>
+                <blockquote className="leading-relaxed">{r.comment}</blockquote>
+                <figcaption className="flex items-center justify-between gap-2 text-sm"><span className="font-medium opacity-80">{r.name}</span>{stars(r)}</figcaption>
+              </div>
+            </figure>
+          ))}
+        </div>
+      </div>
+    );
   if (b.layout === "quote") {
     const r = list[i % list.length];
     return (
@@ -905,7 +1004,7 @@ function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
   const rows = (data ?? [])
     .map((s) => ({ s, sv: services.find((x) => x.id === s.service_id) }))
     .filter((r) => r.sv && r.sv.kind === "session" && (!b.category || r.sv.category === b.category) && (!b.ids?.length || b.ids.includes(r.sv.id)))
-    .slice(0, b.layout === "calendar" ? 300 : b.limit || 4) as { s: OpenSlot; sv: BookingService }[];
+    .slice(0, b.layout === "calendar" ? 300 : b.layout === "compact" ? Math.max(b.limit || 4, 12) : b.limit || 4) as { s: OpenSlot; sv: BookingService }[];
   if (!rows.length) return null;
   const day = (d: string) => new Date(d).toLocaleDateString(lang, { day: "numeric" });
   const month = (d: string) => new Date(d).toLocaleDateString(lang, { month: "short" });
@@ -913,6 +1012,75 @@ function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
   const places = (s: OpenSlot) => (s.places_left <= 0 ? t("full") : s.capacity > 1 ? `${s.places_left} ${t("places")}` : "");
   const head = <Head b={b} center={b.layout !== "list"} />;
   if (b.layout === "calendar") return <div>{head}<MonthCalendar rows={rows} dark={dark} lang={lang} url={(sv) => serviceUrl(sv, cats)} when={when} places={places} /></div>;
+  if (b.layout === "cards")
+    return (
+      <div>
+        {head}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map(({ s, sv }) => (
+            <SmartLink key={s.id} to={serviceUrl(sv, cats)} className={cx("group flex flex-col overflow-hidden rounded-3xl transition hover:-translate-y-0.5", card(dark))}>
+              <div className="relative">
+                <Img src={sv.image_url} className="aspect-[4/3] w-full" sizes="(min-width: 1024px) 33vw, 100vw" />
+                <span className="absolute left-3 top-3 grid min-w-14 place-items-center rounded-2xl bg-white/95 px-2 py-1.5 text-center text-neutral-900 shadow"><span className="text-xl font-bold leading-none">{day(s.starts_at)}</span><span className="text-[11px] uppercase">{month(s.starts_at)}</span></span>
+              </div>
+              <div className="flex flex-1 flex-col gap-1 p-5">
+                <p className="text-lg font-semibold">{sv.title}</p>
+                <p className="text-sm opacity-70">{when(s.starts_at)}{s.location ? ` · ${s.location}` : ""}</p>
+                {places(s) && <p className="mt-auto pt-2 text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{places(s)}</p>}
+              </div>
+            </SmartLink>
+          ))}
+        </div>
+      </div>
+    );
+  if (b.layout === "compact")
+    return (
+      <div className="mx-auto max-w-3xl">
+        <Head b={b} />
+        <ul className="divide-y divide-current/10 border-y border-current/10">
+          {rows.map(({ s, sv }) => (
+            <li key={s.id}>
+              <SmartLink to={serviceUrl(sv, cats)} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 transition hover:opacity-80">
+                <span className="w-24 shrink-0 text-sm font-semibold tabular-nums">{day(s.starts_at)} {month(s.starts_at)}</span>
+                <span className="min-w-0 flex-1 font-medium">{sv.title}</span>
+                <span className="text-sm opacity-70">{new Date(s.starts_at).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })}{places(s) ? " · " + places(s) : ""}</span>
+              </SmartLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  if (b.layout === "featured") {
+    const [first, ...rest] = rows;
+    return (
+      <div>
+        {head}
+        <div className="grid gap-6 lg:grid-cols-5">
+          <SmartLink to={serviceUrl(first.sv, cats)} className={cx("group relative overflow-hidden rounded-[2rem] lg:col-span-3", card(dark))}>
+            <Img src={first.sv.image_url} className="aspect-[16/10] w-full transition duration-700 group-hover:scale-105" sizes="(min-width: 1024px) 60vw, 100vw" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 space-y-1 p-6 text-white sm:p-8">
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-90">{day(first.s.starts_at)} {month(first.s.starts_at)} · {when(first.s.starts_at)}</p>
+              <p className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{first.sv.title}</p>
+              {places(first.s) && <p className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-sm backdrop-blur">{places(first.s)}</p>}
+            </div>
+          </SmartLink>
+          {rest.length > 0 && (
+            <ul className="space-y-3 lg:col-span-2">
+              {rest.map(({ s, sv }) => (
+                <li key={s.id}>
+                  <SmartLink to={serviceUrl(sv, cats)} className={cx("flex items-center gap-4 rounded-2xl p-3 transition hover:-translate-y-0.5", card(dark))}>
+                    <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-[var(--brand)]/10 text-center leading-none text-[var(--brand)] [[data-dark]_&]:bg-white/15 [[data-dark]_&]:text-white"><span><span className="block text-lg font-bold">{day(s.starts_at)}</span><span className="text-[11px] uppercase">{month(s.starts_at)}</span></span></span>
+                    <span className="min-w-0"><span className="block truncate font-semibold">{sv.title}</span><span className="block truncate text-sm opacity-70">{when(s.starts_at)}</span></span>
+                  </SmartLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (b.layout === "timeline")
     return (
       <div>
@@ -1394,7 +1562,7 @@ function MapBlock({ b, dark }: { b: Block; dark: boolean }) {
   const map = data ? (
     <iframe title={address} loading="lazy" className="h-full w-full border-0" src={`https://www.openstreetmap.org/export/embed.html?bbox=${data.lon - d},${data.lat - d / 1.6},${data.lon + d},${data.lat + d / 1.6}&layer=mapnik&marker=${data.lat},${data.lon}`} />
   ) : (
-    <div className="grid h-full w-full place-items-center bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] text-5xl">📍</div>
+    <div className="grid h-full w-full place-items-center bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] text-[var(--brand)]"><Ico n="pin" className="size-12" /></div>
   );
   const dir = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
   const info = (
@@ -1618,6 +1786,57 @@ function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="space-y-2 p-5"><p className="text-xs uppercase tracking-wide opacity-60">{day(p.published_at)}</p><p className={cx("font-semibold group-hover:underline", big ? "text-2xl" : "text-lg")}>{p.title}</p>{p.excerpt && <p className="line-clamp-2 text-sm opacity-75">{p.excerpt}</p>}<p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{t("readMore")} →</p></div>
     </SmartLink>
   );
+  if (b.layout === "text")
+    return (
+      <div>
+        <Head b={b} center={b.align === "center"} />
+        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((p) => (
+            <SmartLink key={p.id} to={`${base}/${p.slug}`} className="group block space-y-2 border-t-2 border-current/15 pt-5 transition hover:border-[var(--brand)]">
+              <p className="text-xs uppercase tracking-wide opacity-60">{day(p.published_at)}</p>
+              <p className="text-xl font-semibold leading-snug" style={{ fontFamily: "var(--font-title, inherit)" }}>{p.title}</p>
+              {p.excerpt && <p className="line-clamp-3 opacity-75">{p.excerpt}</p>}
+            </SmartLink>
+          ))}
+        </div>
+      </div>
+    );
+  if (b.layout === "featured" && list.length > 1)
+    return (
+      <div className="space-y-8">
+        <Head b={b} />
+        <SmartLink to={`${base}/${list[0].slug}`} className={cx("group grid overflow-hidden rounded-[2rem] md:grid-cols-2", card(dark))}>
+          <div className="overflow-hidden"><Img src={list[0].cover_url} className="aspect-[4/3] h-full w-full transition duration-700 group-hover:scale-105" sizes="(min-width: 768px) 50vw, 100vw" /></div>
+          <div className="flex flex-col justify-center gap-3 p-6 sm:p-10">
+            <p className="text-xs uppercase tracking-wide opacity-60">{day(list[0].published_at)}</p>
+            <p className="text-2xl font-semibold leading-tight sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{list[0].title}</p>
+            {list[0].excerpt && <p className="line-clamp-4 opacity-80">{list[0].excerpt}</p>}
+          </div>
+        </SmartLink>
+        <ul className="divide-y divide-current/10">
+          {list.slice(1).map((p) => (
+            <li key={p.id}><SmartLink to={`${base}/${p.slug}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4 hover:opacity-80"><span className="text-lg font-semibold">{p.title}</span><span className="text-sm opacity-60">{day(p.published_at)}</span></SmartLink></li>
+          ))}
+        </ul>
+      </div>
+    );
+  if (b.layout === "carousel")
+    return <div><Head b={b} /><div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4">{list.map((p) => <div key={p.id} className="w-[80vw] max-w-sm shrink-0 snap-start">{tile(p)}</div>)}</div></div>;
+  if (b.layout === "mosaic" && list.length > 2)
+    return (
+      <div>
+        <Head b={b} />
+        <div className="grid auto-rows-[11rem] grid-cols-2 gap-4 md:grid-cols-4 md:auto-rows-[13rem]">
+          {list.slice(0, 7).map((p, k) => (
+            <SmartLink key={p.id} to={`${base}/${p.slug}`} className={cx("group relative overflow-hidden rounded-3xl", k === 0 && "col-span-2 row-span-2")}>
+              <Img src={p.cover_url} className="absolute inset-0 size-full transition duration-700 group-hover:scale-105" sizes="(min-width: 768px) 50vw, 100vw" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-transparent" />
+              <p className={cx("absolute inset-x-0 bottom-0 p-4 font-semibold leading-snug text-white", k === 0 ? "text-2xl sm:p-6" : "line-clamp-3 text-sm sm:text-base")}>{p.title}</p>
+            </SmartLink>
+          ))}
+        </div>
+      </div>
+    );
   if (b.layout === "list")
     return (
       <div className="mx-auto max-w-3xl">
@@ -1644,6 +1863,7 @@ function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
 }
 
 function ProductsBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const t = useW();
   const { lang } = useContent();
   const { data } = useProducts();
   const list = (data ?? []).filter((p) => !b.category || p.category === b.category).slice(0, b.limit || 4);
@@ -1654,6 +1874,81 @@ function ProductsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="flex flex-1 flex-col gap-2 p-4"><p className="font-semibold">{p.title}</p><p className="text-sm opacity-75">{money(p.price_cents, lang)}</p><div className="mt-auto"><AddToCartButton product={p} size="sm" className="w-full" /></div></div>
     </div>
   );
+  const link = (p: (typeof list)[number]) => `/boutique/${p.slug}`;
+  if (b.layout === "showcase") {
+    const [first, ...rest] = list;
+    return (
+      <div className="space-y-8">
+        <Head b={b} />
+        <div className={cx("grid overflow-hidden rounded-[2rem] md:grid-cols-2", card(dark))}>
+          <SmartLink to={link(first)} className="block overflow-hidden"><Img src={first.image_url} className="aspect-square h-full w-full transition duration-700 hover:scale-105" sizes="(min-width: 768px) 50vw, 100vw" /></SmartLink>
+          <div className="flex flex-col justify-center gap-4 p-6 sm:p-10">
+            <p className="text-3xl font-semibold leading-tight" style={{ fontFamily: "var(--font-title, inherit)" }}>{first.title}</p>
+            {first.summary && <p className="text-lg opacity-80">{first.summary}</p>}
+            <p className="text-2xl font-semibold tabular-nums">{money(first.price_cents, lang)}</p>
+            <div className="flex flex-wrap gap-3"><AddToCartButton product={first} /><SmartLink to={link(first)} className="inline-flex min-h-11 items-center px-2 font-medium underline-offset-4 hover:underline">{t("more")}</SmartLink></div>
+          </div>
+        </div>
+        {rest.length > 0 && <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{rest.map((p) => tile(p))}</div>}
+      </div>
+    );
+  }
+  if (b.layout === "list")
+    return (
+      <div className="mx-auto max-w-4xl">
+        <Head b={b} />
+        <ul className="space-y-3">
+          {list.map((p) => (
+            <li key={p.id} className={cx("flex items-center gap-4 rounded-3xl p-3 sm:gap-6 sm:p-4", card(dark))}>
+              <SmartLink to={link(p)} className="shrink-0"><Img src={p.image_url} className="size-20 rounded-2xl sm:size-28" sizes="112px" /></SmartLink>
+              <div className="min-w-0 flex-1 space-y-1">
+                <SmartLink to={link(p)} className="block font-semibold hover:underline">{p.title}</SmartLink>
+                {p.summary && <p className="line-clamp-2 text-sm opacity-75">{p.summary}</p>}
+                <div className="flex flex-wrap items-center gap-3 pt-1 sm:hidden"><span className="font-semibold tabular-nums">{money(p.price_cents, lang)}</span><AddToCartButton product={p} size="sm" /></div>
+              </div>
+              <div className="hidden shrink-0 items-center gap-4 sm:flex"><span className="font-semibold tabular-nums">{money(p.price_cents, lang)}</span><AddToCartButton product={p} size="sm" /></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  if (b.layout === "books")
+    return (
+      <div>
+        <Head b={b} center={b.align === "center"} />
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+          {list.map((p) => (
+            <div key={p.id} className="flex flex-col items-center gap-3 text-center">
+              <SmartLink to={link(p)} className="group block w-full max-w-[12rem] [perspective:900px]">
+                <span className="relative block overflow-hidden rounded-r-xl rounded-l-sm shadow-[6px_10px_24px_-6px_rgba(0,0,0,.45)] transition duration-500 [transform:rotateY(-14deg)] group-hover:[transform:rotateY(0deg)]">
+                  <Img src={p.image_url} className="aspect-[2/3] w-full" sizes="200px" />
+                  <span className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/35 to-transparent" />
+                </span>
+              </SmartLink>
+              <p className="font-semibold leading-snug">{p.title}</p>
+              <p className="text-sm opacity-75 tabular-nums">{money(p.price_cents, lang)}</p>
+              <AddToCartButton product={p} size="sm" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  if (b.layout === "plain")
+    return (
+      <div>
+        <Head b={b} center={b.align === "center"} />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((p) => (
+            <div key={p.id} className={cx("flex flex-col gap-3 rounded-3xl p-6", card(dark))}>
+              <SmartLink to={link(p)} className="text-lg font-semibold hover:underline">{p.title}</SmartLink>
+              {p.summary && <p className="text-sm opacity-75">{p.summary}</p>}
+              <p className="mt-auto pt-2 text-3xl font-semibold tabular-nums" style={{ fontFamily: "var(--font-title, inherit)" }}>{money(p.price_cents, lang)}</p>
+              <AddToCartButton product={p} size="sm" className="w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   if (b.layout === "carousel") return <div><Head b={b} /><div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4">{list.map((p) => tile(p, "w-64 shrink-0 snap-start"))}</div></div>;
   return <div><Head b={b} center={b.align === "center"} /><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{list.map((p) => tile(p))}</div><div className="mt-8 text-center"><Btn b={b} dark={dark} /></div></div>;
 }
@@ -1687,8 +1982,83 @@ function ContactBlock({ b, dark }: { b: Block; dark: boolean }) {
         <button type="submit" disabled={state === "busy"} className={cx(btnCls(dark), "w-full sm:w-auto disabled:opacity-60")}>{t("sendMsg")}</button>
       </form>
     );
+  if (["map", "hours", "choices", "bubble"].includes(b.layout)) return <ContactMore b={b} dark={dark} form={form} />;
   if (b.layout === "simple") return <div className="mx-auto max-w-2xl"><Head b={b} center />{form}</div>;
   return <ContactSplit b={b} form={form} />;
+}
+/** The other contact layouts: with the map, with the hours, three ways to reach, or a warm message bubble. */
+function ContactMore({ b, dark, form }: { b: Block; dark: boolean; form: ReactNode }) {
+  const t = useW();
+  const c = useContactInfo();
+  const lines = (
+    <ul className="space-y-3">
+      {c.phone && <li><a href={c.phoneHref} className="flex items-center gap-3 font-medium underline-offset-4 hover:underline"><Ico n="phone" className="size-5 text-[var(--brand)] [[data-dark]_&]:text-white" />{c.phone}</a></li>}
+      {c.email && <li><a href={c.emailHref} className="flex items-center gap-3 break-all font-medium underline-offset-4 hover:underline"><Ico n="mail" className="size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" />{c.email}</a></li>}
+      {c.address && <li className="flex items-start gap-3 opacity-85"><Ico n="pin" className="mt-0.5 size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" />{c.address}</li>}
+    </ul>
+  );
+  if (b.layout === "map")
+    return (
+      <div className="space-y-8">
+        <Head b={b} />
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+          <div>{form}</div>
+          <div className="space-y-4">
+            {c.address ? <div className="overflow-hidden rounded-3xl"><MapBlock b={{ ...b, type: "map", layout: "full", url: c.address, title: "", text: "", note: "" }} dark={dark} /></div> : lines}
+            {c.address && (c.phone || c.email) && <p className="flex flex-wrap gap-x-6 gap-y-2">{c.phone && <a href={c.phoneHref} className="inline-flex items-center gap-2 font-medium hover:underline"><Ico n="phone" className="size-4 text-[var(--brand)] [[data-dark]_&]:text-white" />{c.phone}</a>}{c.email && <a href={c.emailHref} className="inline-flex items-center gap-2 break-all font-medium hover:underline"><Ico n="mail" className="size-4 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" />{c.email}</a>}</p>}
+          </div>
+        </div>
+      </div>
+    );
+  if (b.layout === "hours")
+    return (
+      <div className="grid gap-10 md:grid-cols-5">
+        <div className="space-y-6 md:col-span-2">
+          {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
+          {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+          {lines}
+          {b.note && <div className={cx("flex gap-3 rounded-3xl p-5", card(dark))}><Ico n="clock" className="mt-0.5 size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" /><p className="whitespace-pre-line leading-relaxed">{b.note}</p></div>}
+        </div>
+        <div className="md:col-span-3">{form}</div>
+      </div>
+    );
+  if (b.layout === "choices") {
+    const ways = [
+      c.phone && { href: c.phoneHref, icon: "phone" as const, label: t("call"), value: c.phone },
+      c.email && { href: c.emailHref, icon: "mail" as const, label: t("write"), value: c.email },
+      c.address && { href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(c.address)}`, icon: "pin" as const, label: t("visit"), value: c.address },
+    ].filter(Boolean) as { href: string; icon: keyof typeof ICONS; label: string; value: string }[];
+    return (
+      <div className="space-y-8">
+        <Head b={b} center />
+        {ways.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {ways.map((w) => (
+              <a key={w.icon} href={w.href} target={w.icon === "pin" ? "_blank" : undefined} rel="noopener" className={cx("group flex flex-col items-center gap-3 rounded-3xl p-6 text-center transition hover:-translate-y-1", card(dark))}>
+                <span className="grid size-14 place-items-center rounded-full bg-[var(--brand)]/10 text-[var(--brand)] transition group-hover:scale-110 [[data-dark]_&]:bg-white/15 [[data-dark]_&]:text-white"><Ico n={w.icon} className="size-6" /></span>
+                <span className="text-lg font-semibold">{w.label}</span>
+                <span className="break-all text-sm opacity-75">{w.value}</span>
+              </a>
+            ))}
+          </div>
+        )}
+        <div className="mx-auto max-w-2xl">{form}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="relative rounded-[2.5rem] bg-[var(--brand)]/10 p-6 sm:p-10 [[data-dark]_&]:bg-white/10">
+        <span className="absolute -bottom-3 left-12 size-8 rotate-45 rounded-sm bg-[var(--brand)]/10 [[data-dark]_&]:bg-white/10" aria-hidden="true" />
+        <div className="mb-6 space-y-2 text-center">
+          {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
+          {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+        </div>
+        {form}
+      </div>
+      {(c.phone || c.email) && <p className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm opacity-80">{c.phone && <a href={c.phoneHref} className="inline-flex items-center gap-2 hover:underline"><Ico n="phone" className="size-4" />{c.phone}</a>}{c.email && <a href={c.emailHref} className="inline-flex items-center gap-2 hover:underline"><Ico n="mail" className="size-4" />{c.email}</a>}</p>}
+    </div>
+  );
 }
 function ContactSplit({ b, form }: { b: Block; form: ReactNode }) {
   const c = useContactInfo();
@@ -1698,9 +2068,9 @@ function ContactSplit({ b, form }: { b: Block; form: ReactNode }) {
         {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
         {b.text && <p className="text-lg opacity-80">{b.text}</p>}
         <ul className="space-y-2">
-          {c.phone && <li><a href={c.phoneHref} className="font-medium underline-offset-4 hover:underline">☎ {c.phone}</a></li>}
-          {c.email && <li><a href={c.emailHref} className="font-medium underline-offset-4 hover:underline">✉ {c.email}</a></li>}
-          {c.address && <li className="opacity-80">⌂ {c.address}</li>}
+          {c.phone && <li><a href={c.phoneHref} className="font-medium underline-offset-4 hover:underline"><Ico n="phone" className="mr-2 inline size-4 align-[-2px]" />{c.phone}</a></li>}
+          {c.email && <li><a href={c.emailHref} className="font-medium underline-offset-4 hover:underline"><Ico n="mail" className="mr-2 inline size-4 align-[-2px]" />{c.email}</a></li>}
+          {c.address && <li className="opacity-80"><Ico n="pin" className="mr-2 inline size-4 align-[-2px]" />{c.address}</li>}
         </ul>
       </div>
       <div className="md:col-span-3">{form}</div>
@@ -2155,6 +2525,12 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
               ))}
               {main && <button type="button" className={chip(false)} onClick={() => setItems([...items, {}])}>+ {t("addItem")}</button>}
             </div>
+          )}
+          {b.type === "contact" && ["hours", "split"].includes(b.layout) && (
+            <Label text={t("hoursText")}><textarea className={field + " min-h-20"} value={tx("note")} onChange={(e) => setTx("note", e.target.value)} /></Label>
+          )}
+          {b.type === "text" && b.layout === "portrait" && (
+            <Label text={t("signature")}><input className={field} placeholder="Anne" value={tx("note")} onChange={(e) => setTx("note", e.target.value)} /></Label>
           )}
           {b.type === "map" && main && (
             <Label text={t("address")}><input className={field} autoComplete="street-address" value={b.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></Label>
