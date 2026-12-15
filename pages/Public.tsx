@@ -59,7 +59,7 @@ function Header({ titleKey, introKey }: { titleKey: string; introKey: string }) 
   return <div className="py-10 sm:py-14 space-y-3"><Editable settingKey={titleKey} as={H1} className={h1} /><Editable settingKey={introKey} as="p" className={lead} /></div>;
 }
 function Grid({ items }: { items: any[] }) {
-  return <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{items.map((o) => <OfferCard key={o.id} o={o} />)}</div>;
+  return <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{items.map((o) => <div key={o.id} className="min-w-0"><OfferCard o={o} /></div>)}</div>;
 }
 function Loading() { return <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72" />)}</div>; }
 
@@ -108,7 +108,7 @@ export function HomePage() {
           <Editable settingKey="home.benefits.title" as="h2" className={h2} />
           <EditableList settingKey="home.benefits" render={(items) => (
             <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {items.map((b) => <li key={b} className="rounded-2xl bg-[var(--brand-accent)]/35 text-neutral-900 dark:text-neutral-100 px-4 py-3 text-[15px] flex items-center gap-2"><Leaf className="h-4 w-4 text-[var(--brand)] shrink-0" /><span className="min-w-0">{b}</span></li>)}
+              {items.map((b) => <li key={b} className="min-w-0 rounded-2xl bg-[var(--brand-accent)]/35 text-neutral-900 dark:text-neutral-100 px-4 py-3 text-[15px] flex items-center gap-2"><Leaf className="h-4 w-4 text-[var(--brand)] shrink-0" /><span className="min-w-0">{b}</span></li>)}
             </ul>
           )} />
           <p className="flex items-start gap-2 text-neutral-700 dark:text-neutral-300"><Sparkles className="h-5 w-5 text-[var(--brand)] shrink-0 mt-0.5" /><Editable settingKey="home.distance" /></p>
@@ -130,7 +130,7 @@ export function HomePage() {
 
         <section className="space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3"><Editable settingKey="home.agendaTitle" as="h2" className={h2} /><Link to="/agenda" className="text-[var(--brand)] font-medium inline-flex items-center gap-1">{t("home.allDates")}<ArrowRight className="h-4 w-4" /></Link></div>
-          {sessions.loading ? <Skeleton className="h-32" /> : <div className="grid grid-cols-1 gap-4">{sessions.data.slice(0, 3).map((s) => <SessionCard key={s.id} s={s} />)}</div>}
+          {sessions.loading ? <Skeleton className="h-32" /> : <div className="grid grid-cols-1 gap-4">{sessions.data.slice(0, 3).map((s) => <div key={s.id} className="min-w-0"><SessionCard s={s} /></div>)}</div>}
         </section>
 
         {isConfigured && <section className="space-y-6"><Editable settingKey="home.reviewsTitle" as="h2" className={h2} /><Reviews supabase={supabase} title="" /></section>}
@@ -139,7 +139,7 @@ export function HomePage() {
           <Editable settingKey="home.faqTitle" as="h2" className={h2} />
           <div className="grid grid-cols-1 gap-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <details key={i} className="group rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5">
+              <details key={i} className="group min-w-0 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5">
                 <summary className="cursor-pointer list-none font-semibold text-neutral-900 dark:text-neutral-100 flex justify-between gap-4"><Editable settingKey={`faq.${i}.q`} as="h3" /><span className="text-[var(--brand)] group-open:rotate-45 transition-transform">+</span></summary>
                 <Editable settingKey={`faq.${i}.a`} as="p" className="mt-3 text-neutral-700 dark:text-neutral-300 leading-relaxed" />
               </details>
@@ -153,7 +153,7 @@ export function HomePage() {
             <Editable settingKey="home.zone" as="p" className="text-neutral-700 dark:text-neutral-300 leading-relaxed" />
             <ButtonLink to={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr + ", Belgique")} variant="outline" target="_blank" rel="noopener noreferrer"><MapPin className="h-4 w-4" />{t("home.route")}</ButtonLink>
           </div>
-          <Card className="p-6 space-y-2 text-neutral-800 dark:text-neutral-200">
+          <Card className="min-w-0 p-6 space-y-2 text-neutral-800 dark:text-neutral-200">
             <p className="font-semibold">{app.get("biz.name") || brand.name}</p>
             <p>{addr}, {app.get("biz.country")}</p>
             <p><a className="text-[var(--brand)]" href={phoneHref(app.get("biz.phone"))}>{app.get("biz.phone")}</a></p>
@@ -267,7 +267,7 @@ export function OfferDetailPage() {
         {dated && (
           <section className="space-y-4">
             <h2 className={h2}>{t("offer.nextDates")}</h2>
-            {next.length ? next.map((s) => <SessionCard key={s.id} s={s} />) : <Card className="p-5 space-y-3"><p className="text-neutral-700 dark:text-neutral-300">{t("offer.noDates")}</p><OfferWaitlist offeringId={o.id} /></Card>}
+            {next.length ? next.map((s) => <div key={s.id} className="min-w-0"><SessionCard s={s} /></div>) : <Card className="p-5 space-y-3"><p className="text-neutral-700 dark:text-neutral-300">{t("offer.noDates")}</p><OfferWaitlist offeringId={o.id} /></Card>}
           </section>
         )}
         <ShareButtons title={o.title} />
@@ -306,7 +306,7 @@ export function AgendaPage() {
       items={[
         { id: "head", label: "Titre et introduction", fixed: true, node: <Container><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <Header titleKey="agenda.title" introKey="agenda.intro" /></Container> },
-        { id: "list", label: "Prochaines dates", block: { type: "dates", layout: "list", limit: 60 }, node: <Container>{s.loading ? <Skeleton className="h-40" /> : s.data.length ? <div className="grid grid-cols-1 gap-4">{s.data.map((x) => <SessionCard key={x.id} s={x} />)}</div> : <EmptyState title={t("offer.noDates")} action={<ButtonLink to="/formations">{t("nav.trainings")}</ButtonLink>} />}</Container> },
+        { id: "list", label: "Prochaines dates", block: { type: "dates", layout: "list", limit: 60 }, node: <Container>{s.loading ? <Skeleton className="h-40" /> : s.data.length ? <div className="grid grid-cols-1 gap-4">{s.data.map((x) => <div key={x.id} className="min-w-0"><SessionCard s={x} /></div>)}</div> : <EmptyState title={t("offer.noDates")} action={<ButtonLink to="/formations">{t("nav.trainings")}</ButtonLink>} />}</Container> },
       ]}
     />
   );
@@ -328,7 +328,7 @@ export function BlogPage() {
         { id: "list", label: "Liste des articles", block: { type: "posts", layout: "cards", limit: 60 }, node: <Container><div className="mb-6"><Tabs value={cat} onChange={setCat} tabs={["all", "soins", "numerologie", "reiki", "meditation"].map((c) => ({ id: c, label: t("cat." + c) }))} /></div>
       {q.loading ? <Loading /> : list.length ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">{list.map((p) => (
-          <Link key={p.id} to={`/blog/${p.slug}`} className="group"><Card className="overflow-hidden h-full transition-all group-hover:shadow-xl">
+          <Link key={p.id} to={`/blog/${p.slug}`} className="group min-w-0"><Card className="min-w-0 overflow-hidden h-full transition-all group-hover:shadow-xl">
             {p.cover_url && <img src={p.cover_url} alt={p.title} loading="lazy" width={600} height={400} className="w-full aspect-[3/2] object-cover" />}
             <div className="p-5 space-y-2"><Badge tone="brand">{t("cat." + p.category)}</Badge><h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{p.title}</h2><p className="text-sm text-neutral-600 dark:text-neutral-400">{p.excerpt}</p><p className="text-xs text-neutral-500">{fmtDate(p.published_at, lang, { day: "numeric", month: "long", year: "numeric" })}</p></div>
           </Card></Link>
@@ -360,7 +360,7 @@ export function PostPage() {
       {p.cover_url && <img src={p.cover_url} alt={p.title} width={1200} height={800} className="w-full rounded-[2rem]" />}
       <Paragraphs text={p.body} className="text-neutral-800 dark:text-neutral-200 leading-relaxed text-[17px]" />
       <ShareButtons title={p.title} />
-      {rel && <section className="space-y-3"><h2 className={h2}>{t("blog.related")}</h2><div className="max-w-sm"><OfferCard o={rel} /></div></section>}
+      {rel && <section className="space-y-3"><h2 className={h2}>{t("blog.related")}</h2><div className="max-w-sm min-w-0"><OfferCard o={rel} /></div></section>}
     </Container>
   );
 }
@@ -386,8 +386,8 @@ export function TestimonialsPage() {
       k="testimonials.sections"
       items={[
         { id: "head", label: "Titre et introduction", fixed: true, node: <Container><Header titleKey="testimonials.title" introKey="testimonials.intro" /></Container> },
-        { id: "list", label: "Avis publiés", block: { type: "reviews", layout: "cards", limit: 30 }, node: <Container><div className="grid gap-4">{q.loading ? <Skeleton className="h-40" /> : q.data.length ? q.data.map((x) => (
-            <Card key={x.id} className="p-6 space-y-3"><Quote className="h-6 w-6 text-[var(--brand)]" /><p className="text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line">{x.content}</p><p className="font-medium text-[var(--brand)]">{x.author_name}</p></Card>
+        { id: "list", label: "Avis publiés", block: { type: "reviews", layout: "cards", limit: 30 }, node: <Container><div className="grid grid-cols-1 gap-4">{q.loading ? <Skeleton className="h-40" /> : q.data.length ? q.data.map((x) => (
+            <Card key={x.id} className="min-w-0 p-6 space-y-3"><Quote className="h-6 w-6 text-[var(--brand)]" /><p className="text-neutral-800 dark:text-neutral-200 leading-relaxed whitespace-pre-line">{x.content}</p><p className="font-medium text-[var(--brand)]">{x.author_name}</p></Card>
           )) : <EmptyState icon={<Heart />} title={t("tes.empty")} />}</div></Container> },
         { id: "form", label: "Formulaire « Laisser un avis »", node: <Container className="max-w-2xl"><Card className="p-6 space-y-4 self-start">
           <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">{t("tes.form")}</h2>
@@ -448,8 +448,8 @@ export function ContactPage() {
       items={[
         { id: "head", label: "Titre et introduction", fixed: true, node: <Container><Header titleKey="contact.title" introKey="contact.intro" /></Container> },
         { id: "main", label: "Coordonnées et formulaire", block: { type: "contact", layout: "split" }, node: <Container><div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          <Card className="p-6 space-y-3 text-neutral-800 dark:text-neutral-200">
+        <div className="lg:col-span-2 space-y-4 min-w-0">
+          <Card className="min-w-0 p-6 space-y-3 text-neutral-800 dark:text-neutral-200">
             <p className="font-semibold">{app.get("biz.practitioner")}</p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">{app.get("biz.titles")}</p>
             <p className="flex gap-2"><MapPin className="h-5 w-5 text-[var(--brand)] shrink-0" />{app.get("biz.address")}, {app.get("biz.postal")} {app.get("biz.city")}, {app.get("biz.country")}</p>
@@ -460,7 +460,7 @@ export function ContactPage() {
           </Card>
           <ButtonLink to={phoneHref(app.get("biz.phone"))} size="lg" className="w-full"><Phone className="h-5 w-5" />{t("nav.call")}</ButtonLink>
         </div>
-        <Card className="lg:col-span-3 p-6 space-y-4">
+        <Card className="min-w-0 lg:col-span-3 p-6 space-y-4">
           <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">{t("contact.write")}</h2>
           {done ? <p className="text-lime-800 dark:text-lime-300">{t("contact.ok")}</p> : <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

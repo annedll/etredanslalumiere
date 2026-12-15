@@ -1,5 +1,22 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/soins-energetiques",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/temoignages",
+      "destination": "/avis",
+      "permanent": true
+    },
+    {
+      "source": "/reserver",
+      "destination": "/rendez-vous",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",
