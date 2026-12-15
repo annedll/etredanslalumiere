@@ -1,8 +1,8 @@
 // Injected by Usin (shop block: products, cart, one payment for several items, orders, management). Do not edit.
 // Its tables (usin_products, usin_orders) are installed by Usin. Prices always come from the database.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
+import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Play, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
 import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
@@ -22,7 +22,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Plus assez de stock pour : {x}", unavailable: "Un article n'est plus disponible : il a été retiré du panier.", soldOut: "Épuisé", left: "Plus que {n}",
     thanks: "Merci pour votre commande !", thanksText: "Un email de confirmation vous a été envoyé.", waiting: "Paiement en cours de confirmation…",
     unpaid: "Cette commande n'est pas encore payée.", payRest: "Payer {x}", notFound: "Commande introuvable", orderN: "Commande n° {n}",
-    download: "Télécharger", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
+    download: "Télécharger", track: "Piste {n} sur {of}", resumed: "reprise à {at}", next: "Suivant", about: "Introduction", tracks1: "1 piste", tracksN: "{n} pistes", libEmpty: "Les vidéos et sons que vous achetez apparaîtront ici, prêts à être lus.", containsAudio1: "1 enregistrement audio", containsAudioN: "{n} enregistrements audio", containsVideo1: "1 vidéo", containsVideoN: "{n} vidéos", containsMixed: "{n} vidéos et sons", afterBuy: "Accessible juste après l'achat, dans « Ma bibliothèque » de votre compte.", extract: "Extrait", locked: "Après achat", library: "Ma bibliothèque", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
     s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_done: "Terminée", s_cancelled: "Annulée",
     waiver: "J'accepte que le téléchargement soit disponible tout de suite et je renonce ainsi à mon droit de rétractation pour ce contenu numérique.", waiverNeeded: "Cochez la case pour pouvoir télécharger tout de suite.",
     all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique",
@@ -36,7 +36,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Not enough stock for: {x}", unavailable: "An item is no longer available: it was removed from the cart.", soldOut: "Sold out", left: "Only {n} left",
     thanks: "Thank you for your order!", thanksText: "A confirmation email has been sent to you.", waiting: "Confirming the payment…",
     unpaid: "This order is not paid yet.", payRest: "Pay {x}", notFound: "Order not found", orderN: "Order #{n}",
-    download: "Download", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
+    download: "Download", track: "Track {n} of {of}", resumed: "resumed at {at}", next: "Next", about: "Introduction", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "The videos and sounds you buy will appear here, ready to play.", containsAudio1: "1 audio recording", containsAudioN: "{n} audio recordings", containsVideo1: "1 video", containsVideoN: "{n} videos", containsMixed: "{n} videos and sounds", afterBuy: "Available right after purchase, in « My library » in your account.", extract: "Preview", locked: "After purchase", library: "My library", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
     s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_done: "Completed", s_cancelled: "Cancelled",
     waiver: "I agree that the download is available right away and I therefore give up my right of withdrawal for this digital content.", waiverNeeded: "Tick the box to download right away.",
     all: "All", noProducts: "No products yet.", back: "Back to the shop",
@@ -50,7 +50,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Niet genoeg voorraad voor: {x}", unavailable: "Een artikel is niet meer beschikbaar: het werd uit de winkelmand gehaald.", soldOut: "Uitverkocht", left: "Nog {n} over",
     thanks: "Bedankt voor uw bestelling!", thanksText: "U ontving een bevestiging per e-mail.", waiting: "Betaling wordt bevestigd…",
     unpaid: "Deze bestelling is nog niet betaald.", payRest: "{x} betalen", notFound: "Bestelling niet gevonden", orderN: "Bestelling nr. {n}",
-    download: "Downloaden", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
+    download: "Downloaden", track: "Track {n} van {of}", resumed: "hervat op {at}", next: "Volgende", about: "Inleiding", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "De video's en geluiden die u koopt verschijnen hier, klaar om af te spelen.", containsAudio1: "1 audio-opname", containsAudioN: "{n} audio-opnames", containsVideo1: "1 video", containsVideoN: "{n} video's", containsMixed: "{n} video's en geluiden", afterBuy: "Direct na aankoop beschikbaar, in « Mijn bibliotheek » van uw account.", extract: "Fragment", locked: "Na aankoop", library: "Mijn bibliotheek", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
     s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_done: "Afgerond", s_cancelled: "Geannuleerd",
     waiver: "Ik ga ermee akkoord dat de download meteen beschikbaar is en zie daarmee af van mijn herroepingsrecht voor deze digitale inhoud.", waiverNeeded: "Vink het vakje aan om meteen te downloaden.",
     all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel",
@@ -304,6 +304,7 @@ export function ProductPage({ slug: given, base = "/boutique", cartPath = "/pani
           <AddToCartButton product={p} qty={qty} cartPath={cartPath} size="lg" />
         </div>
         {p.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{p.body}</div>}
+        {p.kind === "digital" && <ProductMedia id={p.id} />}
       </div>
     </div>
   );
@@ -544,167 +545,495 @@ function DownloadButton({ order, product }: { order: string; product: string }) 
   );
 }
 
-type Media = { title: string; kind: "video" | "audio"; url: string };
-/**
- * A video or a sound bought: the browser's own player (full screen, speed, picture-in-picture), AirPlay on Apple
- * devices and Chromecast / screens on Android and Chrome (Remote Playback), lock-screen controls (Media Session).
- * Links last 4 hours: an expired one is asked again without losing the position.
- */
-function MediaPlayer({ m, cover, refresh }: { m: Media; cover?: string; refresh: () => Promise<void> }) {
-  const t = useT();
-  const [el, setEl] = useState<HTMLMediaElement | null>(null);
-  const [cast, setCast] = useState(false);
+type Track = { title: string; kind: "video" | "audio"; url: string; duration: number | null; text: string; images: string[] };
+type Content = { body: string; images: string[]; media: Track[] };
+type Summary = { title: string; kind: "video" | "audio"; duration: number | null; preview: boolean };
+
+/** 754 s → « 12:34 », 4 800 s → « 1:20:00 ». */
+const clock = (s: number | null | undefined) => {
+  if (!s || !isFinite(s)) return "";
+  const t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+/** A total for people: « 1 h 20 », « 45 min ». */
+const total = (s: number) => {
+  const m = Math.round(s / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}` : `${Math.max(1, m)} min`;
+};
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+const contentApi = async (path: string, body: object) => {
+  const res = await fetch(notifyBase + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  return res?.ok ? res.json() : null;
+};
+
+/** AirPlay (Safari) and Chromecast / screens (Remote Playback, Chrome and Android): the button only shows when a screen is there. */
+function useCast(el: HTMLMediaElement | null) {
+  const [on, setOn] = useState(false);
   useEffect(() => {
     if (!el) return;
-    const r = (el as HTMLMediaElement & { remote?: { watchAvailability: (cb: (a: boolean) => void) => Promise<number>; cancelWatchAvailability: (id?: number) => Promise<void> } }).remote;
+    type Remote = { watchAvailability: (cb: (a: boolean) => void) => Promise<number>; cancelWatchAvailability: (id?: number) => Promise<void> };
+    const r = (el as HTMLMediaElement & { remote?: Remote }).remote;
     let id: number | undefined;
-    r?.watchAvailability((a) => setCast(a)).then((x) => (id = x)).catch(() => setCast(false));
-    const apple = (e: Event) => setCast((e as Event & { availability?: string }).availability === "available");
+    r?.watchAvailability((a) => setOn(a)).then((x) => (id = x)).catch(() => setOn(false));
+    const apple = (e: Event) => setOn((e as Event & { availability?: string }).availability === "available");
     el.addEventListener("webkitplaybacktargetavailabilitychanged", apple);
     return () => { r?.cancelWatchAvailability(id).catch(() => {}); el.removeEventListener("webkitplaybacktargetavailabilitychanged", apple); };
   }, [el]);
-  const onPlay = () => {
-    if (!("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: m.title, artwork: cover ? [{ src: cover }] : [] });
-  };
-  const onError = async () => {
-    if (!el) return;
-    const at = el.currentTime;
-    toast(t("expired"));
-    await refresh();
-    el.currentTime = at;
-  };
   const pick = () => {
     const x = el as (HTMLMediaElement & { remote?: { prompt: () => Promise<void> }; webkitShowPlaybackTargetPicker?: () => void }) | null;
     if (x?.webkitShowPlaybackTargetPicker) x.webkitShowPlaybackTargetPicker();
     else x?.remote?.prompt().catch(() => {});
   };
-  const common = { ref: setEl, src: m.url, controls: true, preload: "metadata", controlsList: "nodownload", onPlay, onError, onContextMenu: (e: React.MouseEvent) => e.preventDefault(), "x-webkit-airplay": "allow" } as const;
+  return { on, pick };
+}
+
+/** Images that go with a track or the whole content: tap to see them full size. */
+function Gallery({ urls }: { urls: string[] }) {
+  if (!urls.length) return null;
   return (
-    <figure className="space-y-2">
-      <figcaption className="flex items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 font-medium">{m.kind === "audio" ? <Music className="size-4 shrink-0 text-[var(--brand)]" /> : <Film className="size-4 shrink-0 text-[var(--brand)]" />}<span className="truncate">{m.title}</span></span>
-        {cast && <Button size="sm" variant="ghost" onClick={pick} aria-label={t("cast")}><Cast className="size-4" /><span className="hidden sm:inline">{t("cast")}</span></Button>}
-      </figcaption>
-      {m.kind === "audio"
-        ? <audio {...common} className="w-full" />
-        : <video {...common} playsInline poster={cover} className="aspect-video w-full rounded-2xl bg-black" />}
-    </figure>
+    <div className={cn("grid gap-3", urls.length > 1 && "grid-cols-2 sm:grid-cols-3")}>
+      {urls.map((u, i) => (
+        <a key={i} href={u} target="_blank" rel="noopener" className="block overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-800">
+          <img src={u} alt="" loading="lazy" className={cn("w-full object-cover transition hover:scale-[1.02]", urls.length > 1 && "aspect-square")} onContextMenu={(e) => e.preventDefault()} />
+        </a>
+      ))}
+    </div>
   );
 }
 
-/** What a paid product gives access to (text, images, videos, sounds): checked by Usin against the paid order. */
+/**
+ * The player of the content bought: the tracks in order (the next one starts by itself), each with its own text and
+ * images; it picks up where the person stopped (per track, on this device), shows what is finished, and works with
+ * AirPlay, Chromecast, picture-in-picture, full screen and the lock-screen controls.
+ */
+function Playlist({ product, title, cover, c, reload }: { product: string; title: string; cover?: string | null; c: Content; reload: () => Promise<void> }) {
+  const t = useT();
+  const n = c.media.length;
+  const doneKey = `usin:done:${product}`;
+  const [done, setDone] = useState<number[]>(() => { try { return JSON.parse(store.get(doneKey) || "[]"); } catch { return []; } });
+  const [i, setI] = useState(() => {
+    const last = Number(store.get(`usin:last:${product}`));
+    return last >= 0 && last < n ? last : 0;
+  });
+  const [el, setEl] = useState<HTMLMediaElement | null>(null);
+  const [resumed, setResumed] = useState("");
+  const auto = useRef(false);
+  const retried = useRef(0);
+  const cast = useCast(el);
+  const tr = c.media[i];
+  const posKey = `usin:pos:${product}:${i}`;
+  useEffect(() => { store.set(`usin:last:${product}`, String(i)); setResumed(""); }, [i, product]);
+  useEffect(() => {
+    if (!el || !tr || !("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: tr.title, album: title, artwork: cover ? [{ src: cover, sizes: "512x512" }] : [] });
+    navigator.mediaSession.setActionHandler("previoustrack", i > 0 ? () => { auto.current = true; setI(i - 1); } : null);
+    navigator.mediaSession.setActionHandler("nexttrack", i < n - 1 ? () => { auto.current = true; setI(i + 1); } : null);
+  }, [el, tr, i, n, title, cover]);
+  if (!tr) return <p className="text-neutral-600 dark:text-neutral-400">{c.body}</p>;
+  const finish = () => {
+    store.set(posKey, null);
+    const d = [...new Set([...done, i])];
+    setDone(d);
+    store.set(doneKey, JSON.stringify(d));
+    if (i < n - 1) { auto.current = true; setI(i + 1); }
+  };
+  const media = {
+    ref: setEl, key: tr.url, src: tr.url, controls: true, preload: "metadata", controlsList: "nodownload", "x-webkit-airplay": "allow",
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const m = e.currentTarget, at = Number(store.get(posKey));
+      if (at > 5 && (!m.duration || at < m.duration - 10)) { m.currentTime = at; setResumed(clock(at)); }
+      if (auto.current) { auto.current = false; m.play().catch(() => {}); }
+    },
+    onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const m = e.currentTarget;
+      if (Math.floor(m.currentTime) % 5 === 0) store.set(posKey, String(Math.floor(m.currentTime)));
+    },
+    onPause: (e: React.SyntheticEvent<HTMLMediaElement>) => store.set(posKey, String(Math.floor(e.currentTarget.currentTime))),
+    onEnded: finish,
+    onError: async (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const at = Math.floor(e.currentTarget.currentTime);
+      if (at) store.set(posKey, String(at));
+      // An expired link is renewed once; a file that is really missing does not loop.
+      if (Date.now() - retried.current < 60_000) return toast(t("error"), "error");
+      retried.current = Date.now();
+      toast(t("expired"));
+      auto.current = true;
+      await reload();
+    },
+  } as const;
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-x-6">
+      <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
+        {tr.kind === "audio" ? (
+          <div className="space-y-4 rounded-3xl bg-[var(--brand)]/10 p-4 sm:p-6">
+            <div className="mx-auto aspect-square w-full max-w-[11rem] overflow-hidden sm:max-w-[16rem] rounded-3xl bg-[var(--brand)]/15 shadow-lg">
+              {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <Music className="m-auto mt-[40%] size-12 text-[var(--brand)]" />}
+            </div>
+            <audio {...media} className="w-full" />
+          </div>
+        ) : <video {...media} playsInline poster={cover ?? undefined} className="aspect-video w-full rounded-3xl bg-black" />}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm text-neutral-500">{t("track", { n: i + 1, of: n })}{tr.duration ? " · " + clock(tr.duration) : ""}{resumed && " · " + t("resumed", { at: resumed })}</p>
+            <h3 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">{tr.title}</h3>
+          </div>
+          <div className="flex gap-2">
+            {cast.on && <Button size="sm" variant="secondary" onClick={cast.pick}><Cast className="size-4" /> {t("cast")}</Button>}
+            {i < n - 1 && <Button size="sm" variant="ghost" onClick={() => { auto.current = true; setI(i + 1); }}>{t("next")} →</Button>}
+          </div>
+        </div>
+      </div>
+      {n > 1 && (
+        <ol className="space-y-1 rounded-2xl border border-black/5 p-1 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-0 lg:p-0 dark:border-white/10">
+          {c.media.map((m, k) => (
+            <li key={k}>
+              <button type="button" onClick={() => { auto.current = true; setI(k); }} aria-current={k === i}
+                className={cn("flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition", k === i ? "bg-[var(--brand)]/10 text-[var(--brand)]" : "hover:bg-black/5 dark:hover:bg-white/5")}>
+                <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold", done.includes(k) ? "bg-[var(--brand)] text-white" : "bg-black/5 dark:bg-white/10")}>
+                  {done.includes(k) ? <Check className="size-4" /> : k + 1}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{m.title}</span>
+                <span className="shrink-0 text-xs tabular-nums opacity-60">{clock(m.duration)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-2">
+        {tr.text && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{tr.text}</div>}
+        <Gallery urls={tr.images} />
+        {(c.body || c.images.length > 0) && (
+          <details className="group rounded-2xl border border-black/10 p-4 dark:border-white/10">
+            <summary className="flex cursor-pointer list-none items-center justify-between font-medium">{t("about")}<Plus className="size-4 transition group-open:rotate-45" /></summary>
+            <div className="mt-3 space-y-4">
+              {c.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{c.body}</div>}
+              <Gallery urls={c.images} />
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Opens what a paid product gives access to, checked by Usin against the order. */
+function ContentDialog({ order, product, title, cover, open, onClose }: { order: string; product: string; title: string; cover?: string | null; open: boolean; onClose: () => void }) {
+  const t = useT();
+  const [c, setC] = useState<Content | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = async () => {
+    const j = await contentApi("/shop/content", { order, product });
+    if (j) setC(j); else setFailed(true);
+  };
+  useEffect(() => { if (open && !c) load(); }, [open]);
+  return (
+    <Dialog open={open} onClose={onClose} title={title} wide>
+      {c ? <Playlist product={product} title={title} cover={cover} c={c} reload={load} /> : failed ? <p className="text-neutral-600 dark:text-neutral-400">{t("error")}</p> : <Skeleton className="aspect-video w-full" />}
+    </Dialog>
+  );
+}
 function MemberContent({ order, product, title, cover }: { order: string; product: string; title: string; cover?: string | null }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [c, setC] = useState<{ body: string; images: string[]; media: Media[] } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const load = async () => {
-    setBusy(true);
-    const res = await fetch(notifyBase + "/shop/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order, product }) }).catch(() => null);
-    setBusy(false);
-    const j = res?.ok ? await res.json() : null;
-    if (!j) { toast(t("error"), "error"); return; }
-    setC(j);
-  };
   return (
     <>
-      <Button size="sm" loading={busy} onClick={async () => { if (!c) await load(); setOpen(true); }}><Lock className="size-4" /> {t("open")}</Button>
-      <Dialog open={open && !!c} onClose={() => setOpen(false)} title={title} wide>
-        {c && (
-          <div className="space-y-6">
-            {c.media.map((m, i) => <MediaPlayer key={i} m={m} cover={cover ?? undefined} refresh={load} />)}
-            {c.body && <div className="space-y-3 whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{c.body}</div>}
-            {c.images.length > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{c.images.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className="w-full rounded-2xl" onContextMenu={(e) => e.preventDefault()} />)}</div>}
-          </div>
-        )}
-      </Dialog>
+      <Button size="sm" onClick={() => setOpen(true)}><Play className="size-4" /> {t("open")}</Button>
+      <ContentDialog order={order} product={product} title={title} cover={cover} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
 
-type Extras = { body: string; images: string[]; media: { title: string; kind: "video" | "audio"; path: string }[] };
-/** The manager sets what buyers get after paying: videos or sounds, a text and images, all in the private storage. */
-export function ProductExtrasButton({ row }: { row: { id: string; kind?: string } }) {
+/** « Ma bibliothèque »: every video and sound the signed-in customer bought, ready to play, where they stopped. */
+export function MyLibrary() {
+  const t = useT();
+  const { supabase, user } = useContent();
+  const [open, setOpen] = useState<string | null>(null);
+  const { data, loading } = useData<{ order_id: string; product_id: string; title: string; image_url: string | null; count: number; duration: number }[]>(user ? "shop:library:" + user.id : null, async () => {
+    const res = await supabase!.rpc("usin_my_library");
+    return { data: res.data ?? [], error: null };
+  });
+  if (loading) return <Skeleton className="h-40" />;
+  if (!data?.length) return <EmptyState title={t("libEmpty")} icon={<Play className="size-8" />} />;
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {data.map((x) => (
+        <div key={x.product_id}>
+          <button type="button" onClick={() => setOpen(x.product_id)} className="group block w-full text-left">
+            <Card className="overflow-hidden transition group-hover:shadow-lg">
+              <div className="relative aspect-video bg-[var(--brand)]/10">
+                {x.image_url && <img src={x.image_url} alt="" loading="lazy" className="size-full object-cover" />}
+                <span className="absolute inset-0 grid place-items-center"><span className="grid size-14 place-items-center rounded-full bg-white/90 text-[var(--brand)] shadow-lg transition group-hover:scale-110"><Play className="ml-0.5 size-6" /></span></span>
+              </div>
+              <div className="space-y-1 p-4">
+                <p className="font-semibold">{x.title}</p>
+                <p className="text-sm text-neutral-600 dark:text-neutral-400">{t(x.count > 1 ? "tracksN" : "tracks1", { n: x.count })}{x.duration ? " · " + total(x.duration) : ""}</p>
+              </div>
+            </Card>
+          </button>
+          <ContentDialog order={x.order_id} product={x.product_id} title={x.title} cover={x.image_url} open={open === x.product_id} onClose={() => setOpen(null)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** On a product's page: what it contains (titles, durations) and the free extracts, playable right there. */
+function ProductMedia({ id }: { id: string }) {
+  const t = useT();
+  const { supabase } = useContent();
+  const [playing, setPlaying] = useState<{ k: number; url: string } | null>(null);
+  const [busy, setBusy] = useState(-1);
+  const { data } = useData<Summary[]>(supabase ? "shop:media:" + id : null, async () => {
+    const res = await supabase!.rpc("usin_product_media", { p_id: id });
+    return { data: (res.data as Summary[]) ?? [], error: null };
+  });
+  if (!data?.length) return null;
+  const sum = data.reduce((a, m) => a + (m.duration ?? 0), 0);
+  const kinds = new Set(data.map((m) => m.kind));
+  return (
+    <Card className="space-y-3 p-5">
+      <div>
+        <p className="font-semibold">{t(kinds.size > 1 ? "containsMixed" : (kinds.has("audio") ? "containsAudio" : "containsVideo") + (data.length > 1 ? "N" : "1"), { n: data.length })}{sum ? " · " + total(sum) : ""}</p>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("afterBuy")}</p>
+      </div>
+      <ol className="divide-y divide-black/5 dark:divide-white/10">
+        {data.map((m, k) => (
+          <li key={k} className="space-y-2 py-2.5">
+            <div className="flex items-center gap-3">
+              {m.kind === "audio" ? <Music className="size-4 shrink-0 text-[var(--brand)]" /> : <Film className="size-4 shrink-0 text-[var(--brand)]" />}
+              <span className="min-w-0 flex-1 leading-snug">{m.title}</span>
+              {m.preview ? (
+                <Button size="sm" variant="secondary" loading={busy === k} onClick={async () => {
+                  if (playing?.k === k) return setPlaying(null);
+                  setBusy(k);
+                  const j = await contentApi("/shop/preview", { product: id, index: k });
+                  setBusy(-1);
+                  if (j?.url) setPlaying({ k, url: j.url }); else toast(t("error"), "error");
+                }}><Play className="size-4" /> {t("extract")}</Button>
+              ) : <Lock className="size-4 shrink-0 opacity-40" aria-label={t("locked")} />}
+              <span className="w-14 shrink-0 text-right text-sm tabular-nums opacity-60">{clock(m.duration)}</span>
+            </div>
+            {playing?.k === k && (m.kind === "audio"
+              ? <audio src={playing.url} controls autoPlay controlsList="nodownload" className="w-full" />
+              : <video src={playing.url} controls autoPlay playsInline controlsList="nodownload" className="aspect-video w-full rounded-2xl bg-black" />)}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+type ExtraMedia = { title: string; kind: "video" | "audio"; path: string; duration?: number; preview?: boolean; text?: string; images?: string[] };
+type Extras = { body: string; images: string[]; media: ExtraMedia[] };
+/** How long a video or sound lasts, read in the browser before sending it. */
+const durationOf = (file: File) => new Promise<number | undefined>((done) => {
+  const m = document.createElement(file.type.startsWith("audio") ? "audio" : "video");
+  const url = URL.createObjectURL(file);
+  const end = (v?: number) => { URL.revokeObjectURL(url); done(v && isFinite(v) ? Math.round(v) : undefined); };
+  m.preload = "metadata";
+  m.onloadedmetadata = () => end(m.duration);
+  m.onerror = () => end();
+  setTimeout(() => end(), 8000);
+  m.src = url;
+});
+/** Thumbnails of private images, for the manager only (their storage rights). */
+function PrivateThumbs({ paths, onRemove }: { paths: string[]; onRemove: (p: string) => void }) {
+  const { supabase } = useContent();
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const missing = paths.filter((p) => !urls[p] && p.startsWith("usin-files/"));
+    if (!missing.length || !supabase) return;
+    supabase.storage.from("usin-files").createSignedUrls(missing.map((p) => p.slice("usin-files/".length)), 3600).then(({ data }) => {
+      if (data) setUrls((u) => ({ ...u, ...Object.fromEntries(data.map((d, i) => [missing[i], d.signedUrl ?? ""])) }));
+    });
+  }, [paths.join("|")]);
+  if (!paths.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {paths.map((p) => (
+        <span key={p} className="relative size-16 overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-800">
+          {urls[p] && <img src={urls[p]} alt="" className="size-full object-cover" />}
+          <button type="button" aria-label="Retirer l'image" onClick={() => onRemove(p)} className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full bg-black/60 text-white"><Trash2 className="size-3.5" /></button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The manager sets what buyers get after paying: videos or sounds (each with its own text and images, and an optional
+ * free extract), plus an introduction for the whole. Every change is kept at once; removed files are really deleted.
+ */
+export function ProductExtrasButton({ row }: { row: { id: string; kind?: string; title?: string } }) {
   const { supabase } = useContent();
   const [open, setOpen] = useState(false);
   const [x, setX] = useState<Extras>({ body: "", images: [], media: [] });
+  const [saved, setSaved] = useState<Extras | null>(null);
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
   if (row.kind !== "digital" || !supabase) return null;
+  const token = async () => (await supabase.auth.getSession()).data.session?.access_token ?? "";
+  const files = (e: Extras) => [...e.images, ...e.media.flatMap((m) => [m.path, ...(m.images ?? [])])];
   const start = async () => {
     const { data } = await supabase.from("usin_product_extras").select("body, images, media").eq("product_id", row.id).maybeSingle();
-    setX({ body: data?.body ?? "", images: data?.images ?? [], media: data?.media ?? [] });
-    setOpen(true);
+    const v = { body: data?.body ?? "", images: data?.images ?? [], media: data?.media ?? [] };
+    setX(v); setSaved(v); setOpen(true);
   };
-  const upload = async (file: File) => {
+  /** Keeps the content, then deletes the files that are no longer used. */
+  const persist = async (v: Extras, quiet = false) => {
+    const { error } = await supabase.from("usin_product_extras").upsert({ product_id: row.id, ...v, updated_at: new Date().toISOString() });
+    if (error) { toast("Enregistrement impossible, réessayez.", "error"); return false; }
+    const gone = saved ? files(saved).filter((p) => !files(v).includes(p)) : [];
+    setSaved(v);
+    if (gone.some((p) => p.startsWith("r2:"))) fetch(notifyBase + "/media/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: await token(), paths: gone.filter((p) => p.startsWith("r2:")) }) }).catch(() => {});
+    const own = gone.filter((p) => p.startsWith("usin-files/")).map((p) => p.slice("usin-files/".length));
+    if (own.length) supabase.storage.from("usin-files").remove(own);
+    if (!quiet) toast("Contenu enregistré ✓");
+    return true;
+  };
+  const sendImage = async (file: File) => {
     const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
     const { error } = await supabase.storage.from("usin-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
-    if (error) { toast(/size|large|exceed/i.test(error.message) ? "Fichier trop lourd pour votre stockage : compressez-le ou passez à une offre Supabase supérieure." : "Envoi impossible, réessayez.", "error"); return null; }
+    if (error) { toast("Envoi de l'image impossible, réessayez.", "error"); return null; }
     return "usin-files/" + path;
   };
-  /** Videos and sounds go straight from the browser to Usin's video storage (R2), with the progress shown. */
+  const put = (url: string, blob: Blob, type: string, onBytes: (n: number) => void) => new Promise<boolean>((done) => {
+    const r = new XMLHttpRequest();
+    r.open("PUT", url);
+    if (type) r.setRequestHeader("Content-Type", type);
+    r.upload.onprogress = (e) => onBytes(e.loaded);
+    r.onload = () => done(r.status >= 200 && r.status < 300);
+    r.onerror = () => done(false);
+    r.send(blob);
+  });
+  /** Straight to Usin's video storage; big files in parts that resume after a cut (even after closing the page). */
   const sendMedia = async (file: File): Promise<string | null> => {
-    const { data } = await supabase.auth.getSession();
-    const res = await fetch(notifyBase + "/media/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: data.session?.access_token ?? "", product: row.id, name: file.name, size: file.size }) }).catch(() => null);
-    const j = res ? await res.json().catch(() => null) : null;
-    if (!res?.ok || !j?.url) { toast(j?.message || "Envoi impossible, réessayez.", "error"); return null; }
-    const ok = await new Promise<boolean>((done) => {
-      const x = new XMLHttpRequest();
-      x.open("PUT", j.url);
-      x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-      x.upload.onprogress = (e) => e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
-      x.onload = () => done(x.status >= 200 && x.status < 300);
-      x.onerror = () => done(false);
-      x.send(file);
-    });
-    setProgress(0);
-    if (!ok) toast("Envoi interrompu : vérifiez la connexion et réessayez.", "error");
-    return ok ? j.path : null;
+    const resumeKey = `usin:upload:${row.id}:${file.name}:${file.size}`;
+    type Up = { path: string; uploadId: string; partSize: number; urls: string[] };
+    let up: Up | null = null, done: number[] = [];
+    try { up = JSON.parse(store.get(resumeKey) || "null"); } catch { up = null; }
+    if (up) {
+      const j = await contentApi("/media/parts", { accessToken: await token(), path: up.path, uploadId: up.uploadId, parts: up.urls.length });
+      if (j) { done = j.done; up.urls = j.urls; } else { store.set(resumeKey, null); up = null; }
+    }
+    if (!up) {
+      const res = await fetch(notifyBase + "/media/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: await token(), product: row.id, name: file.name, size: file.size }) }).catch(() => null);
+      const j = res ? await res.json().catch(() => null) : null;
+      if (!res?.ok || !j?.path) { toast(j?.message || "Envoi impossible, réessayez.", "error"); return null; }
+      if (j.url) {
+        for (let attempt = 0; attempt < 3; attempt++) if (await put(j.url, file, file.type, (b) => setProgress(Math.round((b / file.size) * 100)))) return j.path;
+        toast("Envoi interrompu : vérifiez la connexion et réessayez.", "error");
+        return null;
+      }
+      up = j as Up;
+      store.set(resumeKey, JSON.stringify(up));
+    }
+    const u = up!;
+    const sent: Record<number, number> = Object.fromEntries(done.map((n) => [n, Math.min(u.partSize, file.size - (n - 1) * u.partSize)]));
+    const show = () => setProgress(Math.min(99, Math.round((Object.values(sent).reduce((a, b) => a + b, 0) / file.size) * 100)));
+    show();
+    const todo = u.urls.map((_, k) => k + 1).filter((n) => !done.includes(n));
+    let failed = false;
+    const worker = async () => {
+      while (todo.length && !failed) {
+        const n = todo.shift()!;
+        const blob = file.slice((n - 1) * u.partSize, n * u.partSize);
+        let ok = false;
+        for (let attempt = 0; attempt < 3 && !ok; attempt++) ok = await put(u.urls[n - 1], blob, "", (b) => { sent[n] = b; show(); });
+        if (!ok) failed = true;
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (failed) { toast("Connexion coupée : relancez le même fichier, l'envoi reprendra où il s'est arrêté.", "error"); return null; }
+    const fin = await contentApi("/media/parts", { accessToken: await token(), path: u.path, uploadId: u.uploadId, parts: u.urls.length, complete: true });
+    if (!fin?.ok) { toast("Finalisation impossible : relancez le même fichier pour reprendre.", "error"); return null; }
+    store.set(resumeKey, null);
+    return u.path;
   };
-  const add = async (files: FileList | null, as: "media" | "images") => {
-    if (!files?.length) return;
-    setBusy(as);
-    for (const f of Array.from(files)) {
-      const path = as === "media" ? await sendMedia(f) : await upload(f);
+  const addMedia = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setBusy("media");
+    let v = x;
+    for (const f of Array.from(list)) {
+      const duration = await durationOf(f);
+      const path = await sendMedia(f);
+      setProgress(0);
       if (!path) continue;
-      setX((v) => as === "images" ? { ...v, images: [...v.images, path] } : { ...v, media: [...v.media, { title: f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), kind: f.type.startsWith("audio") ? "audio" : "video", path }] });
+      v = { ...v, media: [...v.media, { title: f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim(), kind: f.type.startsWith("audio") ? "audio" : "video", path, duration }] };
+      setX(v);
+      await persist(v, true);
     }
     setBusy("");
   };
-  const save = async () => {
-    setBusy("save");
-    const { error } = await supabase.from("usin_product_extras").upsert({ product_id: row.id, ...x, updated_at: new Date().toISOString() });
+  const addImages = async (list: FileList | null, to: number | null) => {
+    if (!list?.length) return;
+    setBusy(to === null ? "images" : "img" + to);
+    const paths: string[] = [];
+    for (const f of Array.from(list)) { const p = await sendImage(f); if (p) paths.push(p); }
+    setX((v) => to === null ? { ...v, images: [...v.images, ...paths] } : { ...v, media: v.media.map((m, k) => k === to ? { ...m, images: [...(m.images ?? []), ...paths] } : m) });
     setBusy("");
-    if (error) return toast("Enregistrement impossible, réessayez.", "error");
-    toast("Contenu enregistré ✓");
-    setOpen(false);
   };
-  const pick = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-black/10 px-4 text-sm font-medium dark:border-white/15";
+  const edit = (k: number, patch: Partial<ExtraMedia>) => setX((v) => ({ ...v, media: v.media.map((m, j) => j === k ? { ...m, ...patch } : m) }));
+  const move = (k: number, d: number) => setX((v) => { const a = [...v.media]; [a[k], a[k + d]] = [a[k + d], a[k]]; return { ...v, media: a }; });
+  const pick = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-black/20 px-4 text-sm font-medium transition hover:border-[var(--brand)] hover:text-[var(--brand)] dark:border-white/20";
+  const dirty = JSON.stringify(x) !== JSON.stringify(saved);
+  const sum = x.media.reduce((a, m) => a + (m.duration ?? 0), 0);
   return (
     <>
       <Button size="sm" variant="secondary" onClick={start}><Lock className="size-4" /> Contenu réservé</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Contenu réservé aux acheteurs" wide footer={<Button loading={busy === "save"} onClick={save}>Enregistrer</Button>}>
-        <div className="space-y-5">
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">Visible uniquement après paiement, depuis la commande ou « Mes achats ». Les fichiers restent privés et ne peuvent pas être partagés par un lien public.</p>
-          <div className="space-y-2">
-            <p className="font-semibold">Vidéos et sons</p>
-            {x.media.map((m, i) => (
-              <div key={i} className="flex items-center gap-2">
-                {m.kind === "audio" ? <Music className="size-4 shrink-0" /> : <Film className="size-4 shrink-0" />}
-                <Input aria-label="Titre" value={m.title} onChange={(e) => setX({ ...x, media: x.media.map((y, k) => k === i ? { ...y, title: e.target.value } : y) })} />
-                <Button size="sm" variant="ghost" aria-label="Monter" disabled={!i} onClick={() => { const a = [...x.media]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setX({ ...x, media: a }); }}>↑</Button>
-                <Button size="sm" variant="ghost" aria-label="Retirer" onClick={() => setX({ ...x, media: x.media.filter((_, k) => k !== i) })}><Trash2 className="size-4" /></Button>
-              </div>
+      <Dialog open={open} onClose={async () => { if (!dirty || (await confirmAction("Enregistrer les changements avant de fermer ?"))) { if (dirty) await persist(x); } setOpen(false); }} title={`Contenu réservé · ${row.title ?? ""}`} wide
+        footer={<Button loading={busy === "save"} disabled={!!busy && busy !== "save"} onClick={async () => { setBusy("save"); if (await persist(x)) setOpen(false); setBusy(""); }}>Enregistrer</Button>}>
+        <div className="space-y-6">
+          <p className="rounded-2xl bg-[var(--brand)]/5 p-3 text-sm text-neutral-700 dark:text-neutral-300">
+            <Lock className="mr-1 inline size-4 text-[var(--brand)]" /> Visible uniquement par les acheteurs, dans « Ma bibliothèque ». Les fichiers restent privés : aucun lien public, et les liens d'écoute expirent.
+          </p>
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-semibold">Vidéos et sons</h3>
+              {x.media.length > 0 && <span className="text-sm text-neutral-500">{x.media.length} piste{x.media.length > 1 ? "s" : ""}{sum ? " · " + total(sum) : ""}</span>}
+            </div>
+            {x.media.map((m, k) => (
+              <Card key={m.path} className="space-y-3 p-3 sm:p-4">
+                <div className="flex items-center gap-2">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--brand)]/10 text-[var(--brand)]">{m.kind === "audio" ? <Music className="size-4" /> : <Film className="size-4" />}</span>
+                  <Input aria-label="Titre" value={m.title} maxLength={200} onChange={(e) => edit(k, { title: e.target.value })} />
+                  <span className="hidden w-14 shrink-0 text-right text-sm tabular-nums text-neutral-500 sm:block">{clock(m.duration)}</span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!m.preview} onChange={(e) => edit(k, { preview: e.target.checked })} /> Extrait gratuit (écoutable avant achat)</label>
+                  <span className="flex gap-1">
+                    <Button size="sm" variant="ghost" aria-label="Monter" disabled={!k} onClick={() => move(k, -1)}>↑</Button>
+                    <Button size="sm" variant="ghost" aria-label="Descendre" disabled={k === x.media.length - 1} onClick={() => move(k, 1)}>↓</Button>
+                    <Button size="sm" variant="ghost" aria-label="Retirer" onClick={async () => { if (await confirmAction(`Retirer « ${m.title} » ? Le fichier sera supprimé.`)) setX((v) => ({ ...v, media: v.media.filter((_, j) => j !== k) })); }}><Trash2 className="size-4" /></Button>
+                  </span>
+                </div>
+                <details className="group" open={!!(m.text || m.images?.length)}>
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm font-medium text-[var(--brand)]"><Plus className="size-4 transition group-open:rotate-45" /> Texte et images de cette piste</summary>
+                  <div className="mt-2 space-y-3">
+                    <Textarea aria-label="Texte de la piste" placeholder="Ce que la personne lit pendant ou après l'écoute : intention, exercice, paroles…" value={m.text ?? ""} maxLength={20000} onChange={(e) => edit(k, { text: e.target.value })} />
+                    <PrivateThumbs paths={m.images ?? []} onRemove={(p) => edit(k, { images: (m.images ?? []).filter((y) => y !== p) })} />
+                    <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => addImages(e.target.files, k)} /><ImagePlus className="size-4" /> {busy === "img" + k ? "Envoi…" : "Ajouter des images"}</label>
+                  </div>
+                </details>
+              </Card>
             ))}
-            <label className={pick}><input type="file" multiple accept="video/*,audio/*" className="sr-only" disabled={!!busy} onChange={(e) => add(e.target.files, "media")} /><Plus className="size-4" /> {busy === "media" ? `Envoi… ${progress} %` : "Ajouter une vidéo ou un son"}</label>
-          </div>
-          <Field label="Texte d'accompagnement"><Textarea value={x.body} maxLength={20000} onChange={(e) => setX({ ...x, body: e.target.value })} /></Field>
-          <div className="space-y-2">
-            <p className="font-semibold">Images</p>
-            {x.images.length > 0 && <p className="text-sm text-neutral-600 dark:text-neutral-400">{x.images.length} image(s) <button type="button" className="underline" onClick={() => setX({ ...x, images: [] })}>tout retirer</button></p>}
-            <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => add(e.target.files, "images")} /><ImagePlus className="size-4" /> {busy === "images" ? "Envoi…" : "Ajouter des images"}</label>
-          </div>
+            <label className={cn(pick, "w-full justify-center")}>
+              <input type="file" multiple accept="video/*,audio/*" className="sr-only" disabled={!!busy} onChange={(e) => addMedia(e.target.files)} />
+              <Plus className="size-4" /> {busy === "media" ? `Envoi… ${progress} %` : "Ajouter des vidéos ou des sons"}
+            </label>
+            {busy === "media" && <div className="h-2 overflow-hidden rounded-full bg-black/5 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: progress + "%" }} /></div>}
+            <p className="text-xs text-neutral-500">Jusqu'à 5 Go par fichier. Si la connexion coupe, relancez le même fichier : l'envoi reprend où il s'était arrêté.</p>
+          </section>
+          <section className="space-y-3">
+            <h3 className="font-semibold">Introduction (pour tout le contenu)</h3>
+            <Textarea aria-label="Introduction" placeholder="Comment profiter de ces méditations, dans quel ordre, à quel moment de la journée…" value={x.body} maxLength={20000} onChange={(e) => setX({ ...x, body: e.target.value })} />
+            <PrivateThumbs paths={x.images} onRemove={(p) => setX({ ...x, images: x.images.filter((y) => y !== p) })} />
+            <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => addImages(e.target.files, null)} /><ImagePlus className="size-4" /> {busy === "images" ? "Envoi…" : "Ajouter des images"}</label>
+          </section>
         </div>
       </Dialog>
     </>
