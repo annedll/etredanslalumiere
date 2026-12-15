@@ -1529,6 +1529,7 @@ export function Catalogue() {
   const services = useServices();
   const [sel, setSel] = useState<string>("");
   const [allPrices, setAllPrices] = useState(false);
+  const [view, setView] = useState<"svc" | "prd" | null>(null);
   const prices = useRef<{ list: PriceDraft[]; original: string[] }>({ list: [], original: [] });
   const shop = useData<{ category: string | null }[] | null>("catalogue:shop", async () => {
     if (!supabase) return { data: null, error: null };
@@ -1558,7 +1559,7 @@ export function Catalogue() {
     await supabase.from("usin_service_categories").update({ sort_order: i }).eq("id", b.id);
     invalidate("booking:categories");
   };
-  const pill = (on: boolean) => cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-sm transition", on ? "bg-[var(--brand)] text-white" : "hover:bg-black/5 dark:hover:bg-white/10");
+  const pill = (on: boolean) => cn("flex min-h-11 w-auto items-center whitespace-nowrap lg:w-full justify-between gap-2 rounded-2xl px-3 py-2 text-left text-sm transition", on ? "bg-[var(--brand)] text-white" : "hover:bg-black/5 dark:hover:bg-white/10");
   const ids = (services.data ?? []).filter((x) => !sel || x.category === sel).map((x) => x.id);
   const from = (id: string) => {
     const p = (services.data ?? []).find((x) => x.id === id)?.prices ?? [];
@@ -1637,8 +1638,14 @@ export function Catalogue() {
       actions={(r) => (r.kind === "digital" ? <ProductExtrasButton row={r as never} /> : null)}
     />
   );
-  // A category that holds only products shows them first.
-  const productsFirst = hasShop && nPrd(sel) > 0 && nSvc(sel) === 0;
+  // Services or products, one at a time (a switch at the top); a category holding only products opens on them.
+  const shown = !hasShop ? "svc" : view ?? (nPrd(sel) > 0 && nSvc(sel) === 0 ? "prd" : "svc");
+  const tab = (id: "svc" | "prd", text: string, n: number) => (
+    <button type="button" role="tab" aria-selected={shown === id} onClick={() => setView(id)}
+      className={cn("flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition sm:flex-none", shown === id ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-300")}>
+      {text}<span className={cn("rounded-full px-2 text-xs", shown === id ? "bg-[var(--brand)]/10 text-[var(--brand)]" : "bg-black/5 dark:bg-white/10")}>{n}</span>
+    </button>
+  );
   return (
     <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
@@ -1663,7 +1670,7 @@ export function Catalogue() {
         </div>
         <Button variant="secondary" size="sm" onClick={() => void addCategory()}>+ Catégorie</Button>
       </aside>
-      <div className="min-w-0 space-y-10">
+      <div className="min-w-0 space-y-6">
         {current && (
           <details className="group rounded-3xl border border-black/10 p-4 dark:border-white/10">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
@@ -1692,8 +1699,14 @@ export function Catalogue() {
             </div>
           </details>
         )}
-        {productsFirst ? <>{productsTable}{servicesTable}</> : <>{servicesTable}{productsTable}</>}
-        <div>
+        {hasShop && (
+          <div role="tablist" aria-label="Que voulez-vous gérer ?" className="flex w-full gap-1 rounded-full bg-black/5 p-1 sm:w-auto sm:inline-flex dark:bg-white/10">
+            {tab("svc", "Prestations", nSvc(sel))}
+            {tab("prd", "Produits", nPrd(sel))}
+          </div>
+        )}
+        {shown === "prd" ? productsTable : servicesTable}
+        {shown === "svc" && <div>
           <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => setAllPrices(!allPrices)}>{allPrices ? "Masquer la vue d'ensemble des tarifs" : "Voir tous les tarifs d'un coup d'œil"}</button>
           {allPrices && (
             <div className="mt-4">
@@ -1718,7 +1731,7 @@ export function Catalogue() {
               />
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );
