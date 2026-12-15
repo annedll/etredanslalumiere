@@ -400,7 +400,9 @@ export function BookingPage({
     const res = data as { id: string; payment_id?: string; amount_cents?: number; label?: string; status: string; gift_cents?: number };
     const title = service.title + (price && service.prices.length > 1 ? ` – ${price.label}` : "");
     const base = { name: `${f.first_name} ${f.last_name}`.trim(), email: f.email, phone: f.phone, service: title, reference: res.id, url: "/compte" };
-    notify("booking.new", { ...base, date: slot!.starts_at, message: [where || (slot!.is_online ? t("online") : ""), f.message].filter(Boolean).join("\n") }, supabase);
+    // Paid online: the booking is announced by Usin once Stripe confirms the payment (never for an abandoned payment).
+    const paysOnline = res.status === "pending" && !!res.payment_id && !!res.amount_cents;
+    if (!paysOnline) notify("booking.new", { ...base, date: slot!.starts_at, message: [where || (slot!.is_online ? t("online") : ""), f.message].filter(Boolean).join("\n") }, supabase);
     scheduleReminder(slot!.starts_at, base, supabase);
     scheduleReviewRequest(slot!.ends_at, base, supabase);
     invalidate("booking:");
@@ -1380,6 +1382,8 @@ export function BookingList() {
         title="Réservations"
         hint="Les réservations faites sur le site. Encaissez ici un paiement reçu en espèces ou par virement."
         select="*, service:usin_services(title, kind), slot:usin_slots(starts_at, ends_at, location, is_online)"
+        // A payment left on the Stripe page frees the place after 30 minutes: such a booking is not shown.
+        filter={(q) => q.or(`status.neq.pending,paid_cents.gt.0,created_at.gt."${new Date(Date.now() - 30 * 60_000).toISOString()}"`)}
         noCreate
         label={(r) => (
           <span className="block min-w-0">
