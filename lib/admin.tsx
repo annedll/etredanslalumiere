@@ -723,6 +723,7 @@ export function CrudTable({
   nouns,
   extra,
   afterSave,
+  onChange,
 }: {
   table: string;
   title: string;
@@ -753,6 +754,8 @@ export function CrudTable({
   extra?: { before: string; node: (row: Row) => ReactNode };
   /** After the row is saved (its id known): saves what `extra` edits. Returns an error text, or null. */
   afterSave?: (saved: Row) => Promise<string | null>;
+  /** After any save or deletion, e.g. to refresh counts shown elsewhere on the page. */
+  onChange?: () => void;
 }) {
   const tr = useT();
   const { supabase, lang } = useContent();
@@ -784,6 +787,7 @@ export function CrudTable({
   const refresh = () => {
     invalidate("admin:" + table);
     invalidate(table);
+    onChange?.();
   };
   const save = async () => {
     if (!supabase || !editing) return;

@@ -1537,11 +1537,26 @@ export function Catalogue() {
     return { data: error ? null : data ?? [], error: null };
   }).data;
   const hasShop = !!shop;
-  const list = cats.data ?? [];
-  const current = list.find((c) => c.key === sel);
+  const all = cats.data ?? [];
   const nSvc = (k: string) => (services.data ?? []).filter((x) => !k || x.category === k).length;
   const nPrd = (k: string) => (shop ?? []).filter((x) => !k || x.category === k).length;
-  const options = list.map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
+  // The switch at the top decides what is managed; the categories follow it (those holding that kind, and empty ones).
+  const shown: "svc" | "prd" = !hasShop ? "svc" : view ?? "svc";
+  const n = (k: string) => (shown === "svc" ? nSvc(k) : nPrd(k));
+  const list = all.filter((c) => n(c.key) > 0 || nSvc(c.key) + nPrd(c.key) === 0);
+  const current = list.find((c) => c.key === sel);
+  const refreshAll = () => { invalidate("booking:categories"); invalidate("booking:services"); invalidate("catalogue:shop"); invalidate("shop:products"); };
+  const removeCategory = async (c: { id: string; key: string; label: string }) => {
+    const inside = nSvc(c.key) + nPrd(c.key);
+    if (inside) return toast(`« ${c.label} » contient encore ${inside} élément${inside > 1 ? "s" : ""} : déplacez-les vers une autre catégorie (dans leur fiche) ou masquez la catégorie.`, "error");
+    if (!supabase || !(await confirmAction(`Supprimer la catégorie « ${c.label} » ?`))) return;
+    const { error } = await supabase.from("usin_service_categories").delete().eq("id", c.id);
+    if (error) return toast(error.message, "error");
+    toast("Catégorie supprimée");
+    setSel("");
+    refreshAll();
+  };
+  const options = all.map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
   const addCategory = async () => {
     const name = window.prompt("Nom de la nouvelle catégorie ?");
     if (!name?.trim() || !supabase) return;
@@ -1551,12 +1566,14 @@ export function Catalogue() {
     invalidate("booking:categories");
     invalidate("admin:usin_service_categories");
     setSel(slug);
+    refreshAll();
   };
   const move = async (i: number, d: number) => {
     const a = list[i], b = list[i + d];
+    const ia = all.indexOf(a as never), ib = all.indexOf(b as never);
     if (!a || !b || !supabase) return;
-    await supabase.from("usin_service_categories").update({ sort_order: i + d }).eq("id", a.id);
-    await supabase.from("usin_service_categories").update({ sort_order: i }).eq("id", b.id);
+    await supabase.from("usin_service_categories").update({ sort_order: ib }).eq("id", a.id);
+    await supabase.from("usin_service_categories").update({ sort_order: ia }).eq("id", b.id);
     invalidate("booking:categories");
   };
   const pill = (on: boolean) => cn("flex min-h-11 w-auto items-center whitespace-nowrap lg:w-full justify-between gap-2 rounded-2xl px-3 py-2 text-left text-sm transition", on ? "bg-[var(--brand)] text-white" : "hover:bg-black/5 dark:hover:bg-white/10");
@@ -1574,6 +1591,7 @@ export function Catalogue() {
       title={"Prestations" + where}
       hint="Ce qu'on réserve : un soin, une consultation, un atelier, une formation. Les tarifs se règlent dans la fiche."
       addLabel="Nouvelle prestation"
+      onChange={refreshAll}
       nouns={{ add: "Nouvelle prestation", edit: "Modifier la prestation" }}
       orderBy="sort_order"
       ascending
@@ -1608,6 +1626,7 @@ export function Catalogue() {
       title={"Produits" + where}
       hint="Ce qu'on achète : un objet, un e-book, des vidéos ou des sons."
       addLabel="Nouveau produit"
+      onChange={refreshAll}
       nouns={{ add: "Nouveau produit", edit: "Modifier le produit" }}
       orderBy="sort_order"
       ascending
@@ -1638,28 +1657,33 @@ export function Catalogue() {
       actions={(r) => (r.kind === "digital" ? <ProductExtrasButton row={r as never} /> : null)}
     />
   );
-  // Services or products, one at a time (a switch at the top); a category holding only products opens on them.
-  const shown = !hasShop ? "svc" : view ?? (nPrd(sel) > 0 && nSvc(sel) === 0 ? "prd" : "svc");
   const tab = (id: "svc" | "prd", text: string, n: number) => (
-    <button type="button" role="tab" aria-selected={shown === id} onClick={() => setView(id)}
+    <button type="button" role="tab" aria-selected={shown === id} onClick={() => { setView(id); if (sel && (id === "svc" ? nPrd(sel) : nSvc(sel)) > 0 && (id === "svc" ? nSvc(sel) : nPrd(sel)) === 0) setSel(""); }}
       className={cn("flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition sm:flex-none", shown === id ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-300")}>
       {text}<span className={cn("rounded-full px-2 text-xs", shown === id ? "bg-[var(--brand)]/10 text-[var(--brand)]" : "bg-black/5 dark:bg-white/10")}>{n}</span>
     </button>
   );
   return (
+    <div className="space-y-6">
+      {hasShop && (
+          <div role="tablist" aria-label="Que voulez-vous gérer ?" className="flex w-full gap-1 rounded-full bg-black/5 p-1 sm:w-auto sm:inline-flex dark:bg-white/10">
+            {tab("svc", "Prestations", nSvc(""))}
+            {tab("prd", "Produits", nPrd(""))}
+          </div>
+        )}
     <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <SectionTitle title="Catalogue" hint="Choisissez une catégorie pour voir et modifier ce qu'elle contient." />
         <div className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:flex-col lg:overflow-visible">
           <button type="button" className={cn(pill(!sel), "shrink-0 lg:shrink")} onClick={() => setSel("")}>
             <span>Tout</span>
-            <span className="text-xs opacity-70">{nSvc("") + nPrd("")}</span>
+            <span className="text-xs opacity-70">{n("")}</span>
           </button>
           {list.map((c, i) => (
             <div key={c.id} className="group flex shrink-0 items-center gap-1 lg:shrink">
               <button type="button" className={pill(sel === c.key)} onClick={() => setSel(c.key)}>
                 <span className={cn("truncate", !c.is_published && "line-through opacity-70")}>{c.label}</span>
-                <span className="text-xs opacity-70">{nSvc(c.key) + nPrd(c.key)}</span>
+                <span className="text-xs opacity-70">{n(c.key)}</span>
               </button>
               <span className="hidden flex-col lg:flex">
                 <button type="button" aria-label="Monter" className="px-1 text-xs opacity-50 hover:opacity-100 disabled:opacity-20" disabled={!i} onClick={() => void move(i, -1)}>▲</button>
@@ -1682,8 +1706,11 @@ export function Catalogue() {
                 key={"cat-" + current.key}
                 table="usin_service_categories"
                 title={`Catégorie « ${current.label} »`}
-                hint="Une catégorie qui contient encore des éléments ne se supprime pas : masquez-la."
+                hint="Une catégorie qui contient encore des éléments ne se supprime pas : déplacez-les ou masquez-la."
                 noCreate
+                noDelete
+                onChange={refreshAll}
+                actions={(r) => <Button size="sm" variant="ghost" className="text-red-600" onClick={() => void removeCategory(r as never)}>Supprimer la catégorie</Button>}
                 filter={(q) => q.eq("key", current.key)}
                 columns={[
                   { key: "label", label: "Nom", required: true, list: true },
@@ -1698,12 +1725,6 @@ export function Catalogue() {
               />
             </div>
           </details>
-        )}
-        {hasShop && (
-          <div role="tablist" aria-label="Que voulez-vous gérer ?" className="flex w-full gap-1 rounded-full bg-black/5 p-1 sm:w-auto sm:inline-flex dark:bg-white/10">
-            {tab("svc", "Prestations", nSvc(sel))}
-            {tab("prd", "Produits", nPrd(sel))}
-          </div>
         )}
         {shown === "prd" ? productsTable : servicesTable}
         {shown === "svc" && <div>
@@ -1733,6 +1754,7 @@ export function Catalogue() {
           )}
         </div>}
       </div>
+    </div>
     </div>
   );
 }
