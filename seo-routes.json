@@ -94,24 +94,19 @@
       "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
     },
     {
+      "path": "/ateliers/systeme-energetique",
+      "title": "Initiation au système énergétique · Être dans la lumière",
+      "description": "Comprendre les bases du système énergétique."
+    },
+    {
       "path": "/formations/lahochi-13e-octave",
       "title": "Lahochi / 13e Octave · Être dans la lumière",
       "description": "Une journée d'initiation à ce système de soin par les mains. Oeuvrer dans une bulle de lumière puissante. Etre en connexion avec des énergies de haute vibration"
     },
     {
-      "path": "/formations/cursus-maitrise-reiki-usui",
-      "title": "Cursus Maîtrise Reiki Usui · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette phylosophie de vie, cette énergie et sa pratique, avancez vers "
-    },
-    {
       "path": "/ateliers/enfant-interieur",
       "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
       "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
-    },
-    {
-      "path": "/ateliers/systeme-energetique",
-      "title": "Initiation au système énergétique · Être dans la lumière",
-      "description": "Comprendre les bases du système énergétique."
     },
     {
       "path": "/ateliers/pendule-radiesthesie",
@@ -122,6 +117,11 @@
       "path": "/ateliers/art-therapie",
       "title": "Art-thérapie, connaissance de soi · Être dans la lumière",
       "description": "3 heures pour mieux se connaître par la création."
+    },
+    {
+      "path": "/formations/cursus-maitrise-reiki-usui",
+      "title": "Cursus Maîtrise Reiki Usui · Être dans la lumière",
+      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette phylosophie de vie, cette énergie et sa pratique, avancez vers "
     },
     {
       "path": "/soins/consultation-soin-energetique-vibratoire",
