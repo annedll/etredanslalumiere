@@ -791,13 +791,13 @@ function DigitalBadge({ id }: { id: string }) {
 }
 
 /** The free extract of a track: only the part chosen by the manager (from → to), stopped at its end. */
-function Extract({ kind, url, from, to, onEnd }: { kind: "video" | "audio"; url: string; from: number; to: number | null; onEnd: () => void }) {
+function Extract({ kind, url, from, to, onEnd, shown, elRef }: { kind: "video" | "audio"; url: string; from: number; to: number | null; onEnd: () => void; shown: boolean; elRef: (el: HTMLMediaElement | null) => void }) {
   const t = useT();
   const [ended, setEnded] = useState(false);
   const props = {
-    src: url + (url.includes("#") ? "" : `#t=${from}${to ? "," + to : ""}`), controls: true, autoPlay: true, playsInline: true, preload: "auto", controlsList: "nodownload",
+    ref: elRef, src: url + (url.includes("#") ? "" : `#t=${from}${to ? "," + to : ""}`), controls: true, playsInline: true, preload: "metadata", controlsList: "nodownload",
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-    onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => { if (e.currentTarget.currentTime < from) e.currentTarget.currentTime = from; e.currentTarget.play().catch(() => {}); },
+    onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => { if (e.currentTarget.currentTime < from) e.currentTarget.currentTime = from; },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       const m = e.currentTarget;
       if (to && m.currentTime >= to) { m.pause(); m.currentTime = from; setEnded(true); onEnd(); }
@@ -806,7 +806,7 @@ function Extract({ kind, url, from, to, onEnd }: { kind: "video" | "audio"; url:
     onPlay: () => setEnded(false),
   } as const;
   return (
-    <div className="space-y-2">
+    <div className={cn("space-y-2", !shown && "hidden")}>
       {kind === "audio" ? <audio {...props} className="w-full" /> : <video {...props} className="aspect-video w-full rounded-2xl bg-black" />}
       {ended && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{t("extractEnd")}</p>}
     </div>
@@ -819,6 +819,7 @@ function ProductMedia({ id }: { id: string }) {
   const { supabase } = useContent();
   const [playing, setPlaying] = useState<number | null>(null);
   const [urls, setUrls] = useState<Record<number, string>>({});
+  const els = useRef<Record<number, HTMLMediaElement | null>>({});
   const { data } = useData<Summary[]>(supabase ? "shop:media:" + id : null, async () => {
     const res = await supabase!.rpc("usin_product_media", { p_id: id });
     return { data: (res.data as Summary[]) ?? [], error: null };
@@ -848,19 +849,85 @@ function ProductMedia({ id }: { id: string }) {
                 {m.kind === "audio" ? <Music className="size-4 shrink-0 text-[var(--brand)]" /> : <Film className="size-4 shrink-0 text-[var(--brand)]" />}
                 <span className="min-w-0 flex-1 leading-snug">{m.title}</span>
                 {m.preview ? (
-                  <Button size="sm" variant="secondary" loading={!urls[k] && playing === k} onClick={() => setPlaying(playing === k ? null : k)}>
+                  <Button size="sm" variant="secondary" loading={!urls[k] && playing === k} onClick={() => {
+                    // Played right inside the tap (every browser allows it then), the player being ready beforehand.
+                    Object.entries(els.current).forEach(([i, el]) => Number(i) !== k && el?.pause());
+                    if (playing === k) { els.current[k]?.pause(); return setPlaying(null); }
+                    setPlaying(k);
+                    els.current[k]?.play().catch(() => {});
+                  }}>
                     <Play className="size-4" /> {t("extract")}{to ? ` · ${clock(to - from)}` : ""}
                   </Button>
                 ) : <Lock className="size-4 shrink-0 opacity-40" aria-label={t("locked")} />}
                 <span className="w-14 shrink-0 text-right text-sm tabular-nums opacity-60">{clock(m.duration)}</span>
               </div>
-              {playing === k && urls[k] && <Extract kind={m.kind} url={urls[k]} from={from} to={to} onEnd={() => {}} />}
+              {urls[k] && <Extract kind={m.kind} url={urls[k]} from={from} to={to} onEnd={() => {}} shown={playing === k} elRef={(el) => { els.current[k] = el; }} />}
             </li>
           );
         })}
       </ol>
     </Card>
   );
+}
+
+/**
+ * « Fast start » for MP4 / MOV / M4A, in the browser, before sending: when the index (moov) sits after the media
+ * (common in downloaded or exported videos), it is moved to the front and its chunk offsets corrected, so the video
+ * starts at once and jumps instantly to an extract. Nothing is re-encoded (same picture and sound, about a second).
+ * Any doubt (unknown layout, 32-bit offsets that would overflow): the file is sent unchanged.
+ */
+export async function faststart(file: File): Promise<File> {
+  try {
+    const head = async (at: number) => new DataView(await file.slice(at, at + 16).arrayBuffer());
+    const boxes: { type: string; start: number; size: number }[] = [];
+    for (let at = 0; at < file.size && boxes.length < 64; ) {
+      const v = await head(at);
+      if (v.byteLength < 8) break;
+      let size = v.getUint32(0);
+      const type = String.fromCharCode(v.getUint8(4), v.getUint8(5), v.getUint8(6), v.getUint8(7));
+      if (size === 1) size = Number(v.getBigUint64(8));
+      else if (size === 0) size = file.size - at;
+      if (size < 8 || !/^[\x20-\x7e]{4}$/.test(type)) return file;
+      boxes.push({ type, start: at, size });
+      at += size;
+    }
+    const moov = boxes.find((b) => b.type === "moov");
+    const mdat = boxes.find((b) => b.type === "mdat");
+    if (!moov || !mdat || moov.start < mdat.start || moov.size > 200 * 1024 * 1024) return file;
+    const buf = new Uint8Array(await file.slice(moov.start, moov.start + moov.size).arrayBuffer());
+    const view = new DataView(buf.buffer);
+    const containers = new Set(["moov", "trak", "mdia", "minf", "stbl", "edts", "mvex", "moof", "traf"]);
+    const shift = moov.size;
+    const walk = (from: number, to: number): boolean => {
+      for (let at = from; at + 8 <= to; ) {
+        let size = view.getUint32(at);
+        const type = String.fromCharCode(buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]);
+        let hdr = 8;
+        if (size === 1) { size = Number(view.getBigUint64(at + 8)); hdr = 16; }
+        if (size < hdr || at + size > to) return false;
+        if (containers.has(type)) { if (!walk(at + hdr, at + size)) return false; }
+        else if (type === "stco" || type === "co64") {
+          const n = view.getUint32(at + hdr + 4);
+          for (let i = 0; i < n; i++) {
+            if (type === "stco") {
+              const o = view.getUint32(at + hdr + 8 + i * 4);
+              if (o >= mdat.start && o < moov.start) { if (o + shift > 0xffffffff) return false; view.setUint32(at + hdr + 8 + i * 4, o + shift); }
+            } else {
+              const o = view.getBigUint64(at + hdr + 8 + i * 8);
+              if (o >= BigInt(mdat.start) && o < BigInt(moov.start)) view.setBigUint64(at + hdr + 8 + i * 8, o + BigInt(shift));
+            }
+          }
+        }
+        at += size;
+      }
+      return true;
+    };
+    if (!walk(8, buf.length)) return file;
+    const parts: BlobPart[] = [file.slice(0, mdat.start), buf, file.slice(mdat.start, moov.start), file.slice(moov.start + moov.size)];
+    return new File(parts, file.name, { type: file.type, lastModified: file.lastModified });
+  } catch {
+    return file;
+  }
 }
 
 type ExtraMedia = { title: string; kind: "video" | "audio"; path: string; duration?: number; preview?: boolean; from?: number; to?: number; text?: string; images?: string[] };
@@ -1018,7 +1085,9 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
     if (!list?.length) return;
     setBusy("media");
     let v = x;
-    for (const f of Array.from(list)) {
+    for (const raw of Array.from(list)) {
+      // Index moved to the front first: the video starts at once for buyers and extracts.
+      const f = /mp4|quicktime|m4a|x-m4v/i.test(raw.type) || /\.(mp4|m4v|mov|m4a)$/i.test(raw.name) ? await faststart(raw) : raw;
       const duration = await durationOf(f);
       const path = await sendMedia(f);
       setProgress(0);
