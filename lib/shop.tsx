@@ -1052,26 +1052,43 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   );
 }
 
-/** Sends the file of a product « à télécharger » to the app's private storage (sold, never public). */
+/**
+ * The file of a product « à télécharger » (PDF, e-book, archive) to the app's private storage, with the progress shown.
+ * Videos and sounds are refused here with a clear pointer: they go in « Contenu réservé » (made for them, no size limit).
+ */
 export function ProductFileButton({ row, reload }: { row: { id: string; file_path?: string | null; kind?: string }; reload: () => void }) {
   const { supabase } = useContent();
-  const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
   if (row.kind !== "digital" || !supabase) return null;
+  const send = async (file: File) => {
+    if (/^(video|audio)\//.test(file.type)) return toast("Ceci est une vidéo ou un son : ajoutez-le avec « Contenu réservé » (Vidéos et sons). Ce bouton sert aux fichiers à télécharger (PDF, e-book…).", "error");
+    const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    setPct(0);
+    const { data, error } = await supabase.storage.from("usin-files").createSignedUploadUrl(path);
+    let status = 0;
+    if (!error && data?.signedUrl) {
+      status = await new Promise<number>((done) => {
+        const x = new XMLHttpRequest();
+        x.open("PUT", data.signedUrl);
+        x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        x.upload.onprogress = (e) => e.lengthComputable && setPct(Math.round((e.loaded / e.total) * 100));
+        x.onload = () => done(x.status);
+        x.onerror = () => done(-1);
+        x.send(file);
+      });
+    }
+    setPct(null);
+    if (status === 413 || (status >= 400 && file.size > 50 * 1024 * 1024)) return toast(`Fichier trop lourd (${Math.round(file.size / 1048576)} Mo) : la limite des fichiers à télécharger est d'environ 50 Mo. Compressez-le, ou pour une vidéo ou un son, utilisez « Contenu réservé ».`, "error");
+    if (error || status < 200 || status >= 300) return toast(status === -1 ? "Envoi interrompu : vérifiez la connexion et réessayez." : `Envoi impossible${error ? " : " + error.message : ` (code ${status})`}. Réessayez.`, "error");
+    const up = await supabase.from("usin_products").update({ file_path: "usin-files/" + path }).eq("id", row.id);
+    if (up.error) return toast("Fichier envoyé, mais pas relié au produit : " + up.error.message, "error");
+    toast("Fichier enregistré ✓");
+    reload();
+  };
   return (
     <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 px-3 text-sm dark:border-white/15">
-      <input type="file" className="sr-only" disabled={busy} onChange={async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setBusy(true);
-        const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-        const { error } = await supabase.storage.from("usin-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
-        if (!error) await supabase.from("usin_products").update({ file_path: "usin-files/" + path }).eq("id", row.id);
-        setBusy(false);
-        if (error) return toast("Envoi du fichier impossible, réessayez.", "error");
-        toast("Fichier enregistré ✓");
-        reload();
-      }} />
-      <Download className="size-4 rotate-180" /> {busy ? "…" : row.file_path ? "Remplacer le fichier" : "Envoyer le fichier"}
+      <input type="file" className="sr-only" accept=".pdf,.epub,.mobi,.zip,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png" disabled={pct !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void send(f); }} />
+      <Download className="size-4 rotate-180" /> {pct !== null ? `Envoi… ${pct} %` : row.file_path ? "Remplacer le fichier à télécharger" : "Fichier à télécharger (PDF, e-book…)"}
     </label>
   );
 }
