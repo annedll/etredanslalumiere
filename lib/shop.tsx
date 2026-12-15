@@ -2,10 +2,10 @@
 // Its tables (usin_products, usin_orders) are installed by Usin. Prices always come from the database.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, Download, Minus, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
+import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
-import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, confirmAction, toast } from "./ui";
+import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
 import { startCheckout, confirmPayment } from "./payments";
 import { notify } from "./notify";
 import { useSeo } from "./seo";
@@ -22,7 +22,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Plus assez de stock pour : {x}", unavailable: "Un article n'est plus disponible : il a été retiré du panier.", soldOut: "Épuisé", left: "Plus que {n}",
     thanks: "Merci pour votre commande !", thanksText: "Un email de confirmation vous a été envoyé.", waiting: "Paiement en cours de confirmation…",
     unpaid: "Cette commande n'est pas encore payée.", payRest: "Payer {x}", notFound: "Commande introuvable", orderN: "Commande n° {n}",
-    download: "Télécharger", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
+    download: "Télécharger", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
     s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_done: "Terminée", s_cancelled: "Annulée",
     waiver: "J'accepte que le téléchargement soit disponible tout de suite et je renonce ainsi à mon droit de rétractation pour ce contenu numérique.", waiverNeeded: "Cochez la case pour pouvoir télécharger tout de suite.",
     all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique",
@@ -36,7 +36,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Not enough stock for: {x}", unavailable: "An item is no longer available: it was removed from the cart.", soldOut: "Sold out", left: "Only {n} left",
     thanks: "Thank you for your order!", thanksText: "A confirmation email has been sent to you.", waiting: "Confirming the payment…",
     unpaid: "This order is not paid yet.", payRest: "Pay {x}", notFound: "Order not found", orderN: "Order #{n}",
-    download: "Download", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
+    download: "Download", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
     s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_done: "Completed", s_cancelled: "Cancelled",
     waiver: "I agree that the download is available right away and I therefore give up my right of withdrawal for this digital content.", waiverNeeded: "Tick the box to download right away.",
     all: "All", noProducts: "No products yet.", back: "Back to the shop",
@@ -50,7 +50,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Niet genoeg voorraad voor: {x}", unavailable: "Een artikel is niet meer beschikbaar: het werd uit de winkelmand gehaald.", soldOut: "Uitverkocht", left: "Nog {n} over",
     thanks: "Bedankt voor uw bestelling!", thanksText: "U ontving een bevestiging per e-mail.", waiting: "Betaling wordt bevestigd…",
     unpaid: "Deze bestelling is nog niet betaald.", payRest: "{x} betalen", notFound: "Bestelling niet gevonden", orderN: "Bestelling nr. {n}",
-    download: "Downloaden", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
+    download: "Downloaden", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
     s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_done: "Afgerond", s_cancelled: "Geannuleerd",
     waiver: "Ik ga ermee akkoord dat de download meteen beschikbaar is en zie daarmee af van mijn herroepingsrecht voor deze digitale inhoud.", waiverNeeded: "Vink het vakje aan om meteen te downloaden.",
     all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel",
@@ -68,7 +68,7 @@ export type Product = {
   id: string; slug: string; title: string; summary: string | null; body: string | null; image_url: string | null; category: string | null;
   price_cents: number; compare_cents: number | null; kind: "physical" | "digital"; stock: number | null; is_published: boolean; sort_order: number;
 };
-export type OrderItem = { product_id: string; title: string; price_cents: number; qty: number; kind: string; image_url: string | null; file_url?: string | null; has_file?: boolean };
+export type OrderItem = { product_id: string; title: string; price_cents: number; qty: number; kind: string; image_url: string | null; file_url?: string | null; has_file?: boolean; has_content?: boolean };
 export type Order = {
   id: string; number: number; name: string; email: string; status: "pending" | "paid" | "preparing" | "shipped" | "done" | "cancelled"; delivery: "none" | "pickup" | "shipping";
   address: string | null; subtotal_cents: number; shipping_cents: number; total_cents: number; gift_cents: number; due_cents?: number; created_at: string; items: OrderItem[];
@@ -544,6 +544,173 @@ function DownloadButton({ order, product }: { order: string; product: string }) 
   );
 }
 
+type Media = { title: string; kind: "video" | "audio"; url: string };
+/**
+ * A video or a sound bought: the browser's own player (full screen, speed, picture-in-picture), AirPlay on Apple
+ * devices and Chromecast / screens on Android and Chrome (Remote Playback), lock-screen controls (Media Session).
+ * Links last 4 hours: an expired one is asked again without losing the position.
+ */
+function MediaPlayer({ m, cover, refresh }: { m: Media; cover?: string; refresh: () => Promise<void> }) {
+  const t = useT();
+  const [el, setEl] = useState<HTMLMediaElement | null>(null);
+  const [cast, setCast] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const r = (el as HTMLMediaElement & { remote?: { watchAvailability: (cb: (a: boolean) => void) => Promise<number>; cancelWatchAvailability: (id?: number) => Promise<void> } }).remote;
+    let id: number | undefined;
+    r?.watchAvailability((a) => setCast(a)).then((x) => (id = x)).catch(() => setCast(false));
+    const apple = (e: Event) => setCast((e as Event & { availability?: string }).availability === "available");
+    el.addEventListener("webkitplaybacktargetavailabilitychanged", apple);
+    return () => { r?.cancelWatchAvailability(id).catch(() => {}); el.removeEventListener("webkitplaybacktargetavailabilitychanged", apple); };
+  }, [el]);
+  const onPlay = () => {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: m.title, artwork: cover ? [{ src: cover }] : [] });
+  };
+  const onError = async () => {
+    if (!el) return;
+    const at = el.currentTime;
+    toast(t("expired"));
+    await refresh();
+    el.currentTime = at;
+  };
+  const pick = () => {
+    const x = el as (HTMLMediaElement & { remote?: { prompt: () => Promise<void> }; webkitShowPlaybackTargetPicker?: () => void }) | null;
+    if (x?.webkitShowPlaybackTargetPicker) x.webkitShowPlaybackTargetPicker();
+    else x?.remote?.prompt().catch(() => {});
+  };
+  const common = { ref: setEl, src: m.url, controls: true, preload: "metadata", controlsList: "nodownload", onPlay, onError, onContextMenu: (e: React.MouseEvent) => e.preventDefault(), "x-webkit-airplay": "allow" } as const;
+  return (
+    <figure className="space-y-2">
+      <figcaption className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 font-medium">{m.kind === "audio" ? <Music className="size-4 shrink-0 text-[var(--brand)]" /> : <Film className="size-4 shrink-0 text-[var(--brand)]" />}<span className="truncate">{m.title}</span></span>
+        {cast && <Button size="sm" variant="ghost" onClick={pick} aria-label={t("cast")}><Cast className="size-4" /><span className="hidden sm:inline">{t("cast")}</span></Button>}
+      </figcaption>
+      {m.kind === "audio"
+        ? <audio {...common} className="w-full" />
+        : <video {...common} playsInline poster={cover} className="aspect-video w-full rounded-2xl bg-black" />}
+    </figure>
+  );
+}
+
+/** What a paid product gives access to (text, images, videos, sounds): checked by Usin against the paid order. */
+function MemberContent({ order, product, title, cover }: { order: string; product: string; title: string; cover?: string | null }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [c, setC] = useState<{ body: string; images: string[]; media: Media[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    const res = await fetch(notifyBase + "/shop/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order, product }) }).catch(() => null);
+    setBusy(false);
+    const j = res?.ok ? await res.json() : null;
+    if (!j) { toast(t("error"), "error"); return; }
+    setC(j);
+  };
+  return (
+    <>
+      <Button size="sm" loading={busy} onClick={async () => { if (!c) await load(); setOpen(true); }}><Lock className="size-4" /> {t("open")}</Button>
+      <Dialog open={open && !!c} onClose={() => setOpen(false)} title={title} wide>
+        {c && (
+          <div className="space-y-6">
+            {c.media.map((m, i) => <MediaPlayer key={i} m={m} cover={cover ?? undefined} refresh={load} />)}
+            {c.body && <div className="space-y-3 whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{c.body}</div>}
+            {c.images.length > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{c.images.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className="w-full rounded-2xl" onContextMenu={(e) => e.preventDefault()} />)}</div>}
+          </div>
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+type Extras = { body: string; images: string[]; media: { title: string; kind: "video" | "audio"; path: string }[] };
+/** The manager sets what buyers get after paying: videos or sounds, a text and images, all in the private storage. */
+export function ProductExtrasButton({ row }: { row: { id: string; kind?: string } }) {
+  const { supabase } = useContent();
+  const [open, setOpen] = useState(false);
+  const [x, setX] = useState<Extras>({ body: "", images: [], media: [] });
+  const [busy, setBusy] = useState("");
+  const [progress, setProgress] = useState(0);
+  if (row.kind !== "digital" || !supabase) return null;
+  const start = async () => {
+    const { data } = await supabase.from("usin_product_extras").select("body, images, media").eq("product_id", row.id).maybeSingle();
+    setX({ body: data?.body ?? "", images: data?.images ?? [], media: data?.media ?? [] });
+    setOpen(true);
+  };
+  const upload = async (file: File) => {
+    const path = `${row.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    const { error } = await supabase.storage.from("usin-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
+    if (error) { toast(/size|large|exceed/i.test(error.message) ? "Fichier trop lourd pour votre stockage : compressez-le ou passez à une offre Supabase supérieure." : "Envoi impossible, réessayez.", "error"); return null; }
+    return "usin-files/" + path;
+  };
+  /** Videos and sounds go straight from the browser to Usin's video storage (R2), with the progress shown. */
+  const sendMedia = async (file: File): Promise<string | null> => {
+    const { data } = await supabase.auth.getSession();
+    const res = await fetch(notifyBase + "/media/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: data.session?.access_token ?? "", product: row.id, name: file.name, size: file.size }) }).catch(() => null);
+    const j = res ? await res.json().catch(() => null) : null;
+    if (!res?.ok || !j?.url) { toast(j?.message || "Envoi impossible, réessayez.", "error"); return null; }
+    const ok = await new Promise<boolean>((done) => {
+      const x = new XMLHttpRequest();
+      x.open("PUT", j.url);
+      x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      x.upload.onprogress = (e) => e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
+      x.onload = () => done(x.status >= 200 && x.status < 300);
+      x.onerror = () => done(false);
+      x.send(file);
+    });
+    setProgress(0);
+    if (!ok) toast("Envoi interrompu : vérifiez la connexion et réessayez.", "error");
+    return ok ? j.path : null;
+  };
+  const add = async (files: FileList | null, as: "media" | "images") => {
+    if (!files?.length) return;
+    setBusy(as);
+    for (const f of Array.from(files)) {
+      const path = as === "media" ? await sendMedia(f) : await upload(f);
+      if (!path) continue;
+      setX((v) => as === "images" ? { ...v, images: [...v.images, path] } : { ...v, media: [...v.media, { title: f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), kind: f.type.startsWith("audio") ? "audio" : "video", path }] });
+    }
+    setBusy("");
+  };
+  const save = async () => {
+    setBusy("save");
+    const { error } = await supabase.from("usin_product_extras").upsert({ product_id: row.id, ...x, updated_at: new Date().toISOString() });
+    setBusy("");
+    if (error) return toast("Enregistrement impossible, réessayez.", "error");
+    toast("Contenu enregistré ✓");
+    setOpen(false);
+  };
+  const pick = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-black/10 px-4 text-sm font-medium dark:border-white/15";
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={start}><Lock className="size-4" /> Contenu réservé</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Contenu réservé aux acheteurs" wide footer={<Button loading={busy === "save"} onClick={save}>Enregistrer</Button>}>
+        <div className="space-y-5">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Visible uniquement après paiement, depuis la commande ou « Mes achats ». Les fichiers restent privés et ne peuvent pas être partagés par un lien public.</p>
+          <div className="space-y-2">
+            <p className="font-semibold">Vidéos et sons</p>
+            {x.media.map((m, i) => (
+              <div key={i} className="flex items-center gap-2">
+                {m.kind === "audio" ? <Music className="size-4 shrink-0" /> : <Film className="size-4 shrink-0" />}
+                <Input aria-label="Titre" value={m.title} onChange={(e) => setX({ ...x, media: x.media.map((y, k) => k === i ? { ...y, title: e.target.value } : y) })} />
+                <Button size="sm" variant="ghost" aria-label="Monter" disabled={!i} onClick={() => { const a = [...x.media]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setX({ ...x, media: a }); }}>↑</Button>
+                <Button size="sm" variant="ghost" aria-label="Retirer" onClick={() => setX({ ...x, media: x.media.filter((_, k) => k !== i) })}><Trash2 className="size-4" /></Button>
+              </div>
+            ))}
+            <label className={pick}><input type="file" multiple accept="video/*,audio/*" className="sr-only" disabled={!!busy} onChange={(e) => add(e.target.files, "media")} /><Plus className="size-4" /> {busy === "media" ? `Envoi… ${progress} %` : "Ajouter une vidéo ou un son"}</label>
+          </div>
+          <Field label="Texte d'accompagnement"><Textarea value={x.body} maxLength={20000} onChange={(e) => setX({ ...x, body: e.target.value })} /></Field>
+          <div className="space-y-2">
+            <p className="font-semibold">Images</p>
+            {x.images.length > 0 && <p className="text-sm text-neutral-600 dark:text-neutral-400">{x.images.length} image(s) <button type="button" className="underline" onClick={() => setX({ ...x, images: [] })}>tout retirer</button></p>}
+            <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => add(e.target.files, "images")} /><ImagePlus className="size-4" /> {busy === "images" ? "Envoi…" : "Ajouter des images"}</label>
+          </div>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 /** Sends the file of a product « à télécharger » to the app's private storage (sold, never public). */
 export function ProductFileButton({ row, reload }: { row: { id: string; file_path?: string | null; kind?: string }; reload: () => void }) {
   const { supabase } = useContent();
@@ -580,6 +747,7 @@ function OrderSummary({ o }: { o: Order }) {
               {i.qty} × {i.title}
             </span>
             <span className="flex items-center gap-2">
+              {i.has_content && <MemberContent order={o.id} product={i.product_id} title={i.title} cover={i.image_url} />}
               {i.has_file ? <DownloadButton order={o.id} product={i.product_id} /> : i.file_url && (
                 <ButtonLink to={i.file_url} size="sm" variant="secondary" target="_blank" rel="noopener">
                   <Download className="size-4" /> {t("download")}
@@ -747,7 +915,7 @@ export function ShopProducts() {
         { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit, il reste privé et n'est donné qu'aux acheteurs." },
         { key: "sort_order", label: "Ordre", type: "number" },
       ]}
-      actions={(r, reload) => <ProductFileButton row={r as never} reload={reload} />}
+      actions={(r, reload) => <><ProductFileButton row={r as never} reload={reload} /><ProductExtrasButton row={r as never} /></>}
     />
   );
 }

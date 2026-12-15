@@ -200,6 +200,7 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
     { id: "list", label: "Liste avec grand jour", styles: ["epure"], sketch: "list" },
     { id: "timeline", label: "Frise à faire défiler", styles: ["moderne"], sketch: "timeline" },
     { id: "tickets", label: "Tickets avec places restantes", styles: ["chaleureux", "moderne"], sketch: "tickets" },
+    { id: "calendar", label: "Calendrier du mois", styles: ["epure", "moderne", "chaleureux"], sketch: "tiles" },
   ] },
   { type: "promo", make: () => ({ kicker: "Pour les fêtes", title: "Offrez un moment de bien-être", text: "Une carte cadeau, valable un an, à imprimer ou à envoyer.", label: "Offrir une carte", to: "/offrir" }), layouts: [
     { id: "card3d", label: "Carte cadeau en relief", styles: ["moderne", "chaleureux"], sketch: "card3d" },
@@ -265,6 +266,7 @@ export const CATALOG: { type: BlockType; layouts: Layout[]; make: () => Partial<
   { type: "posts", make: () => ({ title: "Derniers articles", limit: 3 }), layouts: [
     { id: "magazine", label: "Magazine (un grand, les autres à côté)", styles: ["moderne", "epure"], sketch: "feature" },
     { id: "cards", label: "Cartes", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
+    { id: "list", label: "Liste épurée avec vignettes", styles: ["epure"], sketch: "menu" },
   ] },
   { type: "products", make: () => ({ title: "La boutique", limit: 4 }), layouts: [
     { id: "cards", label: "Cartes avec bouton panier", styles: ["epure", "chaleureux", "moderne"], sketch: "cards" },
@@ -833,6 +835,64 @@ function ReviewsBlock({ b, dark }: { b: Block; dark: boolean }) {
   );
 }
 
+/** The dates as a month calendar: arrows between months, a dot on each day with dates, the chosen day's dates below. */
+function MonthCalendar({ rows, dark, lang, url, when, places }: { rows: { s: OpenSlot; sv: BookingService }[]; dark: boolean; lang: string; url: (sv: BookingService) => string; when: (d: string) => string; places: (s: OpenSlot) => string }) {
+  const key = (d: Date) => d.toLocaleDateString("en-CA");
+  const first = new Date(rows[0].s.starts_at);
+  const [month, setMonth] = useState(() => new Date(first.getFullYear(), first.getMonth(), 1));
+  const [picked, setPicked] = useState(key(first));
+  const byDay = new Map<string, typeof rows>();
+  for (const r of rows) { const k = key(new Date(r.s.starts_at)); byDay.set(k, [...(byDay.get(k) ?? []), r]); }
+  const lead = (month.getDay() + 6) % 7;
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
+  const names = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: "short" }).replace(".", ""));
+  const go = (n: number) => {
+    const m = new Date(month.getFullYear(), month.getMonth() + n, 1);
+    setMonth(m);
+    const next = rows.find((r) => { const d = new Date(r.s.starts_at); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); });
+    if (next) setPicked(key(new Date(next.s.starts_at)));
+  };
+  const today = key(new Date());
+  const list = byDay.get(picked) ?? [];
+  const nav = "grid size-11 place-items-center rounded-full transition hover:bg-current/10 disabled:opacity-30";
+  return (
+    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+      <div className={cx("rounded-3xl p-3 sm:p-5", card(dark))}>
+        <div className="mb-3 flex items-center justify-between">
+          <button type="button" className={nav} aria-label="Mois précédent" disabled={month <= new Date(new Date().getFullYear(), new Date().getMonth(), 1)} onClick={() => go(-1)}><svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+          <p className="text-lg font-semibold first-letter:uppercase">{month.toLocaleDateString(lang, { month: "long", year: "numeric" })}</p>
+          <button type="button" className={nav} aria-label="Mois suivant" onClick={() => go(1)}><svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {names.map((n) => <span key={n} className="py-1 text-xs font-medium uppercase opacity-60">{n}</span>)}
+          {cells.map((d, i) => {
+            if (!d) return <span key={i} />;
+            const k = key(d), has = byDay.has(k), on = k === picked;
+            return (
+              <button key={i} type="button" disabled={!has} onClick={() => setPicked(k)} aria-pressed={on}
+                className={cx("relative grid aspect-square place-items-center rounded-2xl text-sm transition sm:text-base", has ? "font-semibold hover:bg-[var(--brand)]/10" : "opacity-40", on && "bg-[var(--brand)] text-white hover:bg-[var(--brand)] [[data-dark]_&]:bg-white [[data-dark]_&]:text-neutral-900", k === today && !on && "ring-1 ring-current/30")}>
+                {d.getDate()}
+                {has && !on && <span className="absolute bottom-1.5 size-1.5 rounded-full bg-[var(--brand)] [[data-dark]_&]:bg-white" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="space-y-3" aria-live="polite">
+        {list.length ? list.map(({ s, sv }) => (
+          <SmartLink key={s.id} to={url(sv)} className={cx("block space-y-1 rounded-3xl p-5 transition hover:-translate-y-0.5", card(dark))}>
+            <p className="text-sm font-semibold uppercase tracking-wide opacity-70">{when(s.starts_at)}</p>
+            <p className="text-lg font-semibold">{sv.title}</p>
+            {s.location && <p className="text-sm opacity-70">{s.location}</p>}
+            {places(s) && <p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{places(s)}</p>}
+          </SmartLink>
+        )) : <p className="rounded-3xl p-5 text-center opacity-70">—</p>}
+      </div>
+    </div>
+  );
+}
+
 function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
   const { supabase, lang } = useContent();
   const t = useW();
@@ -845,13 +905,14 @@ function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
   const rows = (data ?? [])
     .map((s) => ({ s, sv: services.find((x) => x.id === s.service_id) }))
     .filter((r) => r.sv && r.sv.kind === "session" && (!b.category || r.sv.category === b.category) && (!b.ids?.length || b.ids.includes(r.sv.id)))
-    .slice(0, b.limit || 4) as { s: OpenSlot; sv: BookingService }[];
+    .slice(0, b.layout === "calendar" ? 300 : b.limit || 4) as { s: OpenSlot; sv: BookingService }[];
   if (!rows.length) return null;
   const day = (d: string) => new Date(d).toLocaleDateString(lang, { day: "numeric" });
   const month = (d: string) => new Date(d).toLocaleDateString(lang, { month: "short" });
   const when = (d: string) => new Date(d).toLocaleDateString(lang, { weekday: "long" }) + " · " + new Date(d).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   const places = (s: OpenSlot) => (s.places_left <= 0 ? t("full") : s.capacity > 1 ? `${s.places_left} ${t("places")}` : "");
   const head = <Head b={b} center={b.layout !== "list"} />;
+  if (b.layout === "calendar") return <div>{head}<MonthCalendar rows={rows} dark={dark} lang={lang} url={(sv) => serviceUrl(sv, cats)} when={when} places={places} /></div>;
   if (b.layout === "timeline")
     return (
       <div>
@@ -1540,9 +1601,9 @@ function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
   const t = useW();
   const { data } = useData<Post[]>("blocks:posts", async () => {
     if (!supabase) return { data: [], error: null };
-    const res = await supabase.from("posts").select("id, slug, title, excerpt, cover_url, published_at, i18n").eq("is_published", true).lte("published_at", new Date().toISOString()).order("published_at", { ascending: false }).limit(12);
+    const res = await supabase.from("posts").select("id, slug, title, excerpt, cover_url, published_at, i18n").eq("is_published", true).lte("published_at", new Date().toISOString()).order("published_at", { ascending: false }).limit(60);
     if (res.error) {
-      const again = await supabase.from("posts").select("id, slug, title, excerpt, cover_url, published_at").eq("is_published", true).order("published_at", { ascending: false }).limit(12);
+      const again = await supabase.from("posts").select("id, slug, title, excerpt, cover_url, published_at").eq("is_published", true).order("published_at", { ascending: false }).limit(60);
       return { data: again.data ?? [], error: null };
     }
     return { data: res.data ?? [], error: null };
@@ -1557,6 +1618,26 @@ function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="space-y-2 p-5"><p className="text-xs uppercase tracking-wide opacity-60">{day(p.published_at)}</p><p className={cx("font-semibold group-hover:underline", big ? "text-2xl" : "text-lg")}>{p.title}</p>{p.excerpt && <p className="line-clamp-2 text-sm opacity-75">{p.excerpt}</p>}<p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{t("readMore")} →</p></div>
     </SmartLink>
   );
+  if (b.layout === "list")
+    return (
+      <div className="mx-auto max-w-3xl">
+        <Head b={b} />
+        <ul className="divide-y divide-current/10">
+          {list.map((p) => (
+            <li key={p.id}>
+              <SmartLink to={`${base}/${p.slug}`} className="group flex items-center gap-4 py-4 sm:gap-6">
+                {p.cover_url && <img src={p.cover_url} alt="" loading="lazy" className="size-20 shrink-0 rounded-2xl object-cover sm:size-24" />}
+                <span className="min-w-0 space-y-1">
+                  <span className="block text-xs uppercase tracking-wide opacity-60">{day(p.published_at)}</span>
+                  <span className="block text-lg font-semibold leading-snug group-hover:underline">{p.title}</span>
+                  {p.excerpt && <span className="line-clamp-2 block text-sm opacity-75">{p.excerpt}</span>}
+                </span>
+              </SmartLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   if (b.layout === "magazine" && list.length > 1)
     return <div><Head b={b} /><div className="grid gap-5 lg:grid-cols-2">{tile(list[0], true)}<div className="grid gap-5">{list.slice(1).map((p) => tile(p))}</div></div></div>;
   return <div><Head b={b} center={b.align === "center"} /><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((p) => tile(p))}</div></div>;

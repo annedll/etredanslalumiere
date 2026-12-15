@@ -12,7 +12,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { useSeo } from "./seo";
 import { startCheckout } from "./payments";
 import { GiftCodeField } from "./gift";
-import { ProductFileButton } from "./shop";
+import { ProductFileButton, ProductExtrasButton } from "./shop";
 
 // ------------------------------------------------------------------ texts
 
@@ -1584,7 +1584,7 @@ export function Catalogue() {
               { key: "slug", label: "Adresse de la page", type: "slug" },
               { key: "sort_order", label: "Ordre", type: "number" },
             ]}
-            actions={(r, reload) => <ProductFileButton row={r as never} reload={reload} />}
+            actions={(r, reload) => <><ProductFileButton row={r as never} reload={reload} /><ProductExtrasButton row={r as never} /></>}
           />
         )}
       </div>
