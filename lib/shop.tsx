@@ -16,7 +16,7 @@ const T: Record<string, Record<string, string>> = {
   fr: {
     add: "Ajouter au panier", added: "Ajouté au panier", cart: "Panier", seeCart: "Voir le panier", empty: "Votre panier est vide", continue: "Continuer mes achats",
     remove: "Retirer", qty: "Quantité", subtotal: "Sous-total", shipping: "Livraison", free: "Offerte", total: "Total", gift: "Carte cadeau", due: "À payer",
-    delivery: "Réception", pickup: "Retrait sur place", ship: "Livraison à domicile", digital: "À télécharger", address: "Adresse de livraison",
+    delivery: "Réception", pickup: "Retrait sur place", ship: "Livraison à domicile", digital: "À télécharger", online: "Accès en ligne", address: "Adresse de livraison",
     contact: "Vos coordonnées", name: "Nom et prénom", email: "Email", phone: "Téléphone (facultatif)", note: "Un mot pour nous (facultatif)",
     pay: "Payer", order: "Commander", required: "Champ obligatoire", badEmail: "Email invalide", error: "Une erreur est survenue, réessayez.",
     outOfStock: "Plus assez de stock pour : {x}", unavailable: "Un article n'est plus disponible : il a été retiré du panier.", soldOut: "Épuisé", left: "Plus que {n}",
@@ -30,7 +30,7 @@ const T: Record<string, Record<string, string>> = {
   en: {
     add: "Add to cart", added: "Added to cart", cart: "Cart", seeCart: "View cart", empty: "Your cart is empty", continue: "Continue shopping",
     remove: "Remove", qty: "Quantity", subtotal: "Subtotal", shipping: "Delivery", free: "Free", total: "Total", gift: "Gift card", due: "To pay",
-    delivery: "Delivery", pickup: "Pick up on site", ship: "Home delivery", digital: "To download", address: "Delivery address",
+    delivery: "Delivery", pickup: "Pick up on site", ship: "Home delivery", digital: "To download", online: "Online access", address: "Delivery address",
     contact: "Your details", name: "Full name", email: "Email", phone: "Phone (optional)", note: "A note for us (optional)",
     pay: "Pay", order: "Order", required: "Required", badEmail: "Invalid email", error: "Something went wrong, try again.",
     outOfStock: "Not enough stock for: {x}", unavailable: "An item is no longer available: it was removed from the cart.", soldOut: "Sold out", left: "Only {n} left",
@@ -44,7 +44,7 @@ const T: Record<string, Record<string, string>> = {
   nl: {
     add: "In winkelmand", added: "Toegevoegd aan winkelmand", cart: "Winkelmand", seeCart: "Winkelmand bekijken", empty: "Uw winkelmand is leeg", continue: "Verder winkelen",
     remove: "Verwijderen", qty: "Aantal", subtotal: "Subtotaal", shipping: "Levering", free: "Gratis", total: "Totaal", gift: "Cadeaubon", due: "Te betalen",
-    delivery: "Ontvangst", pickup: "Ophalen ter plaatse", ship: "Levering aan huis", digital: "Te downloaden", address: "Leveringsadres",
+    delivery: "Ontvangst", pickup: "Ophalen ter plaatse", ship: "Levering aan huis", digital: "Te downloaden", online: "Online toegang", address: "Leveringsadres",
     contact: "Uw gegevens", name: "Naam en voornaam", email: "E-mail", phone: "Telefoon (optioneel)", note: "Een woordje voor ons (optioneel)",
     pay: "Betalen", order: "Bestellen", required: "Verplicht veld", badEmail: "Ongeldig e-mailadres", error: "Er ging iets mis, probeer opnieuw.",
     outOfStock: "Niet genoeg voorraad voor: {x}", unavailable: "Een artikel is niet meer beschikbaar: het werd uit de winkelmand gehaald.", soldOut: "Uitverkocht", left: "Nog {n} over",
@@ -292,12 +292,7 @@ export function ProductPage({ slug: given, base = "/boutique", cartPath = "/pani
         <h1 className="text-3xl font-bold text-neutral-900 dark:text-neutral-100">{p.title}</h1>
         <Price p={p} className="text-xl" />
         {p.summary && <p className="text-lg text-neutral-700 dark:text-neutral-300">{p.summary}</p>}
-        {p.kind === "digital" && (
-          <Badge tone="neutral">
-            <Download className="mr-1 inline size-3.5" />
-            {t("digital")}
-          </Badge>
-        )}
+        {p.kind === "digital" && <DigitalBadge id={p.id} />}
         {p.stock !== null && p.stock > 0 && p.stock <= 3 && <p className="text-sm text-amber-700 dark:text-amber-400">{t("left", { n: p.stock })}</p>}
         <div className="flex flex-wrap items-center gap-3">
           {max > 1 && <Stepper value={qty} max={max} onChange={setQty} />}
@@ -779,6 +774,18 @@ export function MyLibrary() {
       ))}
     </div>
   );
+}
+
+/** « À télécharger », or « Accès en ligne » for videos and sounds played in the library. */
+function DigitalBadge({ id }: { id: string }) {
+  const t = useT();
+  const { supabase } = useContent();
+  const { data } = useData<Summary[]>(supabase ? "shop:media:" + id : null, async () => {
+    const res = await supabase!.rpc("usin_product_media", { p_id: id });
+    return { data: (res.data as Summary[]) ?? [], error: null };
+  });
+  const online = !!data?.length;
+  return <Badge tone="neutral">{online ? <Play className="mr-1 inline size-3.5" /> : <Download className="mr-1 inline size-3.5" />}{t(online ? "online" : "digital")}</Badge>;
 }
 
 /** On a product's page: what it contains (titles, durations) and the free extracts, playable right there. */
