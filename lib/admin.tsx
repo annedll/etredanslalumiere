@@ -753,7 +753,7 @@ export function CrudTable({
   /** A block of the window that is not a column (e.g. the prices of a service), placed before a section of the form. */
   extra?: { before: string; node: (row: Row) => ReactNode };
   /** After the row is saved (its id known): saves what `extra` edits. Returns an error text, or null. */
-  afterSave?: (saved: Row) => Promise<string | null>;
+  afterSave?: (saved: Row, created: boolean) => Promise<string | null>;
   /** After any save or deletion, e.g. to refresh counts shown elsewhere on the page. */
   onChange?: () => void;
 }) {
@@ -801,7 +801,7 @@ export function CrudTable({
     const q = editing.id ? supabase.from(table).update(payload).eq("id", editing.id) : supabase.from(table).insert({ ...defaults, ...where, ...payload });
     const res = afterSave ? await q.select().single() : await q;
     if (res.error) { setBusy(false); return toast(res.error.message, "error"); }
-    const err = afterSave ? await afterSave({ ...editing, ...(res.data ?? {}) }) : null;
+    const err = afterSave ? await afterSave({ ...editing, ...(res.data ?? {}) }, !editing.id) : null;
     setBusy(false);
     if (err) return toast(err, "error");
     toast(tr("saved"));

@@ -1628,7 +1628,7 @@ export function Catalogue() {
       hint="Ce qu'on achète : un objet, un e-book, des vidéos ou des sons."
       addLabel="Nouveau produit"
       onChange={refreshAll}
-      afterSave={async (saved) => { if (saved.kind === "digital" && saved.id) setExtrasFor({ id: saved.id, kind: "digital", title: saved.title }); return null; }}
+      afterSave={async (saved, created) => { if (created && saved.kind === "digital" && saved.id) setExtrasFor({ id: saved.id, kind: "digital", title: saved.title }); return null; }}
       nouns={{ add: "Nouveau produit", edit: "Modifier le produit" }}
       orderBy="sort_order"
       ascending
@@ -1639,7 +1639,7 @@ export function Catalogue() {
         <div className="space-y-2 rounded-2xl bg-[var(--brand)]/5 p-4">
           <p className="text-sm font-semibold">Ce que reçoit l'acheteur</p>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">Vidéos, sons, PDF, images et textes, visibles seulement après l'achat.</p>
-          {r.id ? <div><ProductExtrasButton row={r as never} /></div> : <p className="text-sm text-neutral-600 dark:text-neutral-400">En enregistrant, la fenêtre pour ajouter les vidéos, sons, textes et images s'ouvre aussitôt.</p>}
+          {r.id ? <div><ProductExtrasButton row={r as never} /></div> : <p className="text-sm text-neutral-600 dark:text-neutral-400">En enregistrant ce nouveau produit, la fenêtre pour ajouter les vidéos, sons, PDF et images s'ouvre aussitôt.</p>}
         </div>
       ) : null }}
       columns={[
