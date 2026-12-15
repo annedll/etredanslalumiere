@@ -109,16 +109,6 @@
       "description": "Un temps de soin pour prendre soin de vous, vous retrouver, vous apaiser et vous régénérer...Egalement pour votre en animal de compagnie. Recevez un soin de vot"
     },
     {
-      "path": "/soins/genealogie-soin-energetique",
-      "title": "Généalogie et soin énergétique · Être dans la lumière",
-      "description": "Prendre conscience de son arbre et de ses schémas répétitifs."
-    },
-    {
-      "path": "/soins/accompagnement",
-      "title": "Accompagnement · Être dans la lumière",
-      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
-    },
-    {
       "path": "/formations/reiki-usui",
       "title": "Reiki Usui Niveau 1 · Être dans la lumière",
       "description": "Initiation en 1er degré de Reiki Usui, pouvoir se connecter à l'énergie universelle, s'auto-traiter et faire des soins aux autres et au Vivant. Préceptes du Rei"
@@ -152,6 +142,16 @@
       "path": "/formations/cursus-maitrise-reiki-usui",
       "title": "Cursus Maîtrise Reiki Usui · Être dans la lumière",
       "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette phylosophie de vie, cette énergie et sa pratique, avancez vers "
+    },
+    {
+      "path": "/soins/genealogie-soin-energetique",
+      "title": "Généalogie et soin énergétique · Être dans la lumière",
+      "description": "Prendre conscience de son arbre et de ses schémas répétitifs."
+    },
+    {
+      "path": "/soins/accompagnement",
+      "title": "Accompagnement · Être dans la lumière",
+      "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
     },
     {
       "path": "/ateliers/meditations-hebdomadaires",
