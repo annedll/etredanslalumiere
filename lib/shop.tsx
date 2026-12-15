@@ -2,7 +2,7 @@
 // Its tables (usin_products, usin_orders) are installed by Usin. Prices always come from the database.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Play, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
+import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Pencil, Play, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
 import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
@@ -22,7 +22,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Plus assez de stock pour : {x}", unavailable: "Un article n'est plus disponible : il a été retiré du panier.", soldOut: "Épuisé", left: "Plus que {n}",
     thanks: "Merci pour votre commande !", thanksText: "Un email de confirmation vous a été envoyé.", waiting: "Paiement en cours de confirmation…",
     unpaid: "Cette commande n'est pas encore payée.", payRest: "Payer {x}", notFound: "Commande introuvable", orderN: "Commande n° {n}",
-    download: "Télécharger", track: "Piste {n} sur {of}", resumed: "reprise à {at}", next: "Suivant", about: "Introduction", tracks1: "1 piste", tracksN: "{n} pistes", libEmpty: "Les vidéos et sons que vous achetez apparaîtront ici, prêts à être lus.", containsAudio1: "1 enregistrement audio", containsAudioN: "{n} enregistrements audio", containsVideo1: "1 vidéo", containsVideoN: "{n} vidéos", containsMixed: "{n} vidéos et sons", afterBuy: "Accessible juste après l'achat, dans « Ma bibliothèque » de votre compte.", extract: "Extrait", locked: "Après achat", library: "Ma bibliothèque", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
+    download: "Télécharger", track: "Piste {n} sur {of}", resumed: "reprise à {at}", next: "Suivant", about: "Introduction", tracks1: "1 piste", tracksN: "{n} pistes", libEmpty: "Les vidéos et sons que vous achetez apparaîtront ici, prêts à être lus.", containsAudio1: "1 enregistrement audio", containsAudioN: "{n} enregistrements audio", containsVideo1: "1 vidéo", containsVideoN: "{n} vidéos", containsMixed: "{n} vidéos et sons", afterBuy: "Accessible juste après l'achat, dans « Ma bibliothèque » de votre compte.", extract: "Extrait", extractEnd: "Fin de l'extrait : la suite est accessible après l'achat.", locked: "Après achat", library: "Ma bibliothèque", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
     s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_done: "Terminée", s_cancelled: "Annulée",
     waiver: "J'accepte que le téléchargement soit disponible tout de suite et je renonce ainsi à mon droit de rétractation pour ce contenu numérique.", waiverNeeded: "Cochez la case pour pouvoir télécharger tout de suite.",
     all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique",
@@ -36,7 +36,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Not enough stock for: {x}", unavailable: "An item is no longer available: it was removed from the cart.", soldOut: "Sold out", left: "Only {n} left",
     thanks: "Thank you for your order!", thanksText: "A confirmation email has been sent to you.", waiting: "Confirming the payment…",
     unpaid: "This order is not paid yet.", payRest: "Pay {x}", notFound: "Order not found", orderN: "Order #{n}",
-    download: "Download", track: "Track {n} of {of}", resumed: "resumed at {at}", next: "Next", about: "Introduction", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "The videos and sounds you buy will appear here, ready to play.", containsAudio1: "1 audio recording", containsAudioN: "{n} audio recordings", containsVideo1: "1 video", containsVideoN: "{n} videos", containsMixed: "{n} videos and sounds", afterBuy: "Available right after purchase, in « My library » in your account.", extract: "Preview", locked: "After purchase", library: "My library", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
+    download: "Download", track: "Track {n} of {of}", resumed: "resumed at {at}", next: "Next", about: "Introduction", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "The videos and sounds you buy will appear here, ready to play.", containsAudio1: "1 audio recording", containsAudioN: "{n} audio recordings", containsVideo1: "1 video", containsVideoN: "{n} videos", containsMixed: "{n} videos and sounds", afterBuy: "Available right after purchase, in « My library » in your account.", extract: "Preview", extractEnd: "End of the preview: the rest is available after purchase.", locked: "After purchase", library: "My library", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
     s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_done: "Completed", s_cancelled: "Cancelled",
     waiver: "I agree that the download is available right away and I therefore give up my right of withdrawal for this digital content.", waiverNeeded: "Tick the box to download right away.",
     all: "All", noProducts: "No products yet.", back: "Back to the shop",
@@ -50,7 +50,7 @@ const T: Record<string, Record<string, string>> = {
     outOfStock: "Niet genoeg voorraad voor: {x}", unavailable: "Een artikel is niet meer beschikbaar: het werd uit de winkelmand gehaald.", soldOut: "Uitverkocht", left: "Nog {n} over",
     thanks: "Bedankt voor uw bestelling!", thanksText: "U ontving een bevestiging per e-mail.", waiting: "Betaling wordt bevestigd…",
     unpaid: "Deze bestelling is nog niet betaald.", payRest: "{x} betalen", notFound: "Bestelling niet gevonden", orderN: "Bestelling nr. {n}",
-    download: "Downloaden", track: "Track {n} van {of}", resumed: "hervat op {at}", next: "Volgende", about: "Inleiding", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "De video's en geluiden die u koopt verschijnen hier, klaar om af te spelen.", containsAudio1: "1 audio-opname", containsAudioN: "{n} audio-opnames", containsVideo1: "1 video", containsVideoN: "{n} video's", containsMixed: "{n} video's en geluiden", afterBuy: "Direct na aankoop beschikbaar, in « Mijn bibliotheek » van uw account.", extract: "Fragment", locked: "Na aankoop", library: "Mijn bibliotheek", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
+    download: "Downloaden", track: "Track {n} van {of}", resumed: "hervat op {at}", next: "Volgende", about: "Inleiding", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "De video's en geluiden die u koopt verschijnen hier, klaar om af te spelen.", containsAudio1: "1 audio-opname", containsAudioN: "{n} audio-opnames", containsVideo1: "1 video", containsVideoN: "{n} video's", containsMixed: "{n} video's en geluiden", afterBuy: "Direct na aankoop beschikbaar, in « Mijn bibliotheek » van uw account.", extract: "Fragment", extractEnd: "Einde van het fragment: de rest is beschikbaar na aankoop.", locked: "Na aankoop", library: "Mijn bibliotheek", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
     s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_done: "Afgerond", s_cancelled: "Geannuleerd",
     waiver: "Ik ga ermee akkoord dat de download meteen beschikbaar is en zie daarmee af van mijn herroepingsrecht voor deze digitale inhoud.", waiverNeeded: "Vink het vakje aan om meteen te downloaden.",
     all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel",
@@ -542,7 +542,7 @@ function DownloadButton({ order, product }: { order: string; product: string }) 
 
 type Track = { title: string; kind: "video" | "audio"; url: string; duration: number | null; text: string; images: string[] };
 type Content = { body: string; images: string[]; media: Track[] };
-type Summary = { title: string; kind: "video" | "audio"; duration: number | null; preview: boolean };
+type Summary = { title: string; kind: "video" | "audio"; duration: number | null; preview: boolean; from?: number | null; to?: number | null };
 
 /** 754 s → « 12:34 », 4 800 s → « 1:20:00 ». */
 const clock = (s: number | null | undefined) => {
@@ -702,7 +702,7 @@ function Playlist({ product, title, cover, c, reload }: { product: string; title
         {tr.text && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{tr.text}</div>}
         <Gallery urls={tr.images} />
         {(c.body || c.images.length > 0) && (
-          <details className="group rounded-2xl border border-black/10 p-4 dark:border-white/10">
+          <details open className="group rounded-2xl border border-black/10 p-4 dark:border-white/10">
             <summary className="flex cursor-pointer list-none items-center justify-between font-medium">{t("about")}<Plus className="size-4 transition group-open:rotate-45" /></summary>
             <div className="mt-3 space-y-4">
               {c.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{c.body}</div>}
@@ -788,16 +788,45 @@ function DigitalBadge({ id }: { id: string }) {
   return <Badge tone="neutral">{online ? <Play className="mr-1 inline size-3.5" /> : <Download className="mr-1 inline size-3.5" />}{t(online ? "online" : "digital")}</Badge>;
 }
 
-/** On a product's page: what it contains (titles, durations) and the free extracts, playable right there. */
+/** The free extract of a track: only the part chosen by the manager (from → to), stopped at its end. */
+function Extract({ kind, url, from, to, onEnd }: { kind: "video" | "audio"; url: string; from: number; to: number | null; onEnd: () => void }) {
+  const t = useT();
+  const [ended, setEnded] = useState(false);
+  const props = {
+    src: url + (url.includes("#") ? "" : `#t=${from}${to ? "," + to : ""}`), controls: true, autoPlay: true, playsInline: true, preload: "auto", controlsList: "nodownload",
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => { if (e.currentTarget.currentTime < from) e.currentTarget.currentTime = from; e.currentTarget.play().catch(() => {}); },
+    onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const m = e.currentTarget;
+      if (to && m.currentTime >= to) { m.pause(); m.currentTime = from; setEnded(true); onEnd(); }
+      else if (m.currentTime < from - 0.5) m.currentTime = from;
+    },
+    onPlay: () => setEnded(false),
+  } as const;
+  return (
+    <div className="space-y-2">
+      {kind === "audio" ? <audio {...props} className="w-full" /> : <video {...props} className="aspect-video w-full rounded-2xl bg-black" />}
+      {ended && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{t("extractEnd")}</p>}
+    </div>
+  );
+}
+
+/** On a product's page: what it contains (titles, durations) and the free extracts, ready to play on the first tap. */
 function ProductMedia({ id }: { id: string }) {
   const t = useT();
   const { supabase } = useContent();
-  const [playing, setPlaying] = useState<{ k: number; url: string } | null>(null);
-  const [busy, setBusy] = useState(-1);
+  const [playing, setPlaying] = useState<number | null>(null);
+  const [urls, setUrls] = useState<Record<number, string>>({});
   const { data } = useData<Summary[]>(supabase ? "shop:media:" + id : null, async () => {
     const res = await supabase!.rpc("usin_product_media", { p_id: id });
     return { data: (res.data as Summary[]) ?? [], error: null };
   });
+  // The extracts' links are asked in advance: a tap plays at once.
+  useEffect(() => {
+    (data ?? []).forEach((m, k) => {
+      if (m.preview && !urls[k]) contentApi("/shop/preview", { product: id, index: k }).then((j) => j?.url && setUrls((u) => ({ ...u, [k]: j.url })));
+    });
+  }, [data]);
   if (!data?.length) return null;
   const sum = data.reduce((a, m) => a + (m.duration ?? 0), 0);
   const kinds = new Set(data.map((m) => m.kind));
@@ -808,33 +837,44 @@ function ProductMedia({ id }: { id: string }) {
         <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("afterBuy")}</p>
       </div>
       <ol className="divide-y divide-black/5 dark:divide-white/10">
-        {data.map((m, k) => (
-          <li key={k} className="space-y-2 py-2.5">
-            <div className="flex items-center gap-3">
-              {m.kind === "audio" ? <Music className="size-4 shrink-0 text-[var(--brand)]" /> : <Film className="size-4 shrink-0 text-[var(--brand)]" />}
-              <span className="min-w-0 flex-1 leading-snug">{m.title}</span>
-              {m.preview ? (
-                <Button size="sm" variant="secondary" loading={busy === k} onClick={async () => {
-                  if (playing?.k === k) return setPlaying(null);
-                  setBusy(k);
-                  const j = await contentApi("/shop/preview", { product: id, index: k });
-                  setBusy(-1);
-                  if (j?.url) setPlaying({ k, url: j.url }); else toast(t("error"), "error");
-                }}><Play className="size-4" /> {t("extract")}</Button>
-              ) : <Lock className="size-4 shrink-0 opacity-40" aria-label={t("locked")} />}
-              <span className="w-14 shrink-0 text-right text-sm tabular-nums opacity-60">{clock(m.duration)}</span>
-            </div>
-            {playing?.k === k && (m.kind === "audio"
-              ? <audio src={playing.url} controls autoPlay controlsList="nodownload" className="w-full" />
-              : <video src={playing.url} controls autoPlay playsInline controlsList="nodownload" className="aspect-video w-full rounded-2xl bg-black" />)}
-          </li>
-        ))}
+        {data.map((m, k) => {
+          const from = Math.max(0, Number(m.from) || 0);
+          const to = m.to ? Number(m.to) : null;
+          return (
+            <li key={k} className="space-y-2 py-2.5">
+              <div className="flex items-center gap-3">
+                {m.kind === "audio" ? <Music className="size-4 shrink-0 text-[var(--brand)]" /> : <Film className="size-4 shrink-0 text-[var(--brand)]" />}
+                <span className="min-w-0 flex-1 leading-snug">{m.title}</span>
+                {m.preview ? (
+                  <Button size="sm" variant="secondary" loading={!urls[k] && playing === k} onClick={() => setPlaying(playing === k ? null : k)}>
+                    <Play className="size-4" /> {t("extract")}{to ? ` · ${clock(to - from)}` : ""}
+                  </Button>
+                ) : <Lock className="size-4 shrink-0 opacity-40" aria-label={t("locked")} />}
+                <span className="w-14 shrink-0 text-right text-sm tabular-nums opacity-60">{clock(m.duration)}</span>
+              </div>
+              {playing === k && urls[k] && <Extract kind={m.kind} url={urls[k]} from={from} to={to} onEnd={() => {}} />}
+            </li>
+          );
+        })}
       </ol>
     </Card>
   );
 }
 
-type ExtraMedia = { title: string; kind: "video" | "audio"; path: string; duration?: number; preview?: boolean; text?: string; images?: string[] };
+type ExtraMedia = { title: string; kind: "video" | "audio"; path: string; duration?: number; preview?: boolean; from?: number; to?: number; text?: string; images?: string[] };
+/** A time typed as « 1:30 » (minutes:seconds) or « 90 » (seconds). */
+function TimeInput({ value, max, onChange }: { value: number; max?: number; onChange: (v: number) => void }) {
+  const [txt, setTxt] = useState(clock(value) || "0:00");
+  useEffect(() => setTxt(clock(value) || "0:00"), [value]);
+  const commit = () => {
+    const p = txt.trim().split(":").map(Number);
+    if (p.some((x) => !isFinite(x))) return setTxt(clock(value) || "0:00");
+    let v = p.reduce((a, x) => a * 60 + x, 0);
+    if (max) v = Math.min(v, Math.floor(max));
+    onChange(Math.max(0, Math.round(v)));
+  };
+  return <input aria-label="Minutes:secondes" inputMode="numeric" className="h-9 w-20 rounded-xl border border-black/10 bg-white px-2 text-center tabular-nums dark:border-white/15 dark:bg-neutral-900" value={txt} onChange={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+}
 type Extras = { body: string; images: string[]; media: ExtraMedia[] };
 /** How long a video or sound lasts, read in the browser before sending it. */
 const durationOf = (file: File) => new Promise<number | undefined>((done) => {
@@ -884,6 +924,11 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   const [progress, setProgress] = useState(0);
   const [drag, setDrag] = useState(false);
   const [doc, setDoc] = useState<string | null>(null);
+  const summary = useData<Summary[]>(supabase && row.kind === "digital" ? "shop:media:" + row.id : null, async () => {
+    const res = await supabase!.rpc("usin_product_media", { p_id: row.id });
+    return { data: (res.data as Summary[]) ?? [], error: null };
+  });
+  const has = (summary.data?.length ?? 0) > 0;
   useEffect(() => { if (autoOpen) void start(); }, [autoOpen]);
   if (row.kind !== "digital" || !supabase) return null;
   const token = async () => (await supabase.auth.getSession()).data.session?.access_token ?? "";
@@ -904,6 +949,7 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
     if (gone.some((p) => p.startsWith("r2:"))) fetch(notifyBase + "/media/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: await token(), paths: gone.filter((p) => p.startsWith("r2:")) }) }).catch(() => {});
     const own = gone.filter((p) => p.startsWith("usin-files/")).map((p) => p.slice("usin-files/".length));
     if (own.length) supabase.storage.from("usin-files").remove(own);
+    invalidate("shop:media:" + row.id);
     if (!quiet) toast("Contenu enregistré ✓");
     return true;
   };
@@ -1023,7 +1069,7 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
   const sum = x.media.reduce((a, m) => a + (m.duration ?? 0), 0);
   return (
     <>
-      {!autoOpen && <Button size="sm" onClick={start}><Plus className="size-4" /> Ajouter le contenu</Button>}
+      {!autoOpen && <Button size="sm" variant={has ? "secondary" : undefined} onClick={start}>{has ? <><Pencil className="size-4" /> Modifier le contenu</> : <><Plus className="size-4" /> Ajouter le contenu</>}</Button>}
       <Dialog open={open} onClose={async () => { if (!dirty || (await confirmAction("Enregistrer les changements avant de fermer ?"))) { if (dirty) await persist(x); } setOpen(false); onClosed?.(); }} title={`Contenu de l'achat · ${row.title ?? ""}`} wide
         footer={<Button loading={busy === "save"} disabled={!!busy && busy !== "save"} onClick={async () => { setBusy("save"); if (await persist(x)) { setOpen(false); onClosed?.(); } setBusy(""); }}>Enregistrer</Button>}>
         <div className="space-y-6">
@@ -1051,13 +1097,22 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
                   <span className="hidden w-14 shrink-0 text-right text-sm tabular-nums text-neutral-500 sm:block">{clock(m.duration)}</span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!m.preview} onChange={(e) => edit(k, { preview: e.target.checked })} /> Extrait gratuit (écoutable avant achat)</label>
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!m.preview} onChange={(e) => edit(k, e.target.checked ? { preview: true, from: m.from ?? 0, to: m.to ?? Math.min(60, m.duration ?? 60) } : { preview: false })} /> Extrait gratuit, avant l'achat</label>
                   <span className="flex gap-1">
                     <Button size="sm" variant="ghost" aria-label="Monter" disabled={!k} onClick={() => move(k, -1)}>↑</Button>
                     <Button size="sm" variant="ghost" aria-label="Descendre" disabled={k === x.media.length - 1} onClick={() => move(k, 1)}>↓</Button>
                     <Button size="sm" variant="ghost" aria-label="Retirer" onClick={async () => { if (await confirmAction(`Retirer « ${m.title} » ? Le fichier sera supprimé.`)) setX((v) => ({ ...v, media: v.media.filter((_, j) => j !== k) })); }}><Trash2 className="size-4" /></Button>
                   </span>
                 </div>
+                {m.preview && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--brand)]/5 p-3 text-sm">
+                    <span>Extrait de</span>
+                    <TimeInput value={m.from ?? 0} max={m.duration} onChange={(v) => edit(k, { from: v })} />
+                    <span>à</span>
+                    <TimeInput value={m.to ?? Math.min(60, m.duration ?? 60)} max={m.duration} onChange={(v) => edit(k, { to: v })} />
+                    <span className="text-neutral-500">({clock(Math.max(0, (m.to ?? 60) - (m.from ?? 0))) || "0:00"})</span>
+                  </div>
+                )}
                 <details className="group" open={!!(m.text || m.images?.length)}>
                   <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm font-medium text-[var(--brand)]"><Plus className="size-4 transition group-open:rotate-45" /> Texte et images de cette piste</summary>
                   <div className="mt-2 space-y-3">
@@ -1079,7 +1134,8 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
             </section>
           )}
           <section className="space-y-3">
-            <h3 className="font-semibold">Introduction (pour tout le contenu)</h3>
+            <h3 className="font-semibold">Texte d'accueil pour les acheteurs</h3>
+            <p className="-mt-2 text-sm text-neutral-500">Visible après l'achat, en haut du lecteur. Pour la page de vente, utilisez le Résumé et la Description du produit.</p>
             <Textarea aria-label="Introduction" placeholder="Comment profiter de ces méditations, dans quel ordre, à quel moment de la journée…" value={x.body} maxLength={20000} onChange={(e) => setX({ ...x, body: e.target.value })} />
             <PrivateThumbs paths={x.images} onRemove={(p) => setX({ ...x, images: x.images.filter((y) => y !== p) })} />
             <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => addImages(e.target.files, null)} /><ImagePlus className="size-4" /> {busy === "images" ? "Envoi…" : "Ajouter des images"}</label>

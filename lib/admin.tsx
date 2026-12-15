@@ -770,6 +770,10 @@ export function CrudTable({
   const [editing, setEditing] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const listCols = columns.filter((c) => c.list).length ? columns.filter((c) => c.list) : columns.filter((c) => !c.readOnly).slice(0, 3);
+  const thumb = listCols.find((c) => c.type === "image");
+  const textCols = listCols.filter((c) => c !== thumb);
+  const mainCol = label ? undefined : textCols[0];
+  const details = label ? textCols : textCols.slice(1);
   const rows = useMemo(() => {
     const all = data ?? [];
     const q = query.trim().toLowerCase();
@@ -856,37 +860,37 @@ export function CrudTable({
       ) : (
         <div className="space-y-3">
           {rows.map((r) => (
-            // Title on the left (wraps on its own line if long), details and buttons always aligned on the right.
-            <Card key={r.id} className="grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] sm:items-center" onClick={() => open(r)}>
-              <div className="min-w-0 break-words font-medium text-neutral-900 dark:text-neutral-100">
-                {label ? label(r) : listCols[0] ? display(listCols[0], r[listCols[0].key], lang, tr) : null}
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
-              {listCols.slice(label ? 0 : 1).map((c) => (
-                <div key={c.key} className="min-w-0 whitespace-nowrap text-sm text-neutral-600 dark:text-neutral-400">
-                  <span className="mr-1 text-xs text-neutral-400">{c.label} :</span>
-                  {display(c, r[c.key], lang, tr)}
+            // Phone first: photo, title and details, delete as an icon; the row's own buttons go on a second line on
+            // phones and on the right on computers. Labels of the details only on large screens; a yes/no shows only
+            // when it is « no » (the exception worth seeing).
+            <Card key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 sm:flex-nowrap sm:gap-x-4 sm:p-4" onClick={() => open(r)}>
+              {thumb && (r[thumb.key] ? <img src={String(r[thumb.key])} alt="" loading="lazy" className="size-12 shrink-0 rounded-xl object-cover sm:size-14" /> : <span className="size-12 shrink-0 rounded-xl bg-neutral-100 sm:size-14 dark:bg-neutral-800" />)}
+              <div className="min-w-0 flex-1">
+                <div className="break-words font-medium leading-snug text-neutral-900 dark:text-neutral-100">
+                  {label ? label(r) : mainCol ? display(mainCol, r[mainCol.key], lang, tr) : null}
                 </div>
-              ))}
+                {details.length > 0 && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-600 dark:text-neutral-400">
+                    {details.map((c) => c.type === "boolean" ? (r[c.key] ? null : <Badge key={c.key} tone="neutral">{c.label} : {tr("no")}</Badge>) : (
+                      <span key={c.key} className="min-w-0">
+                        <span className="mr-1 hidden text-xs text-neutral-400 lg:inline">{c.label} :</span>
+                        {display(c, r[c.key], lang, tr)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
               {actions && (
-                <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap" onClick={(e) => e.stopPropagation()}>
+                <div className={cn("order-last flex basis-full flex-wrap items-center gap-1.5 empty:hidden sm:order-none sm:basis-auto sm:flex-nowrap", thumb && "pl-[3.75rem] sm:pl-0")} onClick={(e) => e.stopPropagation()}>
                   {actions(r, refresh)}
                 </div>
               )}
               {!noDelete && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-red-600"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void remove(r);
-                  }}
-                >
-                  {tr("del")}
-                </Button>
+                <button type="button" aria-label={tr("del")} title={tr("del")} className="grid size-10 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                  onClick={(e) => { e.stopPropagation(); void remove(r); }}>
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+                </button>
               )}
-              </div>
             </Card>
           ))}
         </div>
