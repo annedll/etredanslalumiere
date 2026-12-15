@@ -500,6 +500,10 @@ export type Column = {
   optionsFor?: (row: Row) => { value: string; label: string }[];
   /** select: text of the empty choice (default « — »), e.g. « Au choix du client ». */
   emptyLabel?: string;
+  /** Title of the part of the form this field starts (« Présentation », « Réservation »…). */
+  section?: string;
+  /** Shown only when it makes sense, e.g. (r) => r.kind === "physical". */
+  showIf?: (row: Row) => boolean;
 };
 
 type Row = Record<string, any>;
@@ -595,13 +599,27 @@ function ImageField({ value, onChange }: { value: string; onChange: (url: string
 /** Fields that need the full width of a wide window (texts, images, choices, addresses). */
 const LONG_FIELD = (c: Column) => ["textarea", "image", "multi", "address"].includes(c.type ?? "");
 
-function RowForm({ columns, row, onChange, wide }: { columns: Column[]; row: Row; onChange: (r: Row) => void; wide?: boolean }) {
+function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; row: Row; onChange: (r: Row) => void; wide?: boolean; insert?: { before: string; node: ReactNode } }) {
   const tr = useT();
+  const shown = columns.filter((c) => !c.readOnly && (!c.showIf || c.showIf(row)));
   return (
     <div className={wide ? "grid grid-cols-1 gap-4 md:grid-cols-2" : "space-y-4"}>
-      {columns
-        .filter((c) => !c.readOnly)
+      {shown
         .map((c) => {
+          // A part of the form starts here: its title (and a block given by the page, e.g. the prices, just before).
+          const head = c.section ? (
+            <Fragment key={"s-" + c.key}>
+              {insert && insert.before === c.section && <div className={cn(wide && "md:col-span-2")}>{insert.node}</div>}
+              <p className={cn("border-t border-black/5 pt-4 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500 first:border-0 first:pt-0 dark:border-white/10", wide && "md:col-span-2")}>{c.section}</p>
+            </Fragment>
+          ) : null;
+          return [head, field(c)];
+        })
+        .flat()}
+      {columns.some((c) => c.required) && <p className={cn("text-xs text-neutral-500", wide && "md:col-span-2")}>* {tr("required")}</p>}
+    </div>
+  );
+  function field(c: Column) {
           const v = row[c.key];
           const set = (val: any) => {
             const next = { ...row, [c.key]: val };
@@ -677,10 +695,7 @@ function RowForm({ columns, row, onChange, wide }: { columns: Column[]; row: Row
             </Field>
             </div>
           );
-        })}
-      {columns.some((c) => c.required) && <p className={cn("text-xs text-neutral-500", wide && "md:col-span-2")}>* {tr("required")}</p>}
-    </div>
-  );
+  }
 }
 
 /**
@@ -704,6 +719,10 @@ export function CrudTable({
   noCreate,
   noDelete,
   limit = 500,
+  addLabel,
+  nouns,
+  extra,
+  afterSave,
 }: {
   table: string;
   title: string;
@@ -726,6 +745,14 @@ export function CrudTable({
   /** Records that must be kept (gift cards, payments…): no « Supprimer » button. */
   noDelete?: boolean;
   limit?: number;
+  /** Text of the add button, e.g. « Nouvelle prestation ». */
+  addLabel?: string;
+  /** Window titles: { add: "Nouvelle prestation", edit: "Modifier la prestation" }. */
+  nouns?: { add: string; edit: string };
+  /** A block of the window that is not a column (e.g. the prices of a service), placed before a section of the form. */
+  extra?: { before: string; node: (row: Row) => ReactNode };
+  /** After the row is saved (its id known): saves what `extra` edits. Returns an error text, or null. */
+  afterSave?: (saved: Row) => Promise<string | null>;
 }) {
   const tr = useT();
   const { supabase, lang } = useContent();
@@ -765,9 +792,12 @@ export function CrudTable({
     const payload: Row = {};
     for (const c of columns) if (!c.readOnly) payload[c.key] = fromInput(c, editing[c.key]);
     setBusy(true);
-    const res = editing.id ? await supabase.from(table).update(payload).eq("id", editing.id) : await supabase.from(table).insert({ ...defaults, ...where, ...payload });
+    const q = editing.id ? supabase.from(table).update(payload).eq("id", editing.id) : supabase.from(table).insert({ ...defaults, ...where, ...payload });
+    const res = afterSave ? await q.select().single() : await q;
+    if (res.error) { setBusy(false); return toast(res.error.message, "error"); }
+    const err = afterSave ? await afterSave({ ...editing, ...(res.data ?? {}) }) : null;
     setBusy(false);
-    if (res.error) return toast(res.error.message, "error");
+    if (err) return toast(err, "error");
     toast(tr("saved"));
     setEditing(null);
     refresh();
@@ -802,7 +832,7 @@ export function CrudTable({
   return (
     <div>
       <SectionTitle title={title} hint={hint}>
-        {!noCreate && <Button onClick={() => open()}>+ {tr("add")}</Button>}
+        {!noCreate && <Button onClick={() => open()}>+ {addLabel ?? tr("add")}</Button>}
         <Button variant="outline" onClick={exportCsv} disabled={!rows.length}>
           {tr("export")}
         </Button>
@@ -816,16 +846,16 @@ export function CrudTable({
           ))}
         </div>
       ) : !rows.length ? (
-        <EmptyState title={tr("empty")} text={noCreate ? undefined : tr("emptyHint")} action={noCreate ? undefined : <Button onClick={() => open()}>+ {tr("add")}</Button>} />
+        <EmptyState title={tr("empty")} text={noCreate ? undefined : tr("emptyHint")} action={noCreate ? undefined : <Button onClick={() => open()}>+ {addLabel ?? tr("add")}</Button>} />
       ) : (
         <div className="space-y-3">
           {rows.map((r) => (
             // Title on the left (wraps on its own line if long), details and buttons always aligned on the right.
-            <Card key={r.id} className="grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" onClick={() => open(r)}>
+            <Card key={r.id} className="grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] sm:items-center" onClick={() => open(r)}>
               <div className="min-w-0 break-words font-medium text-neutral-900 dark:text-neutral-100">
                 {label ? label(r) : listCols[0] ? display(listCols[0], r[listCols[0].key], lang, tr) : null}
               </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:flex-nowrap sm:justify-end">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
               {listCols.slice(label ? 0 : 1).map((c) => (
                 <div key={c.key} className="min-w-0 whitespace-nowrap text-sm text-neutral-600 dark:text-neutral-400">
                   <span className="mr-1 text-xs text-neutral-400">{c.label} :</span>
@@ -859,7 +889,7 @@ export function CrudTable({
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
         wide={wideForm}
-        title={editing?.id ? tr("edit") : tr("add")}
+        title={editing?.id ? nouns?.edit ?? tr("edit") : nouns?.add ?? tr("add")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditing(null)}>
@@ -871,7 +901,7 @@ export function CrudTable({
           </>
         }
       >
-        {editing && <RowForm columns={columns} row={editing} onChange={setEditing} wide={wideForm} />}
+        {editing && <RowForm columns={columns} row={editing} onChange={setEditing} wide={wideForm} insert={extra ? { before: extra.before, node: extra.node(editing) } : undefined} />}
       </Dialog>
     </div>
   );

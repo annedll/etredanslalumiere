@@ -1,6 +1,6 @@
 // Injected by Usin (booking block: services and prices, slots and sessions, online booking, payment in one or several
 // times, the customer's bookings, the manager's agenda). Do not edit. Its tables (usin_*) are installed by Usin.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, FolderTree, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
 import { useContent, useData, invalidate, useContact } from "./content";
@@ -1431,23 +1431,93 @@ export function BookingServices({ categories: given }: { categories?: { value: s
 }
 
 
+type PriceDraft = { id?: string; label: string; amount: string; deposit: string; installments: string; open?: boolean };
+const toEuros = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(/\.00$/, "").replace(".", ","));
+const toCents = (v: string) => { const n = Number(v.replace(/\s|€/g, "").replace(",", ".")); return v.trim() === "" || !isFinite(n) ? null : Math.round(n * 100); };
+
 /**
- * The catalogue: categories on one side, what each one holds on the other (services with their prices, and products
- * when the app has a shop), in one place. Categories are added, renamed, hidden and reordered right here.
+ * The prices of a service, inside its window: one price by default, more if needed (« Séance », « Forfait 3 séances »),
+ * each with its payment options (deposit, balance in 2 or 3 times) folded away. Kept in `into` until the service is saved.
+ */
+function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current: { list: PriceDraft[]; original: string[] } } }) {
+  const { supabase } = useContent();
+  const [list, setList] = useState<PriceDraft[] | null>(serviceId ? null : [{ label: "", amount: "", deposit: "", installments: "1" }]);
+  useEffect(() => {
+    // Fresh memory for each window: never the prices of the service edited before.
+    into.current = { list: serviceId ? [] : list ?? [], original: [] };
+    if (!serviceId || !supabase) return;
+    supabase.from("usin_service_prices").select("id, label, amount_cents, deposit_cents, installments, sort_order").eq("service_id", serviceId).order("sort_order").then(({ data }) => {
+      const rows = (data ?? []).map((r: any) => ({ id: r.id, label: r.label ?? "", amount: toEuros(r.amount_cents), deposit: toEuros(r.deposit_cents), installments: String(r.installments ?? 1) }));
+      into.current = { list: rows, original: rows.map((r) => r.id!) };
+      setList(rows.length ? rows : [{ label: "", amount: "", deposit: "", installments: "1" }]);
+    });
+  }, [serviceId]);
+  useEffect(() => { if (list) into.current = { ...into.current, list }; }, [list]);
+  if (!list) return <Skeleton className="h-24" />;
+  const set = (i: number, patch: Partial<PriceDraft>) => setList(list.map((p, k) => (k === i ? { ...p, ...patch } : p)));
+  return (
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Tarifs</p>
+      {list.map((p, i) => (
+        <div key={p.id ?? "n" + i} className="space-y-2 rounded-2xl border border-black/10 p-3 dark:border-white/10">
+          <div className="flex items-end gap-2">
+            <Field label={i ? "Nom du tarif" : "Nom du tarif (facultatif)"} className="min-w-0 flex-1"><Input value={p.label} placeholder={i ? "Forfait 3 séances" : "Séance"} maxLength={80} onChange={(e) => set(i, { label: e.target.value })} /></Field>
+            <Field label="Prix (€)" className="w-28 shrink-0"><Input value={p.amount} inputMode="decimal" placeholder="60" onChange={(e) => set(i, { amount: e.target.value })} /></Field>
+            {list.length > 1 && <Button size="sm" variant="ghost" aria-label="Retirer ce tarif" onClick={() => setList(list.filter((_, k) => k !== i))}>✕</Button>}
+          </div>
+          <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => set(i, { open: !p.open })}>{p.open ? "Masquer les options de paiement" : "Options de paiement" + (p.deposit || p.installments !== "1" ? " (réglées)" : "")}</button>
+          {p.open && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Acompte en ligne (€)" hint="Vide = celui de la prestation ou des réglages"><Input value={p.deposit} inputMode="decimal" onChange={(e) => set(i, { deposit: e.target.value })} /></Field>
+              <Field label="Solde payable en"><Select value={p.installments} onChange={(e) => set(i, { installments: e.target.value })}><option value="1">1 fois</option><option value="2">2 fois</option><option value="3">3 fois</option></Select></Field>
+            </div>
+          )}
+        </div>
+      ))}
+      <Button size="sm" variant="secondary" onClick={() => setList([...list, { label: "", amount: "", deposit: "", installments: "1", open: false }])}>+ Ajouter un tarif</Button>
+    </div>
+  );
+}
+
+/** Saves the prices edited in the window: updates the kept ones, adds the new ones, removes the ones taken out (never one already booked). */
+async function savePrices(supabase: any, serviceId: string, draft: { list: PriceDraft[]; original: string[] }): Promise<string | null> {
+  const rows = draft.list.filter((p) => p.id || toCents(p.amount) !== null);
+  for (const p of rows) if (toCents(p.amount) === null) return "Indiquez le prix de chaque tarif.";
+  for (const [i, p] of rows.entries()) {
+    const v = { service_id: serviceId, label: p.label.trim() || null, amount_cents: toCents(p.amount), deposit_cents: toCents(p.deposit), installments: Number(p.installments) || 1, sort_order: i };
+    const res = p.id ? await supabase.from("usin_service_prices").update(v).eq("id", p.id) : await supabase.from("usin_service_prices").insert(v);
+    if (res.error) return res.error.message;
+  }
+  const kept = new Set(rows.map((p) => p.id).filter(Boolean));
+  for (const id of draft.original.filter((x) => !kept.has(x))) {
+    const res = await supabase.from("usin_service_prices").delete().eq("id", id);
+    if (res.error) return "Un tarif retiré a déjà été réservé : il a été gardé pour ne rien perdre.";
+  }
+  invalidate("booking:services");
+  return null;
+}
+
+/**
+ * The catalogue, in one place: categories on the left; on the right the category's settings, then its services
+ * (with their prices inside) and its products, each with its own clear button. Nothing is stored differently.
  */
 export function Catalogue() {
   const { supabase } = useContent();
   const cats = useCategories();
   const services = useServices();
   const [sel, setSel] = useState<string>("");
-  const hasShop = useData<boolean>("catalogue:shop", async () => {
-    if (!supabase) return { data: false, error: null };
-    const { error } = await supabase.from("usin_products").select("id").limit(1);
-    return { data: !error, error: null };
-  }).data === true;
+  const [allPrices, setAllPrices] = useState(false);
+  const prices = useRef<{ list: PriceDraft[]; original: string[] }>({ list: [], original: [] });
+  const shop = useData<{ category: string | null }[] | null>("catalogue:shop", async () => {
+    if (!supabase) return { data: null, error: null };
+    const { data, error } = await supabase.from("usin_products").select("category").limit(1000);
+    return { data: error ? null : data ?? [], error: null };
+  }).data;
+  const hasShop = !!shop;
   const list = cats.data ?? [];
   const current = list.find((c) => c.key === sel);
-  const count = (k: string) => (services.data ?? []).filter((x) => x.category === k).length;
+  const nSvc = (k: string) => (services.data ?? []).filter((x) => !k || x.category === k).length;
+  const nPrd = (k: string) => (shop ?? []).filter((x) => !k || x.category === k).length;
   const options = list.map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
   const addCategory = async () => {
     const name = window.prompt("Nom de la nouvelle catégorie ?");
@@ -1468,6 +1538,85 @@ export function Catalogue() {
   };
   const pill = (on: boolean) => cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-sm transition", on ? "bg-[var(--brand)] text-white" : "hover:bg-black/5 dark:hover:bg-white/10");
   const ids = (services.data ?? []).filter((x) => !sel || x.category === sel).map((x) => x.id);
+  const from = (id: string) => {
+    const p = (services.data ?? []).find((x) => x.id === id)?.prices ?? [];
+    const min = p.length ? Math.min(...p.map((x) => x.amount_cents)) : null;
+    return min === null ? "Sans tarif" : (p.length > 1 ? "à partir de " : "") + money(min);
+  };
+  const where = current ? " · " + current.label : "";
+  const servicesTable = (
+    <CrudTable
+      key={"svc-" + sel}
+      table="usin_services"
+      title={"Prestations" + where}
+      hint="Ce qu'on réserve : un soin, une consultation, un atelier, une formation. Les tarifs se règlent dans la fiche."
+      addLabel="Nouvelle prestation"
+      nouns={{ add: "Nouvelle prestation", edit: "Modifier la prestation" }}
+      orderBy="sort_order"
+      ascending
+      where={sel ? { category: sel } : undefined}
+      defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
+      label={(r) => <span>{r.title}<span className="block text-sm font-normal text-neutral-500">{from(r.id)}</span></span>}
+      extra={{ before: "Réservation", node: (r) => <PricesEditor key={r.id ?? "new"} serviceId={r.id} into={prices} /> }}
+      afterSave={(saved) => (supabase ? savePrices(supabase, saved.id, prices.current) : Promise.resolve(null))}
+      columns={[
+        { key: "image_url", label: "Photo", type: "image", list: true, section: "Présentation" },
+        { key: "title", label: "Nom", required: true },
+        { key: "category", label: "Catégorie", type: "select", options },
+        { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
+        { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
+        { key: "body", label: "Texte complet de la page", type: "textarea" },
+        { key: "kind", label: "Comment on réserve", type: "select", section: "Réservation", options: [{ value: "appointment", label: "Rendez-vous (un créneau)" }, { value: "session", label: "En groupe (dates avec places)" }] },
+        { key: "duration_min", label: "Durée (minutes)", type: "number" },
+        { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends" },
+        { key: "modes", label: "Où", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
+        { key: "places", label: "Lieux", type: "tags" },
+        { key: "payment", label: "Paiement", type: "select", section: "Paiement", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
+        { key: "deposit_cents", label: "Acompte en ligne (pour tous ses tarifs)", type: "money" },
+        { key: "slug", label: "Adresse de la page", type: "slug", section: "Avancé" },
+        { key: "sort_order", label: "Ordre", type: "number" },
+      ]}
+    />
+  );
+  const productsTable = hasShop && (
+    <CrudTable
+      key={"prd-" + sel}
+      table="usin_products"
+      title={"Produits" + where}
+      hint="Ce qu'on achète : un objet, un e-book, des vidéos ou des sons."
+      addLabel="Nouveau produit"
+      nouns={{ add: "Nouveau produit", edit: "Modifier le produit" }}
+      orderBy="sort_order"
+      ascending
+      where={sel ? { category: sel } : undefined}
+      defaults={{ is_published: true, kind: "physical" }}
+      label={(r) => <span>{r.title}<span className="block text-sm font-normal text-neutral-500">{money(r.price_cents)} · {r.kind === "digital" ? "Numérique" : "Objet"}</span></span>}
+      extra={{ before: "Avancé", node: (r) => r.kind === "digital" ? (
+        <div className="space-y-2 rounded-2xl bg-[var(--brand)]/5 p-4">
+          <p className="text-sm font-semibold">Ce que reçoit l'acheteur</p>
+          {r.id ? <div className="flex flex-wrap gap-2"><ProductExtrasButton row={r as never} /><ProductFileButton row={r as never} reload={() => invalidate("admin:usin_products")} /></div> : <p className="text-sm text-neutral-600 dark:text-neutral-400">Enregistrez d'abord le produit, puis ajoutez ici les vidéos, sons, textes ou le fichier.</p>}
+        </div>
+      ) : null }}
+      columns={[
+        { key: "image_url", label: "Photo", type: "image", list: true, section: "Présentation" },
+        { key: "title", label: "Nom", required: true },
+        { key: "category", label: "Catégorie", type: "select", options },
+        { key: "is_published", label: "En vente", type: "boolean", list: true },
+        { key: "summary", label: "Résumé", type: "textarea" },
+        { key: "body", label: "Description", type: "textarea" },
+        { key: "price_cents", label: "Prix", type: "money", required: true, section: "Prix et type" },
+        { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
+        { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "Numérique (fichier, vidéo ou son)" }] },
+        { key: "stock", label: "Stock", type: "number", hint: "Vide = illimité", showIf: (r) => r.kind !== "digital" },
+        { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : envoyez le fichier ci-dessous, il reste privé.", showIf: (r) => r.kind === "digital" },
+        { key: "slug", label: "Adresse de la page", type: "slug", section: "Avancé" },
+        { key: "sort_order", label: "Ordre", type: "number" },
+      ]}
+      actions={(r) => (r.kind === "digital" ? <ProductExtrasButton row={r as never} /> : null)}
+    />
+  );
+  // A category that holds only products shows them first.
+  const productsFirst = hasShop && nPrd(sel) > 0 && nSvc(sel) === 0;
   return (
     <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
@@ -1475,13 +1624,13 @@ export function Catalogue() {
         <div className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:flex-col lg:overflow-visible">
           <button type="button" className={cn(pill(!sel), "shrink-0 lg:shrink")} onClick={() => setSel("")}>
             <span>Tout</span>
-            <span className="text-xs opacity-70">{services.data?.length ?? 0}</span>
+            <span className="text-xs opacity-70">{nSvc("") + nPrd("")}</span>
           </button>
           {list.map((c, i) => (
             <div key={c.id} className="group flex shrink-0 items-center gap-1 lg:shrink">
               <button type="button" className={pill(sel === c.key)} onClick={() => setSel(c.key)}>
                 <span className={cn("truncate", !c.is_published && "line-through opacity-70")}>{c.label}</span>
-                <span className="text-xs opacity-70">{count(c.key)}</span>
+                <span className="text-xs opacity-70">{nSvc(c.key) + nPrd(c.key)}</span>
               </button>
               <span className="hidden flex-col lg:flex">
                 <button type="button" aria-label="Monter" className="px-1 text-xs opacity-50 hover:opacity-100 disabled:opacity-20" disabled={!i} onClick={() => void move(i, -1)}>▲</button>
@@ -1492,101 +1641,62 @@ export function Catalogue() {
         </div>
         <Button variant="secondary" size="sm" onClick={() => void addCategory()}>+ Catégorie</Button>
       </aside>
-      <div className="min-w-0 space-y-8">
+      <div className="min-w-0 space-y-10">
         {current && (
-          <CrudTable
-            key={"cat-" + current.key}
-            table="usin_service_categories"
-            title={`Catégorie « ${current.label} »`}
-            hint="Nom, visibilité, photo, introduction, adresse et texte pour Google. Une catégorie qui contient encore des éléments ne se supprime pas : masquez-la."
-            noCreate
-            filter={(q) => q.eq("key", current.key)}
-            columns={[
-              { key: "label", label: "Nom", required: true, list: true },
-              { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
-              { key: "image_url", label: "Photo", type: "image" },
-              { key: "intro", label: "Texte d'introduction", type: "textarea" },
-              { key: "slug", label: "Adresse de la page", type: "slug", from: "label", required: true },
-              { key: "seo_title", label: "Titre dans Google" },
-              { key: "seo_description", label: "Description dans Google", type: "textarea" },
-              { key: "path", label: "Page du site (avancé)", hint: "Vide = page automatique" },
-            ]}
-          />
+          <details className="group rounded-3xl border border-black/10 p-4 dark:border-white/10">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+              <span><span className="block font-semibold">Réglages de la catégorie « {current.label} »</span><span className="block text-sm text-neutral-500">Nom, visibilité, photo, introduction, adresse, Google</span></span>
+              <span className="text-xl text-neutral-400 transition group-open:rotate-45">+</span>
+            </summary>
+            <div className="mt-4">
+              <CrudTable
+                key={"cat-" + current.key}
+                table="usin_service_categories"
+                title={`Catégorie « ${current.label} »`}
+                hint="Une catégorie qui contient encore des éléments ne se supprime pas : masquez-la."
+                noCreate
+                filter={(q) => q.eq("key", current.key)}
+                columns={[
+                  { key: "label", label: "Nom", required: true, list: true },
+                  { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
+                  { key: "image_url", label: "Photo", type: "image" },
+                  { key: "intro", label: "Texte d'introduction", type: "textarea" },
+                  { key: "slug", label: "Adresse de la page", type: "slug", from: "label", required: true },
+                  { key: "seo_title", label: "Titre dans Google" },
+                  { key: "seo_description", label: "Description dans Google", type: "textarea" },
+                  { key: "path", label: "Page du site (avancé)", hint: "Vide = page automatique" },
+                ]}
+              />
+            </div>
+          </details>
         )}
-        <CrudTable
-          key={"svc-" + sel}
-          table="usin_services"
-          title={current ? `Prestations · ${current.label}` : "Toutes les prestations"}
-          hint="Cliquez sur une prestation pour tout modifier. Pour la changer de catégorie, choisissez-en une autre dans sa fiche."
-          orderBy="sort_order"
-          ascending
-          where={sel ? { category: sel } : undefined}
-          defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
-          columns={[
-            { key: "image_url", label: "Photo", type: "image", list: true },
-            { key: "title", label: "Nom", required: true, list: true },
-            { key: "category", label: "Catégorie", type: "select", options },
-            { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
-            { key: "kind", label: "Type", type: "select", options: [{ value: "appointment", label: "Rendez-vous" }, { value: "session", label: "Groupe (places)" }] },
-            { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
-            { key: "body", label: "Texte complet de la page", type: "textarea" },
-            { key: "duration_min", label: "Durée (minutes)", type: "number" },
-            { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends" },
-            { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-            { key: "places", label: "Lieux", type: "tags" },
-            { key: "payment", label: "Paiement", type: "select", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
-            { key: "deposit_cents", label: "Acompte en ligne", type: "money" },
-            { key: "slug", label: "Adresse", type: "slug" },
-            { key: "sort_order", label: "Ordre", type: "number" },
-          ]}
-        />
-        <CrudTable
-          key={"prc-" + sel + ids.length}
-          table="usin_service_prices"
-          title="Tarifs"
-          hint="Un ou plusieurs tarifs par prestation, avec acompte et paiement en plusieurs fois."
-          orderBy="sort_order"
-          ascending
-          filter={sel ? (q) => q.in("service_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : undefined}
-          defaults={{ installments: 1 }}
-          label={(r) => `${(services.data ?? []).find((x) => x.id === r.service_id)?.title ?? "—"} · ${r.label || "Tarif"}`}
-          columns={[
-            { key: "service_id", label: "Prestation", type: "select", required: true, options: (services.data ?? []).filter((x) => !sel || x.category === sel).map((x) => ({ value: x.id, label: x.title })) },
-            { key: "label", label: "Nom du tarif" },
-            { key: "amount_cents", label: "Prix", type: "money", required: true, list: true },
-            { key: "deposit_cents", label: "Acompte", type: "money" },
-            { key: "installments", label: "Solde payable en", type: "select", list: true, options: [{ value: "1", label: "1 fois" }, { value: "2", label: "2 fois" }, { value: "3", label: "3 fois" }] },
-            { key: "sort_order", label: "Ordre", type: "number" },
-          ]}
-        />
-        {hasShop && (
-          <CrudTable
-            key={"prd-" + sel}
-            table="usin_products"
-            title={current ? `Produits · ${current.label}` : "Tous les produits"}
-            hint="Objets à envoyer ou fichiers à télécharger (e-books…). Stock vide = illimité."
-            orderBy="sort_order"
-            ascending
-            where={sel ? { category: sel } : undefined}
-            defaults={{ is_published: true, kind: "physical" }}
-            columns={[
-              { key: "image_url", label: "Photo", type: "image", list: true },
-              { key: "title", label: "Nom", required: true, list: true },
-              { key: "price_cents", label: "Prix", type: "money", required: true, list: true },
-              { key: "is_published", label: "En vente", type: "boolean", list: true },
-              { key: "category", label: "Catégorie", type: "select", options },
-              { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "Numérique (fichier, vidéo ou son)" }] },
-              { key: "file_url", label: "Lien public du fichier (facultatif)", type: "url", hint: "Mieux : « Envoyer le fichier » sur la ligne du produit : il reste privé, seuls les acheteurs le reçoivent." },
-              { key: "stock", label: "Stock", type: "number", hint: "Vide = illimité" },
-              { key: "summary", label: "Résumé", type: "textarea" },
-              { key: "body", label: "Description", type: "textarea" },
-              { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
-              { key: "slug", label: "Adresse de la page", type: "slug" },
-              { key: "sort_order", label: "Ordre", type: "number" },
-            ]}
-            actions={(r, reload) => <><ProductFileButton row={r as never} reload={reload} /><ProductExtrasButton row={r as never} /></>}
-          />
-        )}
+        {productsFirst ? <>{productsTable}{servicesTable}</> : <>{servicesTable}{productsTable}</>}
+        <div>
+          <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => setAllPrices(!allPrices)}>{allPrices ? "Masquer la vue d'ensemble des tarifs" : "Voir tous les tarifs d'un coup d'œil"}</button>
+          {allPrices && (
+            <div className="mt-4">
+              <CrudTable
+                key={"prc-" + sel + ids.length}
+                table="usin_service_prices"
+                title={"Tous les tarifs" + where}
+                hint="Pratique pour revoir plusieurs prix d'un coup. Chaque tarif se modifie aussi dans la fiche de sa prestation."
+                noCreate
+                orderBy="sort_order"
+                ascending
+                filter={sel ? (q) => q.in("service_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : undefined}
+                label={(r) => `${(services.data ?? []).find((x) => x.id === r.service_id)?.title ?? "—"} · ${r.label || "Tarif"}`}
+                columns={[
+                  { key: "service_id", label: "Prestation", type: "select", required: true, options: (services.data ?? []).map((x) => ({ value: x.id, label: x.title })) },
+                  { key: "label", label: "Nom du tarif" },
+                  { key: "amount_cents", label: "Prix", type: "money", required: true, list: true },
+                  { key: "deposit_cents", label: "Acompte", type: "money" },
+                  { key: "installments", label: "Solde payable en", type: "select", list: true, options: [{ value: "1", label: "1 fois" }, { value: "2", label: "2 fois" }, { value: "3", label: "3 fois" }] },
+                  { key: "sort_order", label: "Ordre", type: "number" },
+                ]}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
