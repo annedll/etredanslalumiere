@@ -12,7 +12,7 @@ import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, Weekly
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
-import { BookingSettings, Catalogue } from "../lib/booking";
+import { BookingSettings, Catalogue, PlacesAdmin } from "../lib/booking";
 import { ShopOrders } from "../lib/shop";
 
 type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
@@ -209,19 +209,6 @@ function Content() {
 }
 
 
-/** Places of the agenda: the site's address first, then those added in « Lieux ». */
-function usePlaces(): [string, string][] {
-  const app = useApp();
-  const [rows, setRows] = useState<any[]>([]);
-  useEffect(() => { supabase.from("places").select("*").eq("is_active", true).order("sort_order").then(({ data }) => setRows(data || [])); }, []);
-  const home = addressLine(app.settings, app.get);
-  return [[home, `Cabinet – ${home}`], ...rows.map((p): [string, string] => { const line = p.address ? `${p.name}, ${p.address}` : p.name; return [line, p.address ? `${p.name} – ${p.address}` : p.name]; })];
-}
-
-function Places() {
-  return <Crud table="places" title="Lieux" order="sort_order" asc cols={["address", "is_active"]} label={(r) => r.name} defaults={{ is_active: true, sort_order: 10 }}
-    fields={[{ k: "name", label: "Nom du lieu (ex. Salle Zen, En plein air)" }, { k: "address", label: "Adresse (tapez pour voir les propositions)", type: "address" }, { k: "is_active", label: "Proposé dans l'agenda", type: "bool" }, { k: "sort_order", label: "Position dans la liste (1 = en premier)", type: "number" }]} />;
-}
 
 
 
@@ -332,7 +319,7 @@ export function AdminPage() {
     posts: <Crud table="posts" title="Articles du blog" order="published_at" cols={["category", "published_at", "is_published"]} defaults={{ category: "soins", is_published: false, published_at: new Date().toISOString() }}
           fields={[{ k: "title", label: "Titre" }, { k: "slug", label: "Adresse de la page" }, { k: "category", label: "Catégorie", type: "select", options: [["soins", "Soins énergétiques"], ["numerologie", "Numérologie"], ["reiki", "Reiki"], ["meditation", "Méditation"]] }, { k: "excerpt", label: "Résumé", type: "textarea" }, { k: "body", label: "Texte de l'article (laissez une ligne vide entre deux paragraphes)", type: "textarea" }, { k: "cover_url", label: "Image de couverture", type: "image" }, { k: "og_image_url", label: "Image de partage (1200×630)", type: "image" }, { k: "published_at", label: "Date de publication (planification possible)", type: "datetime" }, { k: "is_published", label: "Publié", type: "bool" }]} />,
     reviews: <ReviewsAdmin supabase={supabase} />,
-    places: <Places />,
+    places: <PlacesAdmin />,
     wait: <WaitingLists />,
     msgs: <Crud table="contact_messages" title="Messages de contact" noCreate cols={["email", "handled"]} label={(r) => `${r.name} · ${r.subject || String(r.message).slice(0, 50)}`}
           actions={(r, reload) => <Button size="sm" variant="secondary" onClick={async () => { await supabase.from("contact_messages").update({ handled: !r.handled }).eq("id", r.id); reload(); }}>{r.handled ? "Marquer non traité" : "Marquer traité"}</Button>}

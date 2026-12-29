@@ -1351,3 +1351,18 @@ do $eb$ begin
     insert into public.app_migrations (name) values ('ebooks-catalogue') on conflict do nothing;
   end if;
 end $eb$;
+
+
+-- ===== Lieux : repris dans la liste « Lieux » d'Usin (une seule fois) =====
+-- Les lieux déjà enregistrés se choisissent ensuite dans les prestations et l'agenda. L'ancienne table reste en archive.
+do $lieux$ begin
+  if exists (select 1 from public.app_migrations where name = 'lieux-usin') then return; end if;
+  if to_regclass('public.usin_places') is null or to_regclass('public.places') is null then return; end if;
+  insert into public.usin_places (name, address, is_active, sort_order, created_at)
+  select left(p.name, 120), left(coalesce(p.address, ''), 300), coalesce(p.is_active, true), coalesce(p.sort_order, 0), coalesce(p.created_at, now())
+  from public.places p
+  where coalesce(trim(p.name), '') <> ''
+    and not exists (select 1 from public.usin_places u where lower(u.name) = lower(p.name) and lower(u.address) = lower(coalesce(p.address, '')));
+  comment on table public.places is 'usin:archive — lieux repris dans usin_places (Lieux)';
+  insert into public.app_migrations (name) values ('lieux-usin') on conflict do nothing;
+end $lieux$;

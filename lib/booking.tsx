@@ -1150,8 +1150,8 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
           <Field label="Places" hint="1 = rendez-vous individuel">
             <Input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Math.max(1, Number(e.target.value) || 1))} />
           </Field>
-          <Field label="Lieu" hint={contact.address ? `Vide = ${contact.address}` : undefined}>
-            <Input value={location} onChange={(e) => setLocation(e.target.value)} list="usin-bk-places" />
+          <Field label="Lieu">
+            <PlacePicker value={location} onChange={setLocation} home={contact.address || undefined} />
           </Field>
           <div className="flex items-end pb-2">
             <Switch checked={online} onChange={setOnline} label="En ligne (visio)" />
@@ -1217,6 +1217,7 @@ function PaymentDialog({ booking, onClose }: { booking: BookingRow | null; onClo
 
 /** Manager's agenda: month calendar (slots, bookings, sessions, closed days, holidays), add / edit / block slots, plan weeks. */
 export function BookingAgenda() {
+  const homeAddress = useContact().address;
   const { supabase, lang } = useContent();
   const services = useServices();
   const [tick, setTick] = useState(0);
@@ -1356,7 +1357,7 @@ export function BookingAgenda() {
               </Select>
             </Field>
             <Field label="Lieu">
-              <Input value={plannerPlace} onChange={(e) => setPlannerPlace(e.target.value)} list="usin-bk-places2" />
+              <PlacePicker value={plannerPlace} onChange={setPlannerPlace} home={homeAddress || undefined} />
               <datalist id="usin-bk-places2">
                 {[...new Set(list.flatMap((s) => s.places))].map((p) => (
                   <option key={p} value={p} />
@@ -1368,6 +1369,64 @@ export function BookingAgenda() {
       />
       {dialog && <SlotDialog open onClose={() => setDialog(null)} initial={dialog} services={list} onSaved={reload} />}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ places (« Lieux »)
+type Place = { id: string; name: string; address: string; is_active: boolean; sort_order: number };
+/** How a place is written on a service or a date: « Name, address » (the same text the booking shows). */
+const placeLine = (p: Pick<Place, "name" | "address">) => (p.address ? `${p.name}, ${p.address}` : p.name);
+/** The places saved in « Lieux », as lines, in their order. */
+export function usePlaceLines(): string[] {
+  const { supabase } = useContent();
+  const { data } = useData<Place[]>(supabase ? "booking:places" : null, async () => {
+    const res = await supabase!.from("usin_places").select("id, name, address, is_active, sort_order").eq("is_active", true).order("sort_order");
+    return { data: res.error ? [] : res.data ?? [], error: null };
+  });
+  return (data ?? []).map(placeLine);
+}
+/** Choices for a service's « Lieux »: the saved places, plus any place already written on a service (never lost). */
+function usePlaceOptions(services: { places?: string[] | null }[] | undefined) {
+  const lines = usePlaceLines();
+  const used = (services ?? []).flatMap((x) => x.places ?? []);
+  return [...new Set([...lines, ...used])].filter(Boolean).map((v) => ({ value: v, label: v }));
+}
+/** One place for a date: picked in the list (or the business address), or « Autre lieu… » typed once. */
+function PlacePicker({ value, onChange, home }: { value: string; onChange: (v: string) => void; home?: string }) {
+  const lines = usePlaceLines();
+  const [other, setOther] = useState(false);
+  const isOther = other || (!!value && !lines.includes(value) && value !== home);
+  return (
+    <div className="space-y-2">
+      <Select value={isOther ? "__other" : value === home ? "" : value} onChange={(e) => { const v = e.target.value; if (v === "__other") { setOther(true); onChange(""); } else { setOther(false); onChange(v); } }}>
+        <option value="">{home ? `Adresse de l'entreprise (${home})` : "Adresse de l'entreprise"}</option>
+        {lines.map((l) => <option key={l} value={l}>{l}</option>)}
+        <option value="__other">Autre lieu…</option>
+      </Select>
+      {isOther && <Input value={value} placeholder="Nom et adresse du lieu" onChange={(e) => onChange(e.target.value)} />}
+    </div>
+  );
+}
+/** The manager's list of places, chosen afterwards in services and dates. */
+export function PlacesAdmin() {
+  return (
+    <CrudTable
+      table="usin_places"
+      title="Lieux"
+      hint="Les lieux où vous recevez (cabinet, salle, extérieur…). Ils se choisissent ensuite dans les prestations et les dates de l'agenda, sans les retaper."
+      addLabel="Nouveau lieu"
+      nouns={{ add: "Nouveau lieu", edit: "Modifier le lieu" }}
+      orderBy="sort_order"
+      ascending
+      defaults={{ is_active: true }}
+      onChange={() => invalidate("booking:places")}
+      columns={[
+        { key: "name", label: "Nom du lieu (ex. Cabinet, Salle Zen, En plein air)", required: true, list: true },
+        { key: "address", label: "Adresse (tapez pour voir les propositions)", type: "address", list: true },
+        { key: "is_active", label: "Proposé dans les prestations et l'agenda", type: "boolean", list: true },
+        { key: "sort_order", label: "Ordre", type: "number" },
+      ]}
+    />
   );
 }
 
@@ -1428,6 +1487,7 @@ export function BookingServices({ categories: given }: { categories?: { value: s
   const cats = useCategories();
   const categories = given ?? (cats.data ?? []).map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
   const services = useServices();
+  const placeOpts = usePlaceOptions(services.data);
   const options = (services.data ?? []).map((s) => ({ value: s.id, label: s.title }));
   return (
     <div className="space-y-8">
@@ -1449,7 +1509,7 @@ export function BookingServices({ categories: given }: { categories?: { value: s
           { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends (vide = la durée en minutes)" },
           { key: "image_url", label: "Photo", type: "image" },
           { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-          { key: "places", label: "Lieux", type: "tags", hint: "Vide = l'adresse de l'entreprise" },
+          { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Vide = l'adresse de l'entreprise. Ajoutez vos lieux dans « Lieux »." },
           { key: "payment", label: "Paiement", type: "select", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
           { key: "deposit_cents", label: "Acompte en ligne", type: "money", hint: "Vide = celui du tarif, sinon le pourcentage des réglages" },
           { key: "is_published", label: "Visible sur le site", type: "boolean" },
@@ -1552,6 +1612,7 @@ export function Catalogue() {
   const { supabase } = useContent();
   const cats = useCategories();
   const services = useServices();
+  const placeOpts = usePlaceOptions(services.data);
   const [sel, setSel] = useState<string>("");
   const [allPrices, setAllPrices] = useState(false);
   const [view, setView] = useState<"svc" | "prd" | null>(null);
@@ -1637,7 +1698,7 @@ export function Catalogue() {
         { key: "duration_min", label: "Durée (minutes)", type: "number" },
         { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends" },
         { key: "modes", label: "Où", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-        { key: "places", label: "Lieux", type: "tags" },
+        { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Vide = l'adresse de l'entreprise. Ajoutez vos lieux dans « Lieux »." },
         { key: "payment", label: "Paiement", type: "select", section: "Paiement", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
         { key: "deposit_cents", label: "Acompte en ligne (pour tous ses tarifs)", type: "money" },
         { key: "slug", label: "Adresse de la page", type: "slug", section: "Avancé" },
@@ -1889,6 +1950,7 @@ export function bookingSections(group = "Réservations"): AdminSection[] {
     { id: "agenda", label: "Agenda", icon: <CalendarDays className="size-4" />, element: <BookingAgenda />, group },
     { id: "reservations", label: "Réservations", icon: <ListChecks className="size-4" />, element: <BookingList />, group },
     { id: "catalogue", label: "Catalogue", icon: <FolderTree className="size-4" />, element: <Catalogue />, group },
+    { id: "lieux", label: "Lieux", icon: <MapPin className="size-4" />, element: <PlacesAdmin />, group },
     { id: "reglages-reservations", label: "Réglages", icon: <Settings2 className="size-4" />, element: <BookingSettings />, group },
   ];
 }
