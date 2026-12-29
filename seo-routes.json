@@ -79,9 +79,9 @@
       "description": "Vidéos"
     },
     {
-      "path": "/formations/lahochi",
-      "title": "Lahochi · Être dans la lumière",
-      "description": "Le Lahochi vous ouvre les portes des énergies de haute vibration, avec un protocole simple qui agit sur les méridiens et une bonne protection. Une initiation qu"
+      "path": "/formations/lahochi-13e-octave",
+      "title": "Lahochi / 13e Octave · Être dans la lumière",
+      "description": "Une journée d'initiation à ce système de soin par les mains. Oeuvrer dans une bulle de lumière puissante. Etre en connexion avec des énergies de haute vibration"
     },
     {
       "path": "/formations/reiki-usui-niveau-3",
@@ -94,34 +94,19 @@
       "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
     },
     {
-      "path": "/ateliers/systeme-energetique",
-      "title": "Initiation au système énergétique · Être dans la lumière",
-      "description": "Comprendre les bases du système énergétique."
+      "path": "/formations/lahochi",
+      "title": "Lahochi · Être dans la lumière",
+      "description": "Le Lahochi vous ouvre les portes des énergies de haute vibration, avec un protocole simple qui agit sur les méridiens et une bonne protection. Une initiation qu"
     },
     {
-      "path": "/formations/lahochi-13e-octave",
-      "title": "Lahochi / 13e Octave · Être dans la lumière",
-      "description": "Une journée d'initiation à ce système de soin par les mains. Oeuvrer dans une bulle de lumière puissante. Etre en connexion avec des énergies de haute vibration"
-    },
-    {
-      "path": "/ateliers/enfant-interieur",
-      "title": "Journée sur l'Enfant Intérieur · Être dans la lumière",
-      "description": "Méditations, exercices et constellations, en duo avec Catherine Vandenbroucke."
+      "path": "/formations/cursus-maitrise-reiki-usui-2027",
+      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
+      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers "
     },
     {
       "path": "/ateliers/pendule-radiesthesie",
       "title": "Initiation au pendule / Radiesthésie niveau 1 · Être dans la lumière",
       "description": "Entrer dans l'univers de la radiesthésie par la pratique du pendule. Nous pratiquerons ensemble et recevrez toute la théorie, les protocoles, la protection... V"
-    },
-    {
-      "path": "/ateliers/art-therapie",
-      "title": "Art-thérapie, connaissance de soi · Être dans la lumière",
-      "description": "3 heures pour mieux se connaître par la création."
-    },
-    {
-      "path": "/formations/cursus-maitrise-reiki-usui",
-      "title": "Cursus Maîtrise Reiki Usui · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette phylosophie de vie, cette énergie et sa pratique, avancez vers "
     },
     {
       "path": "/soins/consultation-soin-energetique-vibratoire",
@@ -159,11 +144,6 @@
       "description": "Un suivi sur plusieurs séances pour avancer pas à pas."
     },
     {
-      "path": "/ateliers/meditations-hebdomadaires",
-      "title": "Méditations hebdomadaires · Être dans la lumière",
-      "description": "Méditation guidée à thème, olfactif et oracle, chaque semaine."
-    },
-    {
       "path": "/boutique/mediter-au-quotidien",
       "title": "Méditer au quotidien · Être dans la lumière",
       "description": "Un petit guide pour installer une pratique de méditation simple, quelques minutes par jour."
@@ -177,6 +157,11 @@
       "path": "/boutique/soin-nouvelle-lune-9-decembre-2026",
       "title": "Soin Nouvelle lune 9 décembre 2026 · Être dans la lumière",
       "description": "test"
+    },
+    {
+      "path": "/boutique/12-jours-de-meditations-soins-voeux-2027",
+      "title": "12 jours de méditations & soins Voeux 2027 · Être dans la lumière",
+      "description": "Je vous propose le rituel des 12 jours de Voeux pour 2027 accompagnés de méditations guidées intuitives avec l'énergie du jour. Une demi-heure à prendre chaque "
     }
   ]
 }
