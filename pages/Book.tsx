@@ -1,3 +1,4 @@
+import { AccountInvite } from "../lib/auth";
 import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams, Navigate } from "react-router-dom";
 import { Phone, CheckCircle2, Loader2 } from "lucide-react";
@@ -59,6 +60,7 @@ export function ThanksPage() {
         <H1 className="text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("pay.ok")}</H1>
         <p className="text-neutral-700 dark:text-neutral-300">{res.description} · {money(res.amount, lang)}</p>
       </> : <H1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{t("pay.ko")}</H1>}
+      {res?.paid && <AccountInvite onlyKnown />}
       <ButtonLink to="/compte">{t("pay.account")}</ButtonLink>
     </Container>
   );

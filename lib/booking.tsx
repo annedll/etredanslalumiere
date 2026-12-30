@@ -12,6 +12,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { useSeo } from "./seo";
 import { startCheckout } from "./payments";
 import { GiftCodeField } from "./gift";
+import { AccountInvite, rememberGuest } from "./auth";
 import { ProductExtrasButton, ProductList, ProductPage, useProducts } from "./shop";
 
 // ------------------------------------------------------------------ texts
@@ -348,6 +349,7 @@ export function BookingPage({
           </p>
         )}
         <p className="text-sm text-neutral-600 dark:text-neutral-400">{done.callback ? t("callbackDone") : `${t("doneText")} ${done.onsite ? t("doneOnsite") : ""}`}</p>
+        <AccountInvite email={f.email} />
         <ButtonLink to="/" variant="secondary">
           {t("home2")}
         </ButtonLink>
@@ -408,6 +410,7 @@ export function BookingPage({
     invalidate("booking:");
     if (res.status === "pending" && res.payment_id && res.amount_cents) {
       try {
+        rememberGuest(f.email);
         await startCheckout({
           amount: res.amount_cents / 100,
           description: `${title} – ${fmtShort(slot!.starts_at, "fr")} – ${res.label}`,

@@ -1,7 +1,7 @@
 // Injected by Usin (accounts: sign-in, sign-up, Google, forgotten password, protected pages, privacy). Do not edit.
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useContent } from "./content";
+import { invalidate, useContent } from "./content";
 import { Button, Card, Container, Field, Input, Skeleton, Tabs, cn, confirmAction, toast } from "./ui";
 import { Sheet } from "./mobile";
 import { notifyReady } from "./notify";
@@ -13,6 +13,7 @@ import { brand } from "./brand";
 
 const T: Record<string, Record<string, string>> = {
   fr: {
+    spTitle: "Votre espace personnel", spWhy: "Gratuit, prêt en une minute :", sp1: "vos rendez-vous et vos achats au même endroit", sp2: "le solde de vos cartes cadeaux", sp3: "réserver plus vite la prochaine fois", spGo: "Ouvrir mon espace", spSent: "C'est envoyé. Ouvrez l'email reçu à {x} et touchez le lien : vous choisirez votre mot de passe (pensez aux indésirables).", spTerms: "En ouvrant votre espace, vous acceptez les conditions :", spFirst: "Déjà venu(e) sans compte ? Ouvrir mon espace", spIntro: "Indiquez l'email utilisé pour réserver ou commander. Vous recevrez un lien, puis vous choisirez votre mot de passe.", spWelcome: "Bienvenue dans votre espace", spPick: "Choisissez un mot de passe pour revenir quand vous voulez. Sinon, vous pourrez toujours recevoir un lien par email.", spSave: "Enregistrer mon mot de passe", spLater: "Plus tard", spFind: "Vous avez déjà réservé ou acheté sans compte ?", spFindHint: "Nous envoyons un lien à votre adresse pour vérifier que c'est bien vous, puis tout apparaît ici.", spFindGo: "Retrouver mon historique",
     signin: "Connexion", signup: "Créer un compte", email: "Email", password: "Mot de passe", show: "Afficher", hide: "Masquer",
     go: "Se connecter", create: "Créer mon compte", forgot: "Mot de passe oublié ?", google: "Continuer avec Google", or: "ou",
     terms: "J'accepte les conditions d'utilisation et la politique de confidentialité.", termsNeeded: "Acceptez les conditions pour créer votre compte.",
@@ -27,6 +28,7 @@ const T: Record<string, Record<string, string>> = {
     signedAs: "Connecté(e) en tant que", mySpace: "Mon espace", photoErr: "Cette image ne peut pas être utilisée.",
   },
   en: {
+    spTitle: "Your personal space", spWhy: "Free, ready in a minute:", sp1: "your appointments and purchases in one place", sp2: "the balance of your gift cards", sp3: "book faster next time", spGo: "Open my space", spSent: "Sent. Open the email received at {x} and tap the link: you will then choose your password (check your spam folder).", spTerms: "By opening your space, you accept the terms:", spFirst: "Been here without an account? Open my space", spIntro: "Enter the email you used to book or order. You will receive a link, then choose your password.", spWelcome: "Welcome to your space", spPick: "Choose a password to come back whenever you like. Otherwise you can always get a link by email.", spSave: "Save my password", spLater: "Later", spFind: "Already booked or bought without an account?", spFindHint: "We send a link to your address to check it is really you, then everything shows up here.", spFindGo: "Find my history",
     signin: "Sign in", signup: "Create an account", email: "Email", password: "Password", show: "Show", hide: "Hide",
     go: "Sign in", create: "Create my account", forgot: "Forgot your password?", google: "Continue with Google", or: "or",
     terms: "I accept the terms of use and the privacy policy.", termsNeeded: "Accept the terms to create your account.",
@@ -41,6 +43,7 @@ const T: Record<string, Record<string, string>> = {
     signedAs: "Signed in as", mySpace: "My space", photoErr: "This image can't be used.",
   },
   nl: {
+    spTitle: "Uw persoonlijke ruimte", spWhy: "Gratis, klaar in een minuut:", sp1: "uw afspraken en aankopen op één plaats", sp2: "het saldo van uw cadeaubonnen", sp3: "de volgende keer sneller reserveren", spGo: "Mijn ruimte openen", spSent: "Verstuurd. Open de e-mail op {x} en tik op de link: daarna kiest u uw wachtwoord (kijk ook bij spam).", spTerms: "Door uw ruimte te openen aanvaardt u de voorwaarden:", spFirst: "Al geweest zonder account? Mijn ruimte openen", spIntro: "Vul het e-mailadres in waarmee u reserveerde of bestelde. U krijgt een link en kiest dan uw wachtwoord.", spWelcome: "Welkom in uw ruimte", spPick: "Kies een wachtwoord om terug te komen wanneer u wilt. U kunt ook altijd een link per e-mail krijgen.", spSave: "Mijn wachtwoord opslaan", spLater: "Later", spFind: "Al gereserveerd of gekocht zonder account?", spFindHint: "We sturen een link naar uw adres om te controleren dat u het bent, daarna verschijnt alles hier.", spFindGo: "Mijn geschiedenis terugvinden",
     signin: "Inloggen", signup: "Account aanmaken", email: "E-mail", password: "Wachtwoord", show: "Tonen", hide: "Verbergen",
     go: "Inloggen", create: "Mijn account aanmaken", forgot: "Wachtwoord vergeten?", google: "Doorgaan met Google", or: "of",
     terms: "Ik aanvaard de gebruiksvoorwaarden en het privacybeleid.", termsNeeded: "Aanvaard de voorwaarden om je account aan te maken.",
@@ -90,6 +93,157 @@ async function destination(supabase: NonNullable<ReturnType<typeof useContent>["
   return data ? home.admin : safe ?? home.user;
 }
 
+// ------------------------------------------------------------------ « Mon espace » for people who booked or bought without an account
+
+const GUEST = "usin:guest-email";
+/** The address just used to book or order (this tab only): « Ouvrir mon espace » is ready after the payment page. */
+export function rememberGuest(email: string) {
+  try {
+    sessionStorage.setItem(GUEST, email.trim().toLowerCase());
+  } catch {
+    /* private mode */
+  }
+}
+function guestEmail() {
+  try {
+    return sessionStorage.getItem(GUEST) ?? "";
+  } catch {
+    return "";
+  }
+}
+/** The link proves the address is theirs; the account is opened by touching it, never before. */
+async function sendSpaceLink(supabase: NonNullable<ReturnType<typeof useContent>["supabase"]>, email: string) {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + "/compte?bienvenue=1" } });
+  if (error) throw error;
+}
+function SpaceReasons() {
+  const tr = useT();
+  return (
+    <div className="space-y-1.5 text-left text-sm text-neutral-700 dark:text-neutral-300">
+      <p className="font-medium">{tr("spWhy")}</p>
+      <ul className="space-y-1">
+        {["sp1", "sp2", "sp3"].map((x) => (
+          <li key={x} className="flex gap-2">
+            <svg viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 text-[var(--brand)]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+            {tr(x)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+function SpaceTerms() {
+  const tr = useT();
+  return (
+    <p className="text-xs text-neutral-500">
+      {tr("spTerms")} <a href={LEGAL_PAGES.cgu.path} target="_blank" rel="noreferrer" className="underline">{LEGAL_PAGES.cgu.title}</a> · <a href={LEGAL_PAGES.confidentialite.path} target="_blank" rel="noreferrer" className="underline">{LEGAL_PAGES.confidentialite.title}</a>
+    </p>
+  );
+}
+/** After a booking or an order made without an account: why a personal space, one button, never an obligation. */
+export function AccountInvite({ email, className, onlyKnown }: { email?: string; className?: string; /** Nothing when no address was just used in this tab (a page others can open too). */ onlyKnown?: boolean }) {
+  const tr = useT();
+  const { supabase, user } = useContent();
+  const [to, setTo] = useState(() => email?.trim().toLowerCase() || guestEmail());
+  const [typed, setTyped] = useState(Boolean(to));
+  const [known] = useState(Boolean(to));
+  const [state, setState] = useState<"ask" | "busy" | "sent">("ask");
+  if (!supabase || user || (onlyKnown && !known)) return null;
+  const go = async () => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return setTyped(false);
+    setState("busy");
+    try {
+      await sendSpaceLink(supabase, to);
+      setState("sent");
+    } catch (e) {
+      setState("ask");
+      toast(friendly((e as Error).message, tr), "error");
+    }
+  };
+  return (
+    <div className={cn("space-y-4 rounded-3xl border border-[var(--brand)]/25 bg-[var(--brand)]/5 p-5 text-left", className)}>
+      <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{tr("spTitle")}</p>
+      {state === "sent" ? (
+        <p role="status" className="text-sm text-neutral-700 dark:text-neutral-300">{tr("spSent").replace("{x}", to)}</p>
+      ) : (
+        <>
+          <SpaceReasons />
+          {!typed && <Input type="email" aria-label={tr("email")} placeholder={tr("email")} autoComplete="email" value={to} onChange={(e) => setTo(e.target.value.trim())} />}
+          <Button loading={state === "busy"} onClick={() => void go()}>{tr("spGo")}</Button>
+          <SpaceTerms />
+        </>
+      )}
+    </div>
+  );
+}
+/**
+ * Top of « Mon compte »: joins what was done before without an account (only when the session was opened from the
+ * person's own mailbox), offers to choose a password on arrival, or to find the history of this address.
+ */
+export function AccountLink() {
+  const tr = useT();
+  const { supabase, user, realAdmin } = useContent();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const arriving = new URLSearchParams(search).has("bienvenue");
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    if (!supabase || !user) return;
+    supabase.rpc("usin_client_claim").then(({ data, error }) => {
+      // Not installed yet (site not published since): nothing is shown.
+      setLinked(error ? null : Boolean(data));
+      if (!error && data) for (const k of ["booking:", "shop:", "gift:"]) invalidate(k);
+    }, () => undefined);
+  }, [supabase, user?.id]);
+  if (!supabase || !user || realAdmin) return null;
+  const done = () => navigate("/compte", { replace: true });
+  if (arriving)
+    return (
+      <Card className="space-y-4 p-5">
+        <div className="space-y-1">
+          <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{tr("spWelcome")}</p>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">{tr("spPick")}</p>
+        </div>
+        <Field label={tr("password")} hint={tr("short")}>
+          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <Button loading={busy} disabled={password.length < 8} onClick={async () => {
+            setBusy(true);
+            const { error } = await supabase.auth.updateUser({ password });
+            setBusy(false);
+            if (error) return toast(friendly(error.message, tr), "error");
+            toast(tr("pwdSaved"));
+            done();
+          }}>{tr("spSave")}</Button>
+          <Button variant="ghost" onClick={done}>{tr("spLater")}</Button>
+        </div>
+      </Card>
+    );
+  if (linked !== false) return null;
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="font-medium text-neutral-900 dark:text-neutral-100">{tr("spFind")}</p>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">{sent ? tr("spSent").replace("{x}", user.email ?? "") : tr("spFindHint")}</p>
+      </div>
+      {!sent && <Button size="sm" variant="secondary" loading={busy} onClick={async () => {
+        setBusy(true);
+        try {
+          await sendSpaceLink(supabase, user.email ?? "");
+          setSent(true);
+        } catch (e) {
+          toast(friendly((e as Error).message, tr), "error");
+        }
+        setBusy(false);
+      }}>{tr("spFindGo")}</Button>}
+    </Card>
+  );
+}
+
 /** Signed in: the admin goes to their management space, a customer to their account (?next=… wins). */
 function SignedInRedirect({ home }: { home: { admin: string; user: string } }) {
   const { supabase } = useContent();
@@ -115,9 +269,12 @@ export function AuthForm({ initial = "signin", home = { admin: "/gestion", user:
   const tr = useT();
   const { supabase } = useContent();
   const navigate = useNavigate();
-  const next = new URLSearchParams(useLocation().search).get("next");
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot" | "magic">(initial);
-  const [email, setEmail] = useState("");
+  const here = useLocation();
+  const query = new URLSearchParams(here.search);
+  const next = query.get("next");
+  // « Ouvrir mon espace », from a confirmation email (/connexion?espace=1#m=…): the address is already filled in.
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot" | "magic" | "space">(query.has("espace") ? "space" : initial);
+  const [email, setEmail] = useState(() => (query.has("espace") ? new URLSearchParams(here.hash.slice(1)).get("m") ?? guestEmail() : ""));
   const [password, setPassword] = useState("");
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,6 +297,11 @@ export function AuthForm({ initial = "signin", home = { admin: "/gestion", user:
         const { error: err } = await supabase.auth.signInWithOtp({ email: mail, options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + (next ?? window.location.pathname) } });
         if (err && !/signups not allowed|not found/i.test(err.message)) throw err;
         setInfo(tr("magicSent"));
+        return;
+      }
+      if (mode === "space") {
+        await sendSpaceLink(supabase, mail);
+        setInfo(tr("spSent").replace("{x}", mail));
         return;
       }
       if (mode === "forgot") {
@@ -212,6 +374,12 @@ export function AuthForm({ initial = "signin", home = { admin: "/gestion", user:
           void submit();
         }}
       >
+        {mode === "space" && (
+          <div className="space-y-3">
+            <SpaceReasons />
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">{tr("spIntro")}</p>
+          </div>
+        )}
         <Field label={tr("email")}>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
         </Field>
@@ -235,20 +403,24 @@ export function AuthForm({ initial = "signin", home = { admin: "/gestion", user:
             </span>
           </label>
         )}
+        {mode === "space" && <SpaceTerms />}
         {error && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
         {info && <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300">{info}</p>}
         <Button type="submit" className="w-full" size="lg" loading={busy}>
-          {mode === "signup" ? tr("create") : mode === "forgot" ? tr("resetAsk") : mode === "magic" ? tr("magicGo") : tr("go")}
+          {mode === "signup" ? tr("create") : mode === "forgot" ? tr("resetAsk") : mode === "magic" ? tr("magicGo") : mode === "space" ? tr("spGo") : tr("go")}
         </Button>
       </form>
       <div className="text-center">
-        {mode === "forgot" || mode === "magic" ? (
+        {mode === "forgot" || mode === "magic" || mode === "space" ? (
           <button type="button" className="min-h-11 text-sm text-[var(--brand)]" onClick={() => setMode("signin")}>
             {tr("back")}
           </button>
         ) : (
           mode === "signin" && (
             <div className="flex flex-col items-center">
+              <button type="button" className="min-h-11 text-sm font-medium text-[var(--brand)]" onClick={() => setMode("space")}>
+                {tr("spFirst")}
+              </button>
               <button type="button" className="min-h-11 text-sm text-[var(--brand)]" onClick={() => setMode("magic")}>
                 {tr("magic")}
               </button>

@@ -5,13 +5,16 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Check, Gift, Printer, Search, Settings2, Image as ImageIcon, Ticket } from "lucide-react";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
-import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, toast } from "./ui";
+import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Tabs, Textarea, cn, confirmAction, toast } from "./ui";
 import { startCheckout, confirmPayment } from "./payments";
+import { AccountInvite, rememberGuest } from "./auth";
+import { ClientPicker, type ClientLine } from "./clients";
 import { env } from "./env";
 import { brand } from "./brand";
 
 const T: Record<string, Record<string, string>> = {
   fr: {
+    mineNone: "Aucune carte cadeau pour le moment", mineGot: "Reçue", mineBought: "Achetée", mineUntil: "valable jusqu'au", mineLeft: "Reste", mineSee: "Voir la carte",
     offer: "Offrir", amount: "Montant", other: "Autre montant", forWhat: "Pour", design: "Visuel", to: "Pour qui ?", from: "De la part de",
     recipientName: "Prénom de la personne", recipientEmail: "Son email", yourName: "Votre prénom", yourEmail: "Votre email", message: "Petit message (facultatif)",
     sendMe: "Je la reçois et je l'offre moi-même", sendMeHint: "Vous recevez la carte par email, à imprimer ou à transférer.", sendThem: "Elle la reçoit directement par email",
@@ -26,6 +29,7 @@ const T: Record<string, Record<string, string>> = {
     unavailable: "Les cartes cadeaux seront bientôt disponibles.", for: "Pour", by: "De la part de", sentOn: "Envoyée le",
   },
   en: {
+    mineNone: "No gift card yet", mineGot: "Received", mineBought: "Bought", mineUntil: "valid until", mineLeft: "Left", mineSee: "See the card",
     offer: "Give", amount: "Amount", other: "Other amount", forWhat: "For", design: "Design", to: "Who is it for?", from: "From",
     recipientName: "Their first name", recipientEmail: "Their email", yourName: "Your first name", yourEmail: "Your email", message: "Short message (optional)",
     sendMe: "I receive it and give it myself", sendMeHint: "You receive the card by email, to print or forward.", sendThem: "They receive it directly by email",
@@ -40,6 +44,7 @@ const T: Record<string, Record<string, string>> = {
     unavailable: "Gift cards will be available soon.", for: "For", by: "From", sentOn: "Sent on",
   },
   nl: {
+    mineNone: "Nog geen cadeaubon", mineGot: "Ontvangen", mineBought: "Gekocht", mineUntil: "geldig tot", mineLeft: "Resterend", mineSee: "Bon bekijken",
     offer: "Schenken", amount: "Bedrag", other: "Ander bedrag", forWhat: "Voor", design: "Ontwerp", to: "Voor wie?", from: "Van",
     recipientName: "Voornaam van de persoon", recipientEmail: "Diens e-mail", yourName: "Uw voornaam", yourEmail: "Uw e-mail", message: "Kort bericht (optioneel)",
     sendMe: "Ik ontvang hem en geef hem zelf", sendMeHint: "U ontvangt de bon per e-mail, om af te drukken of door te sturen.", sendThem: "De persoon ontvangt hem rechtstreeks per e-mail",
@@ -184,6 +189,7 @@ export function GiftPage({ items = [], aside }: { items?: { label: string; amoun
       return;
     }
     const id = (data as { id: string }).id;
+    rememberGuest(f.buyer_email);
     try {
       await startCheckout({ amount: amount / 100, description: `${title} – ${brand.name}`, reference: "gift:" + id, email: f.buyer_email, accessToken: session?.access_token, successPath: "/carte-cadeau/" + id });
     } catch (err) {
@@ -369,6 +375,7 @@ export function GiftCardPage({ bookPath = "/reserver" }: { bookPath?: string }) 
         {card.message && <p className="rounded-2xl bg-[var(--brand)]/5 p-4 text-center italic text-neutral-800 dark:text-neutral-200">« {card.message} »</p>}
         <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{t("howUse")}</p>
       </div>
+      <div className="print:hidden"><AccountInvite onlyKnown /></div>
       {card.status === "expired" && <p className="rounded-xl bg-red-500/10 p-3 text-center text-sm text-red-700 dark:text-red-300">{t("expired")}</p>}
       {card.status === "used" && <p className="rounded-xl bg-neutral-500/10 p-3 text-center text-sm">{t("used")}</p>}
       {card.status === "active" && card.balance_cents < card.amount_cents && (
@@ -456,149 +463,338 @@ export function GiftCodeField({ value, onChange, total }: { value: string; onCha
 
 // ------------------------------------------------------------------ management
 
-type GiftRow = GiftCardData & { id: string; buyer_email: string | null; recipient_email: string | null; source: string; paid_at: string | null; sent_at: string | null; created_at: string; note: string | null };
+export type GiftRow = GiftCardData & { id: string; buyer_email: string | null; recipient_email: string | null; source: string; paid_at: string | null; sent_at: string | null; created_at: string; note: string | null; campaign?: string | null; client_id?: string | null };
 
 const STATUS: Record<string, [string, "brand" | "neutral" | "success" | "warning" | "danger"]> = {
   pending: ["Paiement non terminé", "neutral"], active: ["Valable", "success"], used: ["Utilisée", "neutral"], cancelled: ["Annulée", "danger"], expired: ["Expirée", "danger"],
 };
 
-/** Check a code and use it (at the practice, on the phone…): balance, validity, history. */
-function GiftChecker() {
-  const { supabase, lang } = useContent();
+/** The code the client shows: opens that card (balance, use, extend). */
+function GiftChecker({ onManage }: { onManage: (g: GiftRow) => void }) {
+  const { supabase } = useContent();
   const [code, setCode] = useState("");
-  const [card, setCard] = useState<GiftCardData | null | undefined>(undefined);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [none, setNone] = useState(false);
   const look = async () => {
     if (!supabase || !code.trim()) return;
-    const { data } = await supabase.rpc("usin_gift_card", { p_code: code, p_id: null });
-    const c = (data as GiftCardData | null) ?? null;
-    setCard(c);
-    if (c) setAmount(String(c.balance_cents / 100));
-  };
-  const use = async () => {
-    if (!card?.code) return;
     setBusy(true);
-    const { data, error } = await supabase!.rpc("usin_gift_admin_use", { p_code: card.code, p_amount_cents: Math.round(Number(amount.replace(",", ".")) * 100), p_note: note });
+    const { data } = await supabase.rpc("usin_gift_card", { p_code: code, p_id: null });
+    const found = (data as GiftCardData | null)?.code;
+    const row = found ? (await supabase.from("usin_gifts").select("*").eq("code", found).maybeSingle()).data : null;
     setBusy(false);
-    if (error) return toast("Cette carte ne peut pas être utilisée (expirée, déjà utilisée ou montant trop élevé).", "error");
-    toast(`${money(Number(data), lang)} utilisés ✓`);
-    setNote("");
-    invalidate("admin:usin_gifts");
-    await look();
+    setNone(!row);
+    if (row) onManage(row as GiftRow);
   };
   return (
-    <Card className="space-y-4 p-5 sm:p-6">
-      <SectionTitle title="Vérifier ou utiliser une carte" hint="Tapez le code que le client vous montre : vous voyez ce qu'il reste dessus et vous déduisez le montant de sa séance." />
+    <Card className="space-y-3 p-5 sm:p-6">
+      <SectionTitle title="Un client vous montre sa carte ?" hint="Tapez son code : vous voyez le solde, vous déduisez la séance ou vous prolongez la carte." />
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Code" className="min-w-0 flex-1">
-          <Input value={code} placeholder="ABCD-EFGH-JKLM" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void look()} />
+          <Input value={code} placeholder="ABCD-EFGH-JKLM" autoCapitalize="characters" spellCheck={false} onChange={(e) => { setCode(e.target.value); setNone(false); }} onKeyDown={(e) => e.key === "Enter" && void look()} />
         </Field>
-        <Button variant="secondary" onClick={look}>
-          <Search className="size-4" /> Vérifier
+        <Button variant="secondary" loading={busy} onClick={() => void look()}>
+          <Search className="size-4" /> Ouvrir
         </Button>
       </div>
-      {card === null && <p className="text-sm text-red-600">Aucune carte avec ce code.</p>}
-      {card && (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <GiftCardView card={card} className="max-w-md" />
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={STATUS[card.status]?.[1] ?? "neutral"}>{STATUS[card.status]?.[0] ?? card.status}</Badge>
-              <span className="text-sm">
-                Reste : <strong>{money(card.balance_cents, lang)}</strong> sur {money(card.amount_cents, lang)}
-              </span>
-            </div>
-            {card.status === "active" && (
-              <>
-                <FormGrid>
-                  <Field label="Montant à déduire (€)">
-                    <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                  </Field>
-                  <Field label="Pour (facultatif)">
-                    <Input value={note} maxLength={300} placeholder="Soin du 12 mars" onChange={(e) => setNote(e.target.value)} />
-                  </Field>
-                </FormGrid>
-                <Button loading={busy} onClick={use}>
-                  Déduire de la carte
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {none && <p className="text-sm text-red-600">Aucune carte avec ce code.</p>}
     </Card>
   );
 }
 
-function CreateGift({ onDone }: { onDone: () => void }) {
-  const { supabase } = useContent();
-  const [open, setOpen] = useState(false);
-  const [v, setV] = useState({ amount: "50", title: "", recipient_name: "", buyer_name: "", buyer_email: "", message: "", note: "" });
+/** New cards: sold at the practice, or offered (contest, promotion, gesture): one or many codes at once. */
+export function GiftMaker({ client, onClose }: { client?: ClientLine; onClose: () => void }) {
+  const { supabase, lang, get } = useContent();
+  const [kind, setKind] = useState<"manual" | "promo">("manual");
+  const [person, setPerson] = useState<ClientLine | null>(client ?? null);
+  const [v, setV] = useState({ amount: "50", title: "", recipient_name: "", recipient_email: "", message: "", note: "", campaign: "", count: "1", until: "", send: false });
   const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<{ id: string; code: string }[] | null>(null);
+  const promo = kind === "promo";
+  const n = promo ? Math.min(100, Math.max(1, Math.round(Number(v.count)) || 1)) : 1;
+  const personName = person ? [person.first_name, person.last_name].filter(Boolean).join(" ") : "";
+  const mail = promo ? person?.emails[0] ?? "" : v.recipient_email.trim();
+  const canSend = n === 1 && EMAIL.test(mail);
+  const base = env.paymentsUrl ? env.paymentsUrl.replace("/api/pay/", "/api/app-notify/") : "";
   const save = async () => {
-    const cents = Math.round(Number(v.amount.replace(",", ".")) * 100);
-    if (!(cents > 0)) return toast("Montant invalide", "error");
+    const cents = Math.round(Number(v.amount.replace(/\s|€/g, "").replace(",", ".")) * 100);
+    if (!(cents > 0)) return toast("Indiquez le montant de la carte.", "error");
+    if (!promo && v.recipient_email.trim() && !EMAIL.test(v.recipient_email.trim())) return toast("L'email du bénéficiaire n'est pas valable.", "error");
+    if (promo && v.until && v.until < new Date().toLocaleDateString("en-CA")) return toast("Choisissez une date de fin à venir.", "error");
+    if (n > 1 && !(await confirmAction(`Créer ${n} bons de ${money(cents, lang)}, soit ${money(cents * n, lang)} offerts ?`, false))) return;
     setBusy(true);
-    const { data, error } = await supabase!.rpc("usin_gift_admin_create", { p_amount_cents: cents, p_title: v.title || `Carte cadeau ${cents / 100} €`, p_design: "builtin:1", p_buyer_name: v.buyer_name, p_buyer_email: v.buyer_email, p_recipient_name: v.recipient_name, p_message: v.message, p_note: v.note });
+    const { data, error } = await supabase!.rpc("usin_gift_admin_make", { p: {
+      source: kind, amount_cents: cents, count: n, design: "builtin:1", message: v.message, note: v.note, client_id: n === 1 ? person?.id ?? "" : "",
+      title: v.title.trim() || (promo ? `Bon cadeau ${money(cents, lang)}` : `Carte cadeau ${money(cents, lang)}`),
+      buyer_name: promo ? String(get("biz.name") || brand.name) : personName, buyer_email: promo ? "" : person?.emails[0] ?? "",
+      recipient_name: promo ? (n === 1 ? personName : "") : v.recipient_name, recipient_email: n === 1 ? mail : "",
+      campaign: promo ? v.campaign : "", expires_on: promo ? v.until : "", send: v.send && canSend,
+    } });
+    if (error) {
+      setBusy(false);
+      return toast(/function|schema cache/i.test(error.message) ? "Publiez d'abord le site : cette nouveauté arrive avec la publication." : error.message, "error");
+    }
+    const cards = data as { id: string; code: string }[];
+    if (v.send && canSend && base) {
+      const ok = await fetch(base + "/gifts/deliver", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: cards[0].id }) }).then((r) => r.ok, () => false);
+      toast(ok ? "Envoyée à " + mail : "La carte est créée, mais l'email n'a pas pu partir.", ok ? "success" : "error");
+    }
     setBusy(false);
-    if (error) return toast(error.message, "error");
-    toast("Carte créée : " + (data as { code: string }).code);
-    setOpen(false);
     invalidate("admin:usin_gifts");
-    onDone();
-    window.open("/carte-cadeau/" + (data as { code: string }).code, "_blank");
+    invalidate("admin:usin_clients");
+    setMade(cards);
   };
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast("Copié"), () => toast("Copie impossible sur cet appareil.", "error"));
+  if (made)
+    return (
+      <Dialog open onClose={onClose} title={made.length > 1 ? `${made.length} bons sont prêts` : "La carte est prête"} footer={<Button onClick={onClose}>Terminé</Button>}>
+        <div className="space-y-2">
+          {made.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/10 p-3 dark:border-white/10">
+              <span translate="no" className="font-mono font-semibold">{c.code}</span>
+              <span className="flex gap-1.5"><Button size="sm" variant="ghost" onClick={() => copy(c.code)}>Copier</Button><ButtonLink size="sm" variant="secondary" to={"/carte-cadeau/" + c.code} target="_blank">Voir ou imprimer</ButtonLink></span>
+            </div>
+          ))}
+        </div>
+        {made.length > 1 && <Button variant="outline" onClick={() => copy(made.map((c) => c.code).join("\n"))}>Copier tous les codes</Button>}
+      </Dialog>
+    );
+  return (
+    <Dialog open onClose={onClose} wide title="Créer une carte cadeau" footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={busy} onClick={() => void save()}>{n > 1 ? `Créer ${n} bons` : v.send && canSend ? "Créer et envoyer" : "Créer la carte"}</Button></>}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {([["manual", "Vendue au cabinet", "Le client vous paie, vous lui donnez sa carte."], ["promo", "Offerte ou à gagner", "Concours, promotion, geste : sans paiement."]] as const).map(([k, t, d]) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("rounded-2xl border p-4 text-left transition", kind === k ? "border-[var(--brand)] bg-[var(--brand)]/8 ring-1 ring-[var(--brand)]" : "border-black/10 hover:border-[var(--brand)] dark:border-white/10")}>
+            <span className="block font-semibold">{t}</span><span className="block text-sm text-neutral-600 dark:text-neutral-400">{d}</span>
+          </button>
+        ))}
+      </div>
+      <FormGrid>
+        <Field label="Montant (€)"><Input inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></Field>
+        {promo ? <Field label="Nombre de bons" hint="Chaque bon a son propre code."><Input type="number" min={1} max={100} value={v.count} onChange={(e) => setV({ ...v, count: e.target.value })} /></Field> : <Field label="Intitulé" hint="Vide = « Carte cadeau 50 € »"><Input value={v.title} maxLength={160} onChange={(e) => setV({ ...v, title: e.target.value })} /></Field>}
+        {promo && <Field label="Occasion" hint="Pour vous : ex. Concours de Noël"><Input value={v.campaign} maxLength={120} onChange={(e) => setV({ ...v, campaign: e.target.value })} /></Field>}
+        {promo && <Field label="Valable jusqu'au" hint="Vide = durée habituelle de vos cartes"><Input type="date" value={v.until} onChange={(e) => setV({ ...v, until: e.target.value })} /></Field>}
+        {promo && <Field label="Intitulé" hint="Vide = « Bon cadeau 50 € »"><Input value={v.title} maxLength={160} onChange={(e) => setV({ ...v, title: e.target.value })} /></Field>}
+      </FormGrid>
+      {n === 1 && <ClientPicker label={promo ? "Pour qui ? (facultatif)" : "Qui l'achète ? (facultatif)"} value={person} onChange={setPerson} />}
+      {!promo && (
+        <FormGrid>
+          <Field label="Prénom du bénéficiaire (facultatif)"><Input value={v.recipient_name} maxLength={80} onChange={(e) => setV({ ...v, recipient_name: e.target.value })} /></Field>
+          <Field label="Son email, pour lui envoyer la carte (facultatif)"><Input type="email" value={v.recipient_email} maxLength={200} onChange={(e) => setV({ ...v, recipient_email: e.target.value })} /></Field>
+        </FormGrid>
+      )}
+      <Field label="Message sur la carte (facultatif)"><Textarea maxLength={300} rows={3} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} /></Field>
+      {canSend && <Switch checked={v.send} onChange={(x) => setV({ ...v, send: x })} label={`Envoyer la carte par email à ${mail}`} />}
+    </Dialog>
+  );
+}
+function CreateGift({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
-        <Ticket className="size-4" /> Créer une carte
-      </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} wide title="Créer une carte cadeau" footer={<Button loading={busy} onClick={save}>Créer et ouvrir la carte</Button>}>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Pour une carte vendue au cabinet, offerte ou remplacée : elle est valable tout de suite et s'ouvre pour l'imprimer.</p>
-        <FormGrid>
-          <Field label="Montant (€)">
-            <Input inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
-          </Field>
-          <Field label="Intitulé" hint="Vide = « Carte cadeau 50 € »">
-            <Input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
-          </Field>
-          <Field label="Pour (prénom)">
-            <Input value={v.recipient_name} onChange={(e) => setV({ ...v, recipient_name: e.target.value })} />
-          </Field>
-          <Field label="De la part de">
-            <Input value={v.buyer_name} onChange={(e) => setV({ ...v, buyer_name: e.target.value })} />
-          </Field>
-          <Field label="Email de l'acheteur (facultatif)">
-            <Input type="email" value={v.buyer_email} onChange={(e) => setV({ ...v, buyer_email: e.target.value })} />
-          </Field>
-          <Field label="Note interne (facultatif)">
-            <Input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
-          </Field>
-        </FormGrid>
-        <Field label="Message sur la carte (facultatif)">
-          <Textarea maxLength={300} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} />
-        </Field>
-      </Dialog>
+      <Button onClick={() => setOpen(true)}><Ticket className="size-4" /> Créer une carte</Button>
+      {open && <GiftMaker onClose={() => { setOpen(false); onDone(); }} />}
     </>
   );
 }
 
-/** Every card: status, balance, buyer and recipient, sending; use, open, cancel. */
+export const giftState = (g: Pick<GiftRow, "status" | "expires_on" | "balance_cents">) => (g.status === "active" && g.expires_on && g.expires_on < new Date().toLocaleDateString("en-CA") ? "expired" : g.status);
+const longDate = (iso: string, lang: string) => new Date(iso.slice(0, 10) + "T12:00:00").toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
+
+/** One card in front of the client: what is left, take an amount (or everything) off it, make it valid longer, what it was used for. */
+export function GiftManage({ row, onClose }: { row: GiftRow; onClose: () => void }) {
+  const { supabase, lang } = useContent();
+  const [card, setCard] = useState<GiftRow>(row);
+  const [uses, setUses] = useState<{ id: string; amount_cents: number; note: string | null; reference: string | null; kind?: "use" | "topup"; cancelled_at?: string | null; created_at: string }[]>([]);
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [until, setUntil] = useState("");
+  const [more, setMore] = useState("");
+  const [busy, setBusy] = useState("");
+  const load = async () => {
+    const [g, u] = await Promise.all([supabase!.from("usin_gifts").select("*").eq("id", row.id).single(), supabase!.from("usin_gift_uses").select("*").eq("gift_id", row.id).order("created_at", { ascending: false })]);
+    if (g.data) setCard(g.data as GiftRow);
+    setUses((u.data ?? []) as typeof uses);
+  };
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const state = giftState(card);
+  const cents = Math.round(Number(amount.replace(/\s|€/g, "").replace(",", ".")) * 100);
+  const take = async (c: number) => {
+    if (!(c > 0)) return toast("Indiquez le montant à déduire.", "error");
+    if (c > card.balance_cents) return toast(`Il ne reste que ${money(card.balance_cents, lang)} sur cette carte.`, "error");
+    if (c === card.balance_cents && !(await confirmAction(`Déduire ${money(c, lang)} ? La carte sera vide.`, false))) return;
+    setBusy("take");
+    const { data, error } = await supabase!.rpc("usin_gift_admin_use", { p_code: card.code, p_amount_cents: c, p_note: note });
+    setBusy("");
+    if (error) return toast("Cette carte ne peut pas être utilisée (expirée, annulée ou déjà vide).", "error");
+    toast(`${money(Number(data), lang)} déduits de la carte`);
+    setAmount("");
+    setNote("");
+    invalidate("admin:usin_gifts");
+    await load();
+  };
+  const extend = async (date: string) => {
+    if (!date || date < new Date().toLocaleDateString("en-CA")) return toast("Choisissez une date à venir.", "error");
+    if (!(await confirmAction(`Rendre cette carte valable jusqu'au ${longDate(date, lang)} ?`, false))) return;
+    setBusy("extend");
+    const { error } = await supabase!.from("usin_gifts").update({ expires_on: date }).eq("id", card.id);
+    setBusy("");
+    if (error) return toast(error.message, "error");
+    toast(`Carte valable jusqu'au ${longDate(date, lang)}`);
+    setUntil("");
+    invalidate("admin:usin_gifts");
+    await load();
+  };
+  const topup = async () => {
+    const c = Math.round(Number(more.replace(/\s|€/g, "").replace(",", ".")) * 100);
+    if (!(c > 0)) return toast("Indiquez le montant à ajouter.", "error");
+    if (!(await confirmAction(`Ajouter ${money(c, lang)} sur cette carte ?`, false))) return;
+    setBusy("topup");
+    const { error } = await supabase!.rpc("usin_gift_admin_topup", { p_id: card.id, p_amount_cents: c, p_note: "" });
+    setBusy("");
+    if (error) return toast("Cette carte ne peut pas être rechargée.", "error");
+    toast(`${money(c, lang)} ajoutés`);
+    setMore("");
+    invalidate("admin:usin_gifts");
+    await load();
+  };
+  const undo = async (u: (typeof uses)[number]) => {
+    if (!(await confirmAction(u.kind === "topup" ? `Retirer les ${money(u.amount_cents, lang)} ajoutés ?` : `Remettre ${money(u.amount_cents, lang)} sur la carte ?`, false))) return;
+    const { error } = await supabase!.rpc("usin_gift_admin_undo", { p_use: u.id });
+    if (error) return toast(/already used/.test(error.message) ? "Impossible : ce montant a déjà été utilisé." : "Impossible d'annuler cette ligne.", "error");
+    toast("Corrigé");
+    invalidate("admin:usin_gifts");
+    await load();
+  };
+  // From its end date, or from today when it is already over.
+  const plus = (months: number) => {
+    const today = new Date().toLocaleDateString("en-CA");
+    const from = card.expires_on && card.expires_on > today ? card.expires_on : today;
+    const d = new Date(from + "T12:00:00");
+    const day = d.getDate();
+    d.setMonth(d.getMonth() + months);
+    if (d.getDate() !== day) d.setDate(0);
+    return d.toLocaleDateString("en-CA");
+  };
+  const box = "space-y-3 rounded-2xl border border-black/10 p-4 dark:border-white/10";
+  return (
+    <Dialog open onClose={onClose} title={card.title} wide>
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-[var(--brand)]/8 p-4">
+        <div>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Reste sur la carte</p>
+          <p className="text-3xl font-bold text-neutral-900 dark:text-neutral-100">{money(card.balance_cents, lang)}</p>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">sur {money(card.amount_cents, lang)} au départ</p>
+        </div>
+        <div className="space-y-1.5 text-sm sm:text-right">
+          <Badge tone={STATUS[state]?.[1] ?? "neutral"}>{STATUS[state]?.[0] ?? state}</Badge>
+          {card.expires_on && <p>{state === "expired" ? "Expirée le" : "Valable jusqu'au"} {longDate(card.expires_on, lang)}</p>}
+          <p translate="no" className="font-mono text-neutral-600 dark:text-neutral-400">{card.code}</p>
+        </div>
+      </div>
+      <p translate="no" className="text-sm text-neutral-600 dark:text-neutral-400">{[card.buyer_name || card.buyer_email ? "De " + (card.buyer_name || card.buyer_email) : "", card.recipient_name ? "pour " + card.recipient_name : ""].filter(Boolean).join(" ")}</p>
+      {state === "active" && card.balance_cents > 0 && (
+        <section className={box}>
+          <p className="font-semibold">Utiliser la carte au cabinet</p>
+          <FormGrid>
+            <Field label="Montant à déduire (€)"><Input inputMode="decimal" value={amount} placeholder={String(card.balance_cents / 100).replace(".", ",")} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <Field label="Pour (facultatif)"><Input value={note} maxLength={300} placeholder="Soin du 12 mars" onChange={(e) => setNote(e.target.value)} /></Field>
+          </FormGrid>
+          <div className="flex flex-wrap gap-2">
+            <Button loading={busy === "take"} disabled={!amount.trim()} onClick={() => void take(cents)}>Déduire ce montant</Button>
+            <Button variant="outline" disabled={Boolean(busy)} onClick={() => void take(card.balance_cents)}>Tout utiliser ({money(card.balance_cents, lang)})</Button>
+          </div>
+        </section>
+      )}
+      {(state === "active" || state === "expired") && card.balance_cents > 0 && (
+        <section className={box}>
+          <p className="font-semibold">Prolonger la carte</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Button variant="outline" disabled={Boolean(busy)} onClick={() => void extend(plus(6))}>+ 6 mois</Button>
+            <Button variant="outline" disabled={Boolean(busy)} onClick={() => void extend(plus(12))}>+ 1 an</Button>
+            <Field label="ou jusqu'au" className="min-w-40"><Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></Field>
+            {until && <Button loading={busy === "extend"} onClick={() => void extend(until)}>Prolonger</Button>}
+          </div>
+        </section>
+      )}
+      {["active", "used", "expired"].includes(state) && (
+        <section className={box}>
+          <p className="font-semibold">Remettre de l'argent sur la carte</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Montant à ajouter (€)" className="min-w-40"><Input inputMode="decimal" value={more} onChange={(e) => setMore(e.target.value)} /></Field>
+            <Button variant="outline" loading={busy === "topup"} disabled={!more.trim()} onClick={() => void topup()}>Ajouter</Button>
+          </div>
+        </section>
+      )}
+      <section className={box}>
+        <p className="font-semibold">Historique</p>
+        {uses.length ? uses.map((u) => (
+          <div key={u.id} className="flex items-start justify-between gap-3 text-sm">
+            <span className={cn("min-w-0", u.cancelled_at && "opacity-50")}>
+              <span className="block">{longDate(u.created_at, lang)}{u.reference === "gestion" ? "" : " · en ligne"}{u.cancelled_at ? " · annulé" : ""}</span>
+              {u.note && <span translate="no" className="block break-words text-neutral-600 dark:text-neutral-400">{u.note}</span>}
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
+              <span className={cn("font-semibold", u.cancelled_at && "line-through opacity-50")}>{u.kind === "topup" ? "+" : "−"} {money(u.amount_cents, lang)}</span>
+              {u.reference === "gestion" && !u.cancelled_at && state !== "cancelled" && <button type="button" className="min-h-9 font-medium text-[var(--brand)] underline underline-offset-4" onClick={() => void undo(u)}>Corriger</button>}
+            </span>
+          </div>
+        )) : <p className="text-sm text-neutral-600 dark:text-neutral-400">Pas encore utilisée.</p>}
+      </section>
+      <ButtonLink to={"/carte-cadeau/" + card.code} variant="ghost" target="_blank">Voir ou imprimer la carte</ButtonLink>
+    </Dialog>
+  );
+}
+
+/** What the cards still owe in all: the amount left on the valid ones. */
+function GiftTotals() {
+  const { supabase, lang } = useContent();
+  const { data } = useData<GiftRow[]>("admin:usin_gifts:totals", () => supabase!.from("usin_gifts").select("status, expires_on, balance_cents, source").in("status", ["active"]).limit(1000) as never);
+  if (!data) return null;
+  const valid = data.filter((g) => giftState(g) === "active");
+  const over = data.length - valid.length;
+  const given = valid.filter((g) => g.source === "promo");
+  const sum = (l: GiftRow[]) => money(l.reduce((t, g) => t + g.balance_cents, 0), lang);
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:max-w-xl">
+      <Card className="p-4"><p className="text-sm text-neutral-600 dark:text-neutral-400">Reste à utiliser</p><p className="mt-1 text-2xl font-bold">{sum(valid)}</p>{given.length > 0 && <p className="text-sm text-neutral-600 dark:text-neutral-400">dont {sum(given)} offerts</p>}</Card>
+      <Card className="p-4"><p className="text-sm text-neutral-600 dark:text-neutral-400">Cartes valables</p><p className="mt-1 text-2xl font-bold">{valid.length}</p>{over > 0 && <p className="text-sm text-neutral-600 dark:text-neutral-400">et {over} expirée{over > 1 ? "s" : ""} avec un solde</p>}</Card>
+    </div>
+  );
+}
+
+/** Everything about gift cards in one place: the cards (balance, use, extend, create), their designs, their rules. */
+export function GiftCenter() {
+  const [view, setView] = useState("cards");
+  return (
+    <div className="space-y-6">
+      <Tabs value={view} onChange={setView} items={[{ value: "cards", label: "Les cartes" }, { value: "looks", label: "Visuels" }, { value: "rules", label: "Règles" }]} />
+      {view === "cards" ? <GiftList /> : view === "looks" ? <GiftDesigns /> : <GiftSettings />}
+    </div>
+  );
+}
+
+/** Every card: status, balance, buyer and recipient, sending; use, extend, open, cancel. */
 export function GiftList() {
   const { lang } = useContent();
   const [tick, setTick] = useState(0);
+  const [managing, setManaging] = useState<GiftRow | null>(null);
+  const [which, setWhich] = useState("all");
   return (
-    <div className="space-y-6" key={tick}>
-      <div className="flex justify-end">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <GiftTotals />
         <CreateGift onDone={() => setTick((x) => x + 1)} />
       </div>
-      <GiftChecker />
+      <GiftChecker onManage={setManaging} />
+      <Tabs value={which} onChange={setWhich} items={[{ value: "all", label: "Toutes" }, { value: "online", label: "En ligne" }, { value: "manual", label: "Au cabinet" }, { value: "promo", label: "Offertes" }]} />
+      {managing && <GiftManage row={managing} onClose={() => setManaging(null)} />}
       <CrudTable
+        key={which + tick}
         table="usin_gifts"
-        title="Cartes cadeaux vendues"
-        hint="Une carte n'est valable qu'une fois payée. Chaque utilisation (en ligne ou ici) est déduite automatiquement. Une carte ne se supprime pas : passez-la en « Annulée » si besoin."
+        where={which === "promo" ? { source: "promo" } : which === "online" ? { source: "online" } : which === "manual" ? { source: "manual" } : undefined}
+        title="Toutes les cartes"
+        hint="Achetées en ligne ou créées par vous. Ce qui est payé en ligne avec une carte est déduit tout seul. Une carte ne se supprime pas : passez-la en « Annulée » si besoin."
         noCreate
         noDelete
         filter={(q) => q.neq("status", "pending")}
@@ -608,7 +804,7 @@ export function GiftList() {
               {r.title} · {money(r.amount_cents, lang)}
             </span>
             <span className="block truncate text-sm text-neutral-600 dark:text-neutral-400">
-              {r.code} · {r.buyer_name || r.buyer_email || "—"}
+              {r.code} · {r.source === "promo" ? "Offerte" + (r.campaign ? " · " + r.campaign : "") : r.buyer_name || r.buyer_email || "—"}
               {r.recipient_name ? ` → ${r.recipient_name}` : ""}
             </span>
           </span>
@@ -626,9 +822,10 @@ export function GiftList() {
           { key: "note", label: "Note interne", type: "textarea" },
         ]}
         actions={(r) => (
-          <ButtonLink to={"/carte-cadeau/" + r.code} variant="ghost" size="sm" target="_blank">
-            Voir la carte
-          </ButtonLink>
+          <>
+            <Button size="sm" variant="secondary" onClick={() => setManaging(r as GiftRow)}>Utiliser ou prolonger</Button>
+            <ButtonLink to={"/carte-cadeau/" + r.code} variant="ghost" size="sm" target="_blank">Voir la carte</ButtonLink>
+          </>
         )}
       />
     </div>
@@ -720,3 +917,28 @@ export function giftSections(group = "Cartes cadeaux"): AdminSection[] {
 }
 
 export const giftMoney = money;
+
+/** « Mes cartes cadeaux » in the customer's account: bought or received at their address, with the balance. */
+export function MyGifts({ offerPath = "/offrir" }: { offerPath?: string }) {
+  const t = useT();
+  const { supabase, lang, user } = useContent();
+  const { data, loading } = useData<{ code: string; title: string; amount_cents: number; balance_cents: number; expires_on: string | null; recipient_name: string | null; status: string; received: boolean }[]>(supabase && user ? "gift:mine" : null, () => supabase!.rpc("usin_my_gifts") as never);
+  if (loading && !data) return <Skeleton className="h-40" />;
+  if (!data?.length) return <EmptyState title={t("mineNone")} action={<ButtonLink to={offerPath} variant="secondary">{t("offer")}</ButtonLink>} />;
+  return (
+    <div className="grid gap-3">
+      {data.map((g) => (
+        <Card key={g.code} className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div className="min-w-0">
+            <p className="font-semibold text-neutral-900 dark:text-neutral-100">{g.title}</p>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">{g.received ? t("mineGot") : t("mineBought")}{g.expires_on ? ` · ${t("mineUntil")} ${longDate(g.expires_on, lang)}` : ""}</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-right"><span className="block text-xs text-neutral-500">{t("mineLeft")}</span><span className="block text-xl font-bold">{money(g.balance_cents, lang)}</span></span>
+            <ButtonLink to={"/carte-cadeau/" + g.code} size="sm" variant="secondary">{t("mineSee")}</ButtonLink>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}

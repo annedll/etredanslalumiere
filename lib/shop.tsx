@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Pencil, Play, Package, Plus, Settings2, ShoppingBag, Store, Trash2, Truck } from "lucide-react";
+import { AccountInvite, rememberGuest } from "./auth";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
 import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
@@ -386,6 +387,7 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
     const r = data as { id: string; due_cents: number; paid: boolean };
     const summary = rows.map((x) => `${x.qty} × ${x.p.title}`).join(", ");
     cart.clear();
+    rememberGuest(f.email);
     invalidate("shop:products");
     if (r.paid) {
       notify("order.new", { name: f.name, email: f.email, phone: f.phone, description: summary, amount: money(total, lang), reference: "shop:" + r.id }, supabase);
@@ -1371,6 +1373,7 @@ export function OrderPage() {
         </div>
         <OrderSummary o={o} />
       </Card>
+      {o.status !== "pending" && o.status !== "cancelled" && <AccountInvite onlyKnown />}
     </div>
   );
 }

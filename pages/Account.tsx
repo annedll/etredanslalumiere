@@ -8,7 +8,8 @@ import { notify } from "../lib/notify";
 import { AddToCalendar } from "../lib/engage";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate } from "../lib/data";
-import { AccountPrivacy } from "../lib/auth";
+import { AccountLink, AccountPrivacy } from "../lib/auth";
+import { MyGifts } from "../lib/gift";
 import { startCheckout } from "../lib/payments";
 import { MyOrders, MyLibrary } from "../lib/shop";
 import { MyBookings } from "../lib/booking";
@@ -41,6 +42,8 @@ function ProfileForm({ uid, t }: { uid: string; t: any }) {
 }
 
 
+const GIFTS: Record<string, string> = { fr: "Cartes cadeaux", en: "Gift cards", nl: "Cadeaubonnen" };
+
 export function AccountPage() {
   useSeo({ title: "Mon espace client", noindex: true } as any);
   const { t, lang } = useI18n() as any;
@@ -48,7 +51,7 @@ export function AccountPage() {
   const nav = useNavigate();
   const [sp] = useSearchParams();
   // Rendez-vous et inscriptions : une seule liste « Mes réservations » (bloc Réservation). Les anciens liens ?onglet=apt|reg y mènent.
-  const [tab, setTab] = useState(sp.get("onglet") === "ord" || sp.get("onglet") === "me" ? (sp.get("onglet") as string) : "res");
+  const [tab, setTab] = useState(["ord", "me", "gift", "lib"].includes(sp.get("onglet") || "") ? (sp.get("onglet") as string) : "res");
   const [d, setD] = useState<any>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -77,11 +80,13 @@ export function AccountPage() {
         <div className="min-w-0"><H1 className={titleCls}>{t("acc.title")}</H1><p className="text-neutral-600 dark:text-neutral-400 break-words">{app.user.email}</p></div>
         <Button variant="outline" onClick={() => supabase.auth.signOut()}><LogOut className="h-4 w-4" />{t("acc.logout")}</Button>
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "res", label: t("acc.bookings") }, { id: "lib", label: t("acc.library") }, { id: "ord", label: t("acc.ebooks") }, { id: "me", label: t("acc.profile") }]} />
+      <AccountLink />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "res", label: t("acc.bookings") }, { id: "lib", label: t("acc.library") }, { id: "ord", label: t("acc.ebooks") }, { id: "gift", label: GIFTS[lang] || GIFTS.fr }, { id: "me", label: t("acc.profile") }]} />
       {err && <p className="text-sm text-red-600">{err}</p>}
       {!d ? <Skeleton className="h-40" /> : <div className="grid grid-cols-1 gap-3 anim-fade">
         {tab === "res" && <MyBookings />}
         {tab === "lib" && <MyLibrary />}
+        {tab === "gift" && <MyGifts />}
         {tab === "ord" && <MyOrders />}
         {tab === "ord" && d.ord.some((o: any) => o.item_type === "ebook") && <p className="pt-4 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Achats précédents</p>}
         {tab === "ord" && (d.ord.filter((o: any) => o.item_type === "ebook").length ? d.ord.filter((o: any) => o.item_type === "ebook").map((o: any) => (
