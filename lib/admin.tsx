@@ -707,6 +707,10 @@ export type Column = {
   showIf?: (row: Row) => boolean;
   /** Something under the field (e.g. « + Nouveau lieu »), able to change its value. */
   below?: (value: any, set: (v: any) => void) => ReactNode;
+  /** A field of its own instead of the usual one (it can change the other columns of the row too). */
+  input?: (value: any, set: (v: any) => void, row: Row, setRow: (r: Row) => void) => ReactNode;
+  /** Saved with the row, changed by another field, never shown as a field. */
+  silent?: boolean;
 };
 
 type Row = Record<string, any>;
@@ -800,11 +804,11 @@ function ImageField({ value, onChange }: { value: string; onChange: (url: string
 }
 
 /** Fields that need the full width of a wide window (texts, images, choices, addresses). */
-const LONG_FIELD = (c: Column) => ["textarea", "image", "multi", "address"].includes(c.type ?? "");
+const LONG_FIELD = (c: Column) => Boolean(c.input) || ["textarea", "image", "multi", "address"].includes(c.type ?? "");
 
 function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; row: Row; onChange: (r: Row) => void; wide?: boolean; insert?: { before: string; node: ReactNode } }) {
   const tr = useT();
-  const shown = columns.filter((c) => !c.readOnly && (!c.showIf || c.showIf(row)));
+  const shown = columns.filter((c) => !c.readOnly && !c.silent && (!c.showIf || c.showIf(row)));
   return (
     <div className={wide ? "grid grid-cols-1 gap-4 md:grid-cols-2" : "space-y-4"}>
       {shown
@@ -843,6 +847,15 @@ function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; 
             return (
               <div key={c.key} className={span}>
                 <Switch label={c.label} checked={Boolean(v)} onChange={set} />
+              </div>
+            );
+          if (c.input)
+            return (
+              <div key={c.key} role="group" aria-label={c.label} className={cn("min-w-0 space-y-1.5", span)}>
+                <span className="block text-sm font-medium text-neutral-800 dark:text-neutral-200">{c.label}</span>
+                {c.input(v, set, row, onChange)}
+                {c.hint && <span className="block text-xs text-neutral-500">{c.hint}</span>}
+                {c.below && c.below(v, set)}
               </div>
             );
           return (

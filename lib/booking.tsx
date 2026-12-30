@@ -101,6 +101,8 @@ const fmtDay = (s: string, lang: string) => new Date(s.length === 10 ? s + "T12:
 const fmtShort = (s: string, lang: string) => new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
 const fmtTime = (s: string, lang: string) => new Date(s).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
 const fmtDateTime = (s: string, lang: string) => `${fmtDay(s, lang)} · ${fmtTime(s, lang)}`;
+/** Same, with the last day when it lasts several: « samedi 14 mars · 09:00 → dimanche 15 mars ». */
+const fmtSpan = (s: { starts_at: string; ends_at: string }, lang: string) => fmtDateTime(s.starts_at, lang) + (+new Date(s.ends_at) - +new Date(s.starts_at) > 16 * 3600e3 ? ` → ${fmtDay(s.ends_at, lang)}` : "");
 
 /** Loads the published services with their prices (sorted). */
 export function useServices() {
@@ -310,7 +312,7 @@ function LevelDates({ levels, slots, value, onChange }: { levels: BookingPrice[]
             {list.length ? (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {list.slice(0, 12).map((s) => (
-                  <Choice key={s.id} on={value[l.id]?.id === s.id} onClick={() => pick(s)} title={<span className="first-letter:uppercase">{fmtDateTime(s.starts_at, lang)}</span>} sub={[s.is_online ? t("online") : s.location, s.capacity > 1 ? t("placesLeft").replace("{n}", String(s.places_left)) : ""].filter(Boolean).join(" · ")} />
+                  <Choice key={s.id} on={value[l.id]?.id === s.id} onClick={() => pick(s)} title={<span className="first-letter:uppercase">{fmtSpan(s, lang)}</span>} sub={[s.is_online ? t("online") : s.location, s.capacity > 1 ? t("placesLeft").replace("{n}", String(s.places_left)) : ""].filter(Boolean).join(" · ")} />
                 ))}
                 <Choice on={!value[l.id]} onClick={() => pick(null)} title={t("later")} />
               </div>
@@ -387,7 +389,7 @@ export function BookingPage({
     return supabase.rpc("usin_open_slots", { p_from: from.toISOString(), p_to: to.toISOString(), p_service: service.id });
   });
   const home = contact.address;
-  const open = (slots.data ?? []).filter((s) => s.places_left > 0 && (!chosenPlace || (s.location || home) === chosenPlace));
+  const open = (slots.data ?? []).filter((s) => s.places_left > 0 && (!chosenPlace || samePlace(s.location || home, chosenPlace)));
   const prices = service?.prices ?? [];
   const datesOf = (p: BookingPrice) => open.filter((s) => !s.price_id || s.price_id === p.id);
   // The price asked for, else the first one that has a date.
@@ -925,7 +927,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
                   <span className="min-w-0 text-sm capitalize">
                     {s.prices.length > 1 && s.prices.find((p) => p.id === d.price_id)?.label && <span className="block font-semibold normal-case">{s.prices.find((p) => p.id === d.price_id)!.label}</span>}
-                    {fmtDateTime(d.starts_at, lang)}
+                    {fmtSpan(d, lang)}
                     {d.location && <span className="block truncate text-xs opacity-70">{d.location}</span>}
                   </span>
                   {d.places_left > 0 ? (
@@ -1044,7 +1046,7 @@ export function SessionList({ bookPath = "/reserver", limit = 12 }: { bookPath?:
             <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{sv.prices.length > 1 && s.price_id ? fullName(sv.title, price?.label) : sv.title}</p>
             <p className="flex items-center gap-2 text-sm capitalize text-neutral-700 dark:text-neutral-300">
               <CalendarDays className="size-4 shrink-0" />
-              {fmtDateTime(s.starts_at, lang)}
+              {fmtSpan(s, lang)}
             </p>
             {(s.location || s.is_online) && (
               <p className="flex items-start gap-2 break-words text-sm text-neutral-600 dark:text-neutral-400">
@@ -1141,7 +1143,7 @@ export function PackDates({ booking, dates, admin }: { booking: { id: string; st
               <span className="min-w-0">
                 <span className="block font-medium text-neutral-900 dark:text-neutral-100">{d.label}</span>
                 <span className={cn("block", d.slot ? "text-neutral-600 dark:text-neutral-400" : "text-amber-700 dark:text-amber-300")}>
-                  {d.slot ? `${fmtDateTime(d.slot.starts_at, lang)}${d.slot.is_online ? " · " + t("online") : d.slot.location ? " · " + d.slot.location : ""}` : t("toFix")}
+                  {d.slot ? `${fmtSpan(d.slot, lang)}${d.slot.is_online ? " · " + t("online") : d.slot.location ? " · " + d.slot.location : ""}` : t("toFix")}
                 </span>
               </span>
               {admin && active && edit !== d.id && <Button size="sm" variant="ghost" onClick={() => { setEdit(d.id); setPick(""); }}>{d.slot ? "Changer" : "Fixer la date"}</Button>}
@@ -1324,7 +1326,26 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
   const [time, setTime] = useState(start0 ? start0.toTimeString().slice(0, 5) : "09:00");
   const [serviceId, setServiceId] = useState(initial.service_id ?? "");
   const sv = services.find((s) => s.id === serviceId);
-  const [duration, setDuration] = useState(initial.starts_at && initial.ends_at ? Math.round((+new Date(initial.ends_at) - +new Date(initial.starts_at)) / 60e3) : sv?.duration_min ?? 60);
+  // When it ends: shown as a time (and a last day when it lasts several), never as minutes to count.
+  const endOf = (d: string, h: string, min: number, label?: string | null) => {
+    const e = new Date(+new Date(`${d}T${h}`) + min * 60e3);
+    const days = readDuration(label);
+    if (days.u === "j" && Number(days.n) > 1) e.setDate(e.getDate() + Math.min(31, Number(days.n)) - 1);
+    return { day: dayIso(e), time: e.toTimeString().slice(0, 5) };
+  };
+  const [end, setEnd] = useState(() => {
+    if (!initial.ends_at) return endOf(day, time, sv?.duration_min ?? 60, sv?.duration_label);
+    const e = new Date(initial.ends_at);
+    return { day: dayIso(e), time: e.toTimeString().slice(0, 5) };
+  });
+  // The start moves: the end follows, same length.
+  const moveStart = (d: string, h: string) => {
+    const gap = +new Date(`${end.day}T${end.time}`) - +new Date(`${day}T${time}`);
+    setDay(d);
+    setTime(h);
+    const e = new Date(+new Date(`${d}T${h}`) + (gap > 0 ? gap : 3600e3));
+    if (!Number.isNaN(+e)) setEnd({ day: dayIso(e), time: e.toTimeString().slice(0, 5) });
+  };
   const [capacity, setCapacity] = useState(initial.capacity ?? (sv?.kind === "session" ? 10 : 1));
   const [location, setLocation] = useState(initial.location ?? "");
   const [online, setOnline] = useState(initial.is_online ?? false);
@@ -1336,8 +1357,10 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
     if (Number.isNaN(+start)) return;
     const chosen = sv?.prices.find((p) => p.id === priceId);
     if (sv && sv.prices.some((p) => packOf(sv.prices, p)) && (!chosen || packOf(sv.prices, chosen))) return toast("Choisissez le niveau de cette date.", "error");
+    const stop = new Date(`${end.day}T${end.time}`);
+    if (Number.isNaN(+stop) || +stop <= +start) return toast("La fin doit être après le début.", "error");
     setBusy(true);
-    const row = { service_id: serviceId || null, price_id: priceId || null, starts_at: start.toISOString(), ends_at: new Date(+start + duration * 60e3).toISOString(), location: location.trim() || null, is_online: online, capacity: Math.max(1, capacity), co_host: coHost.trim() || null };
+    const row = { service_id: serviceId || null, price_id: priceId || null, starts_at: start.toISOString(), ends_at: stop.toISOString(), location: location.trim() || null, is_online: online, capacity: Math.max(1, capacity), co_host: coHost.trim() || null };
     const { error } = editing ? await supabase!.from("usin_slots").update(row).eq("id", initial.id!) : await supabase!.from("usin_slots").insert(row);
     setBusy(false);
     if (error) return toast(error.message, "error");
@@ -1370,7 +1393,7 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
                 setServiceId(e.target.value);
                 setPriceId("");
                 if (next) {
-                  setDuration(next.duration_min);
+                  setEnd(endOf(day, time, next.duration_min, next.duration_label));
                   setCapacity(next.kind === "session" ? Math.max(capacity, 10) : 1);
                 }
               }}
@@ -1385,7 +1408,7 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
           </Field>
           {sv && sv.prices.length > 1 ? (
             <Field label={sv.prices.some((p) => packOf(sv.prices, p)) ? "Niveau de cette date" : "Tarif de cette date"} hint={sv.prices.some((p) => packOf(sv.prices, p)) ? "Le pack utilise les dates de ses niveaux" : "Vide = au choix du client"}>
-              <Select value={packOf(sv.prices, sv.prices.find((p) => p.id === priceId)) ? "" : priceId} onChange={(e) => setPriceId(e.target.value)}>
+              <Select value={packOf(sv.prices, sv.prices.find((p) => p.id === priceId)) ? "" : priceId} onChange={(e) => { setPriceId(e.target.value); const l = sv.prices.find((p) => p.id === e.target.value)?.duration_label; if (l) setEnd(endOf(day, time, writeDuration(readDuration(l).n, readDuration(l).u).min ?? sv.duration_min, l)); }}>
                 <option value="">{sv.prices.some((p) => packOf(sv.prices, p)) ? "Choisir le niveau…" : "Au choix du client"}</option>
                 {sv.prices.filter((p) => !packOf(sv.prices, p)).map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1398,14 +1421,19 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
             <div className="hidden sm:block" />
           )}
           <Field label="Jour">
-            <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+            <Input type="date" value={day} onChange={(e) => moveStart(e.target.value, time)} />
           </Field>
           <Field label="Heure de début">
-            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            <Input type="time" value={time} onChange={(e) => moveStart(day, e.target.value)} />
           </Field>
-          <Field label="Durée (minutes)">
-            <Input type="number" min={5} step={5} value={duration} onChange={(e) => setDuration(Math.max(5, Number(e.target.value) || 60))} />
+          <Field label="Heure de fin">
+            <Input type="time" value={end.time} onChange={(e) => setEnd({ ...end, time: e.target.value })} />
           </Field>
+          {(capacity > 1 || end.day !== day) && (
+            <Field label="Dernier jour" hint="Le même jour, ou plus tard si ça dure plusieurs jours">
+              <Input type="date" min={day} value={end.day} onChange={(e) => setEnd({ ...end, day: e.target.value })} />
+            </Field>
+          )}
           <Field label="Places" hint="1 = rendez-vous individuel">
             <Input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Math.max(1, Number(e.target.value) || 1))} />
           </Field>
@@ -1655,18 +1683,52 @@ type Place = { id: string; name: string; address: string; is_active: boolean; so
 const placeLine = (p: Pick<Place, "name" | "address">) => (p.address ? `${p.name}, ${p.address}` : p.name);
 /** The places saved in « Lieux », as lines, in their order. */
 export function usePlaceLines(): string[] {
+  return usePlaces().map(placeLine);
+}
+function usePlaces(): Place[] {
   const { supabase } = useContent();
   const { data } = useData<Place[]>(supabase ? "booking:places" : null, async () => {
     const res = await supabase!.from("usin_places").select("id, name, address, is_active, sort_order").eq("is_active", true).order("sort_order");
     return { data: res.error ? [] : res.data ?? [], error: null };
   });
-  return (data ?? []).map(placeLine);
+  return data ?? [];
 }
 /** Choices for a service's « Lieux »: the saved places, plus any place already written on a service (never lost). */
 function usePlaceOptions(services: { places?: string[] | null }[] | undefined) {
   const lines = usePlaceLines();
   const used = (services ?? []).flatMap((x) => x.places ?? []);
   return [...new Set([...lines, ...used])].filter(Boolean).map((v) => ({ value: v, label: v }));
+}
+const samePlace = (a: string, b: string) => { const f = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, ""); return f(a) === f(b); };
+/** Where a service takes place: ticked in one list, the business's own address first (none ticked = that one). */
+function PlacesField({ value, onChange, options }: { value: unknown; onChange: (v: string[]) => void; options: string[] }) {
+  const home = useContact().address;
+  const places = usePlaces();
+  const list = Array.isArray(value) ? (value as string[]) : [];
+  const isHome = (x: string) => Boolean(home) && samePlace(x, home);
+  const homeOn = !list.length || list.some(isHome);
+  const others = [...new Set([...options, ...list])].filter((x) => !isHome(x));
+  const chosen = list.filter((x) => !isHome(x));
+  // The business's address alone is kept empty: it follows if the business moves.
+  const save = (withHome: boolean, rest: string[]) => onChange(rest.length ? [...(withHome && home ? [home] : []), ...rest] : []);
+  const row = (key: string, on: boolean, title: string, sub: string, pick: () => void) => (
+    <button key={key} type="button" role="checkbox" aria-checked={on} onClick={pick} className={cn("flex min-h-12 w-full items-start gap-3 rounded-2xl border p-3 text-left text-sm transition", on ? "border-[var(--brand)] bg-[var(--brand)]/10" : "border-neutral-200 hover:border-[var(--brand)]/50 dark:border-neutral-800")}>
+      <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border", on ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-neutral-300 dark:border-neutral-600")}>{on && <Check className="size-3.5" />}</span>
+      <span className="min-w-0"><span className="block break-words font-medium text-neutral-900 dark:text-neutral-100">{title}</span>{sub && <span className="block break-words text-neutral-600 dark:text-neutral-400">{sub}</span>}</span>
+    </button>
+  );
+  const n = chosen.length + (homeOn ? 1 : 0);
+  return (
+    <div className="space-y-2">
+      {row("home", homeOn, "Adresse de l'entreprise", home, () => save(!homeOn, chosen))}
+      {others.map((x) => {
+        const p = places.find((k) => placeLine(k) === x);
+        const on = chosen.includes(x);
+        return row(x, on, p?.name ?? x, p?.address ?? "", () => save(homeOn, on ? chosen.filter((k) => k !== x) : [...chosen, x]));
+      })}
+      <p className="text-xs text-neutral-500">{n > 1 ? `Le client choisira parmi ces ${n} lieux.` : "Cochez-en plusieurs pour laisser le client choisir."}</p>
+    </div>
+  );
 }
 /** « + Nouveau lieu » (kept for next time) and « Modifier mes lieux », under any choice of a place. */
 function PlaceTools({ onAdd, onRename }: { onAdd: (line: string) => void; /** A place corrected in « Mes lieux » while this form is open. */ onRename: (was: string, now: string) => void }) {
@@ -1887,14 +1949,14 @@ export function BookingServices({ categories: given }: { categories?: { value: s
           { key: "title", label: "Nom", required: true, list: true },
           { key: "category", label: "Catégorie", type: "select", list: true, options: categories, hint: "Gérez la liste dans « Catégories »" },
           { key: "kind", label: "Type", type: "select", list: true, options: [{ value: "appointment", label: "Rendez-vous" }, { value: "session", label: "Groupe (places)" }] },
-          { key: "duration_min", label: "Durée (minutes)", type: "number", list: true },
+          { key: "duration_min", label: "Durée en minutes", type: "number", silent: true },
           { key: "slug", label: "Adresse", type: "slug" },
           { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
           { key: "body", label: "Texte complet de la page", type: "textarea" },
-          { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends (vide = la durée en minutes)" },
+          { key: "duration_label", label: "Durée", input: (v, _set, row, setRow) => <DurationField key={row.id ?? "new"} value={v} minutes={row.duration_min} onChange={(label, min) => setRow({ ...row, duration_label: label, ...(min ? { duration_min: min } : {}) })} />, hint: "Ce que lisent les clients. Si chaque tarif a la sienne, elle s'écrit dans le tarif." },
           { key: "image_url", label: "Photo", type: "image" },
           { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-          { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Aucun choisi = l'adresse de l'entreprise.", below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
+          { key: "places", label: "À quelle adresse ?", type: "multi", options: placeOpts, showIf: (r) => !Array.isArray(r.modes) || r.modes.includes("onsite"), input: (v, set) => <PlacesField value={v} onChange={set} options={placeOpts.map((o) => o.value)} />, below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
           { key: "payment", label: "Paiement", type: "select", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
           { key: "deposit_cents", label: "Acompte en ligne", type: "money", hint: "Vide = celui du tarif, sinon le pourcentage des réglages" },
           { key: "is_published", label: "Visible sur le site", type: "boolean" },
@@ -1922,6 +1984,65 @@ export function BookingServices({ categories: given }: { categories?: { value: s
   );
 }
 
+
+/** « 1 h 30 », « 2 jours »… read back as a number and a unit; anything else stays the manager's own words. */
+type Unit = "min" | "h" | "j" | "we" | "txt";
+function readDuration(label?: string | null, minutes?: number | null): { n: string; u: Unit } {
+  const l = (label ?? "").trim();
+  const h = l.match(/^(\d+)\s*h(?:eures?)?\s*(\d{1,2})?(?:\s*min)?$/i);
+  if (h) return { n: String(Number(h[1]) + Number(h[2] ?? 0) / 60).replace(".", ","), u: Number(h[2] ?? 0) % 15 ? "txt" : "h" };
+  const m = l.match(/^(\d+)\s*min(?:utes?)?$/i);
+  if (m) return { n: m[1], u: "min" };
+  const d = l.match(/^(\d+)\s*(?:jours?|journées?)$/i);
+  if (d) return { n: d[1], u: "j" };
+  const w = l.match(/^(\d+)\s*week-?\s?ends?$/i);
+  if (w) return { n: w[1], u: "we" };
+  if (l) return { n: "", u: "txt" };
+  if (minutes) return minutes % 60 ? { n: String(minutes), u: "min" } : { n: String(minutes / 60), u: "h" };
+  return { n: "", u: "h" };
+}
+function writeDuration(n: string, u: Unit): { label: string; min?: number } {
+  const v = Number(n.replace(",", "."));
+  if (!n.trim() || !(v > 0)) return { label: "" };
+  if (u === "min") return { label: `${Math.round(v)} min`, min: Math.min(1440, Math.max(5, Math.round(v))) };
+  if (u === "h") {
+    const t = Math.round(v * 60);
+    return { label: t % 60 ? (t < 60 ? `${t} min` : `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, "0")}`) : `${t / 60} h`, min: Math.min(1440, Math.max(5, t)) };
+  }
+  // Days: a new date in the agenda starts from a full day (its hours are set there).
+  const k = Math.round(v) || 1;
+  return { label: u === "j" ? `${k} jour${k > 1 ? "s" : ""}` : `${k} week-end${k > 1 ? "s" : ""}`, min: 480 };
+}
+/** One duration: a number and its unit (minutes, hours, days, week-ends), or a text of one's own. */
+function DurationField({ value, minutes, onChange }: { value?: string | null; minutes?: number | null; onChange: (label: string, minutes?: number) => void }) {
+  const [d, setD] = useState(() => readDuration(value, minutes));
+  const send = (next: { n: string; u: Unit }) => {
+    setD(next);
+    if (next.u === "txt") return;
+    const w = writeDuration(next.n, next.u);
+    onChange(w.label, w.min);
+  };
+  const shown = d.u === "txt" ? "" : writeDuration(d.n, d.u).label;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-2">
+        {d.u === "txt" ? (
+          <Input aria-label="Durée" className="min-w-0 flex-1" value={value ?? ""} placeholder="3 week-ends + ateliers" maxLength={80} onChange={(e) => onChange(e.target.value)} />
+        ) : (
+          <Input aria-label="Durée" className="w-20 shrink-0" inputMode="decimal" value={d.n} placeholder="1" onChange={(e) => send({ ...d, n: e.target.value.replace(/[^\d.,]/g, "") })} />
+        )}
+        <Select aria-label="Unité de durée" className={d.u === "txt" ? "w-36 shrink-0" : "min-w-0 flex-1"} value={d.u} onChange={(e) => send({ n: d.n, u: e.target.value as Unit })}>
+          <option value="min">minutes</option>
+          <option value="h">heures</option>
+          <option value="j">jours</option>
+          <option value="we">week-ends</option>
+          <option value="txt">Autre texte</option>
+        </Select>
+      </div>
+      {shown && shown !== `${d.n} ${d.u}` && d.u === "h" && <span className="block text-xs text-neutral-500">Affiché : {shown}</span>}
+    </div>
+  );
+}
 
 type PriceDraft = { duration?: string; id?: string; /** Chosen here for a new price, so that a pack can already include it. */ nid?: string; includes?: string[]; label: string; amount: string; deposit: string; installments: string; open?: boolean };
 const blankPrice = (): PriceDraft => ({ nid: crypto.randomUUID(), label: "", amount: "", deposit: "", installments: "1" });
@@ -1958,7 +2079,7 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
             <Field label="Prix (€)" className="w-28 shrink-0"><Input value={p.amount} inputMode="decimal" placeholder="60" onChange={(e) => set(i, { amount: e.target.value })} /></Field>
             {list.length > 1 && <Button size="sm" variant="ghost" aria-label="Retirer ce tarif" onClick={() => setList(list.filter((_, k) => k !== i))}>✕</Button>}
           </div>
-          <Field label="Durée (facultatif)"><Input value={p.duration ?? ""} placeholder="Ex. 2 jours, 1 h 30" maxLength={80} onChange={(e) => set(i, { duration: e.target.value })} /></Field>
+          <div className="space-y-1.5"><span className="block text-sm font-medium text-neutral-800 dark:text-neutral-200">Durée (facultatif)</span><DurationField value={p.duration} onChange={(label) => set(i, { duration: label })} /></div>
           <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => set(i, { open: !p.open })}>{p.open ? "Masquer les options de paiement" : "Options de paiement" + (p.deposit || p.installments !== "1" ? " (réglées)" : "")}</button>
           {list.length > 1 && (() => {
             const key = p.id ?? p.nid!;
@@ -2132,10 +2253,10 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
         { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
         { key: "body", label: "Texte complet de la page", type: "textarea" },
         { key: "kind", label: "Comment on réserve", type: "select", section: "Réservation", options: [{ value: "appointment", label: "Rendez-vous (un créneau)" }, { value: "session", label: "En groupe (dates avec places)" }] },
-        { key: "duration_min", label: "Durée (minutes)", type: "number" },
-        { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends. Si chaque tarif a la sienne, écrivez-la dans le tarif" },
-        { key: "modes", label: "Où", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-        { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Aucun choisi = l'adresse de l'entreprise.", below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
+        { key: "duration_label", label: "Durée", input: (v, _set, row, setRow) => <DurationField key={row.id ?? "new"} value={v} minutes={row.duration_min} onChange={(label, min) => setRow({ ...row, duration_label: label, ...(min ? { duration_min: min } : {}) })} />, hint: "Ce que lisent les clients. Si chaque tarif a la sienne, elle s'écrit dans le tarif." },
+        { key: "duration_min", label: "Durée en minutes", type: "number", silent: true },
+        { key: "modes", label: "Comment ça se passe", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
+        { key: "places", label: "À quelle adresse ?", type: "multi", options: placeOpts, showIf: (r) => !Array.isArray(r.modes) || r.modes.includes("onsite"), input: (v, set) => <PlacesField value={v} onChange={set} options={placeOpts.map((o) => o.value)} />, below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
         { key: "payment", label: "Paiement", type: "select", section: "Paiement", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
         { key: "deposit_cents", label: "Acompte en ligne (pour tous ses tarifs)", type: "money" },
         { key: "slug", label: "Adresse de la page", type: "slug", section: "Avancé" },

@@ -61,7 +61,7 @@ export function SessionCard({ s }: { s: any }) {
       <div className="min-w-0 flex-1 space-y-1">
         <Link to={s.offering ? offerPath(s.offering) : "/agenda"} className="block font-semibold text-neutral-900 dark:text-neutral-100 hover:text-[var(--brand)]">{s.offering?.title}</Link>
         {s.price && <p className="text-sm text-neutral-600 dark:text-neutral-400">{[s.price.label, s.price.duration_label, money(s.price.amount_cents, lang)].filter(Boolean).join(" · ")}</p>}
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtDate(s.starts_at, lang)}</p>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1"><CalendarDays className="h-4 w-4 shrink-0" />{fmtDate(s.starts_at, lang)}{s.ends_at && +new Date(s.ends_at) - +new Date(s.starts_at) > 16 * 3600e3 ? ` → ${fmtDate(s.ends_at, lang, { weekday: "long", day: "numeric", month: "long" })}` : ""}</p>
         <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1 min-w-0"><MapPin className="h-4 w-4 shrink-0 self-start mt-0.5" /><span className="min-w-0 break-words">{s.is_online ? t("session.online") : s.location}</span></p>
         {s.co_host && <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("session.with")} {s.co_host}</p>}
       </div>
