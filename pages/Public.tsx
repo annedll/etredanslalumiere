@@ -279,12 +279,12 @@ export function OfferDetailPage() {
       </div>
       <aside className="space-y-4 lg:sticky lg:top-24 self-start">
         <Card className="p-6 space-y-4">
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("offer.duration")} : <strong className="text-neutral-900 dark:text-neutral-100">{o.duration_label}</strong></p>
+          {o.duration_label && <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("offer.duration")} : <strong className="text-neutral-900 dark:text-neutral-100">{o.duration_label}</strong></p>}
           <ModeBadges modes={o.modes} places={o.places} />
           <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">{t("offer.prices")}</h2>
           {o.prices.length ? <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{o.prices.map((p) => (
             <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-neutral-700 dark:text-neutral-300 min-w-0 flex-1">{p.label}<PackLine prices={o.prices as any} price={p as any} /></div>
+              <div className="text-neutral-700 dark:text-neutral-300 min-w-0 flex-1">{p.label}{(p as any).duration_label && <span className="block text-sm text-neutral-600 dark:text-neutral-400">{(p as any).duration_label}</span>}<PackLine prices={o.prices as any} price={p as any} /></div>
               <span className="font-semibold text-[var(--brand)]">{money(p.amount_cents, lang)}</span>
               {o.kind !== "meditation" && !dated && /séances|thème|mantra/i.test(p.label + o.kind) && p.amount_cents > 0 && !isDemoId(p.id) && <Button size="sm" variant="secondary" className="w-full" loading={busy === p.id} onClick={() => payPack(p)}>{t("offer.payOnline")}</Button>}
               {dated && packOf(o.prices as any, p as any) && <ButtonLink size="sm" to={`/rendez-vous?prestation=${encodeURIComponent(o.slug)}&tarif=${p.id}`} className="w-full">{t("session.register")}</ButtonLink>}

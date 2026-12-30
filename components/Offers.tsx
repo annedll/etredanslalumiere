@@ -39,7 +39,7 @@ export function OfferCard({ o }: { o: Offering }) {
       <Card className="h-full overflow-hidden flex flex-col transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-xl">
         {o.image_url && <img {...imgProps(o.image_url, "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw")} alt={o.title} loading="lazy" decoding="async" width={600} height={400} className="w-full aspect-[3/2] object-cover" />}
         <div className="p-5 flex flex-col gap-3 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><Badge tone="brand">{t("kind." + o.kind)}</Badge><span className="text-sm text-neutral-500 dark:text-neutral-400 inline-flex items-center gap-1"><Clock className="h-4 w-4" />{o.duration_label}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><Badge tone="brand">{t("kind." + o.kind)}</Badge><span className="text-sm text-neutral-500 dark:text-neutral-400 inline-flex items-center gap-1">{o.duration_label && <><Clock className="h-4 w-4" />{o.duration_label}</>}</span></div>
           <h3 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{o.title}</h3>
           <p className="text-neutral-600 dark:text-neutral-400 text-[15px] flex-1">{o.summary}</p>
           <p className="font-semibold text-[var(--brand)]">{priceFrom(o, lang, t)}</p>
@@ -60,7 +60,7 @@ export function SessionCard({ s }: { s: any }) {
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         <Link to={s.offering ? offerPath(s.offering) : "/agenda"} className="block font-semibold text-neutral-900 dark:text-neutral-100 hover:text-[var(--brand)]">{s.offering?.title}</Link>
-        {s.price && <p className="text-sm text-neutral-600 dark:text-neutral-400">{s.price.label} · {money(s.price.amount_cents, lang)}</p>}
+        {s.price && <p className="text-sm text-neutral-600 dark:text-neutral-400">{[s.price.label, s.price.duration_label, money(s.price.amount_cents, lang)].filter(Boolean).join(" · ")}</p>}
         <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1"><CalendarDays className="h-4 w-4" />{fmtDate(s.starts_at, lang)}</p>
         <p className="text-sm text-neutral-600 dark:text-neutral-400 flex items-center gap-1 min-w-0"><MapPin className="h-4 w-4 shrink-0 self-start mt-0.5" /><span className="min-w-0 break-words">{s.is_online ? t("session.online") : s.location}</span></p>
         {s.co_host && <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("session.with")} {s.co_host}</p>}

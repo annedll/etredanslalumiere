@@ -80,7 +80,7 @@ function useT() {
 
 // ------------------------------------------------------------------ types and helpers
 
-export type BookingPrice = { id: string; service_id: string; label: string; amount_cents: number; deposit_cents: number | null; installments: number; sort_order: number; /** Groups these other prices of the same service (a full course): one date each, one payment. */ includes?: string[] };
+export type BookingPrice = { id: string; service_id: string; label: string; amount_cents: number; deposit_cents: number | null; installments: number; sort_order: number; /** Groups these other prices of the same service (a full course): one date each, one payment. */ includes?: string[]; /** « 2 jours »: how long this one lasts (empty = the service's own). */ duration_label?: string | null };
 export type BookingService = {
   id: string; title: string; slug: string | null; summary: string | null; image_url: string | null; duration_min: number;
   kind: "appointment" | "session"; modes: string[]; places: string[]; deposit_cents: number | null; is_published: boolean; sort_order: number;
@@ -306,7 +306,7 @@ function LevelDates({ levels, slots, value, onChange }: { levels: BookingPrice[]
         };
         return (
           <fieldset key={l.id} className="space-y-2">
-            <legend className="mb-1 font-semibold text-neutral-900 dark:text-neutral-100">{l.label}</legend>
+            <legend className="mb-1 font-semibold text-neutral-900 dark:text-neutral-100">{l.label}{l.duration_label && <span className="font-normal text-neutral-600 dark:text-neutral-400"> · {l.duration_label}</span>}</legend>
             {list.length ? (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {list.slice(0, 12).map((s) => (
@@ -605,6 +605,7 @@ export function BookingPage({
                   sub={
                     <>
                       <span className="font-semibold">{money(p.amount_cents, lang)}</span>
+                      {p.duration_label && ` · ${p.duration_label}`}
                       {service.kind === "session" && !packOf(prices, p) && open.some((x) => x.price_id) && ` · ${datesOf(p)[0] ? `${t("nextDate")} : ${fmtShort(datesOf(p)[0].starts_at, lang)}` : t("noDate")}`}
                       <PackLine prices={prices} price={p} />
                     </>
@@ -757,7 +758,7 @@ export function BookingPage({
             <p className="font-semibold text-neutral-900 dark:text-neutral-100">{service.title}</p>
             <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
               <Clock className="size-4 shrink-0" />
-              {service.duration_label || `${service.duration_min} ${t("min")}`}
+              {price?.duration_label || service.duration_label || `${service.duration_min} ${t("min")}`}
             </p>
             {service.prices.length > 1 && price?.label && price.label !== service.title && <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{price.label}</p>}
             {pack
@@ -903,7 +904,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
               {s.prices.map((p) => (
                 <div key={p.id} className="flex justify-between gap-3 text-sm">
                   <div className="min-w-0 space-y-1.5">
-                    <span>{p.label || s.title}</span>
+                    <span>{p.label || s.title}{p.duration_label && <span className="text-neutral-600 dark:text-neutral-400"> · {p.duration_label}</span>}</span>
                     <PackLine prices={s.prices} price={p} />
                     {s.kind === "session" && packOf(s.prices, p) && <ButtonLink size="sm" to={`${book}&tarif=${p.id}`}>{t("bookPack")}</ButtonLink>}
                   </div>
@@ -1922,7 +1923,7 @@ export function BookingServices({ categories: given }: { categories?: { value: s
 }
 
 
-type PriceDraft = { id?: string; /** Chosen here for a new price, so that a pack can already include it. */ nid?: string; includes?: string[]; label: string; amount: string; deposit: string; installments: string; open?: boolean };
+type PriceDraft = { duration?: string; id?: string; /** Chosen here for a new price, so that a pack can already include it. */ nid?: string; includes?: string[]; label: string; amount: string; deposit: string; installments: string; open?: boolean };
 const blankPrice = (): PriceDraft => ({ nid: crypto.randomUUID(), label: "", amount: "", deposit: "", installments: "1" });
 const toEuros = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(/\.00$/, "").replace(".", ","));
 const toCents = (v: string) => { const n = Number(v.replace(/\s|€/g, "").replace(",", ".")); return v.trim() === "" || !isFinite(n) ? null : Math.round(n * 100); };
@@ -1939,7 +1940,7 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
     into.current = { list: serviceId ? [] : list ?? [], original: [] };
     if (!serviceId || !supabase) return;
     supabase.from("usin_service_prices").select("*").eq("service_id", serviceId).order("sort_order").then(({ data }) => {
-      const rows = (data ?? []).map((r: any) => ({ id: r.id, label: r.label ?? "", amount: toEuros(r.amount_cents), deposit: toEuros(r.deposit_cents), installments: String(r.installments ?? 1), includes: r.includes ?? undefined }));
+      const rows = (data ?? []).map((r: any) => ({ id: r.id, label: r.label ?? "", amount: toEuros(r.amount_cents), deposit: toEuros(r.deposit_cents), installments: String(r.installments ?? 1), includes: r.includes ?? undefined, duration: r.duration_label === undefined ? undefined : r.duration_label ?? "" }));
       into.current = { list: rows, original: rows.map((r) => r.id!), first: rows.map((r) => ({ ...r })) };
       setList(rows.length ? rows : [blankPrice()]);
     });
@@ -1957,6 +1958,7 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
             <Field label="Prix (€)" className="w-28 shrink-0"><Input value={p.amount} inputMode="decimal" placeholder="60" onChange={(e) => set(i, { amount: e.target.value })} /></Field>
             {list.length > 1 && <Button size="sm" variant="ghost" aria-label="Retirer ce tarif" onClick={() => setList(list.filter((_, k) => k !== i))}>✕</Button>}
           </div>
+          <Field label="Durée (facultatif)"><Input value={p.duration ?? ""} placeholder="Ex. 2 jours, 1 h 30" maxLength={80} onChange={(e) => set(i, { duration: e.target.value })} /></Field>
           <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => set(i, { open: !p.open })}>{p.open ? "Masquer les options de paiement" : "Options de paiement" + (p.deposit || p.installments !== "1" ? " (réglées)" : "")}</button>
           {list.length > 1 && (() => {
             const key = p.id ?? p.nid!;
@@ -2003,7 +2005,7 @@ async function savePrices(supabase: any, serviceId: string, draft: { list: Price
   for (const p of rows) if (toCents(p.amount) === null) return "Indiquez le prix de chaque tarif.";
   const known = new Set(rows.map((p) => p.id ?? p.nid));
   for (const [i, p] of rows.entries()) {
-    const v = { ...(p.includes ? { includes: p.includes.filter((x) => known.has(x)) } : {}), service_id: serviceId, label: p.label.trim(), amount_cents: toCents(p.amount), deposit_cents: toCents(p.deposit), installments: Number(p.installments) || 1, sort_order: i };
+    const v = { ...(p.includes ? { includes: p.includes.filter((x) => known.has(x)) } : {}), ...(p.duration !== undefined ? { duration_label: p.duration.trim() || null } : {}), service_id: serviceId, label: p.label.trim(), amount_cents: toCents(p.amount), deposit_cents: toCents(p.deposit), installments: Number(p.installments) || 1, sort_order: i };
     const res = p.id ? await supabase.from("usin_service_prices").update(v).eq("id", p.id) : await supabase.from("usin_service_prices").insert({ ...(p.nid ? { id: p.nid } : {}), ...v });
     if (res.error) return res.error.message;
   }
@@ -2131,7 +2133,7 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
         { key: "body", label: "Texte complet de la page", type: "textarea" },
         { key: "kind", label: "Comment on réserve", type: "select", section: "Réservation", options: [{ value: "appointment", label: "Rendez-vous (un créneau)" }, { value: "session", label: "En groupe (dates avec places)" }] },
         { key: "duration_min", label: "Durée (minutes)", type: "number" },
-        { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends" },
+        { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends. Si chaque tarif a la sienne, écrivez-la dans le tarif" },
         { key: "modes", label: "Où", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
         { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Aucun choisi = l'adresse de l'entreprise.", below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
         { key: "payment", label: "Paiement", type: "select", section: "Paiement", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
