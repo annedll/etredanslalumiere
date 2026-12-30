@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BASE, notifyReady, post, token, type NotifyData } from "./notify";
 import { Sheet } from "./mobile";
 import { Editable } from "./content";
+import { Button, Input, confirmAction, toast } from "./ui";
 import { useI18n } from "./i18n";
 
 // Visitor texts in the site's languages (the admin screens stay in the owner's language).
@@ -205,17 +206,36 @@ export function ReviewForm({ supabase, reference, onDone }: { supabase?: Supabas
   );
 }
 
-/** Admin section « Avis »: every review, show / hide / delete. */
+/** The date of a review, changed in place: a tap opens it, « OK » saves it. */
+function ReviewDate({ at, onSave }: { at: string; onSave: (day: string) => void }) {
+  const today = new Date().toLocaleDateString("en-CA");
+  const start = new Date(at).toLocaleDateString("en-CA");
+  const [day, setDay] = useState<string | null>(null);
+  if (day === null)
+    return <button type="button" title="Changer la date" onClick={() => setDay(start)} className="min-h-9 underline decoration-dotted underline-offset-4 hover:text-[var(--brand,#111)]">{new Date(at).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" })}</button>;
+  return (
+    <span className="flex items-center gap-1.5">
+      <input type="date" autoFocus aria-label="Date de l'avis" value={day} max={today} onChange={(e) => setDay(e.target.value)} className="min-h-9 rounded-lg border border-black/15 bg-transparent px-2 text-base dark:border-white/20" />
+      <Button size="sm" disabled={!day || day > today || day < "1950-01-01"} onClick={() => (day === start ? setDay(null) : onSave(day))}>OK</Button>
+      <Button size="sm" variant="ghost" onClick={() => setDay(null)}>Annuler</Button>
+    </span>
+  );
+}
+
+/** Admin section « Avis »: every review, show / hide / delete, stars, date. */
 export function ReviewsAdmin({ supabase }: { supabase: SupabaseClient }) {
   const [rows, setRows] = useState<(Review & { approved: boolean; at: string })[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = useCallback(
-    async (id?: string, action?: "show" | "hide" | "delete" | "rate", rating?: number) => {
+    async (id?: string, action?: "show" | "hide" | "delete" | "rate" | "date", rating?: number, date?: string) => {
       try {
-        const res = await post<{ reviews: (Review & { approved: boolean; at: string })[] }>("/reviews/admin", { accessToken: await token(supabase), id, action, rating });
+        const res = await post<{ reviews: (Review & { approved: boolean; at: string })[] }>("/reviews/admin", { accessToken: await token(supabase), id, action, rating, date });
         setRows(res.reviews);
+        if (action === "date") toast("Date changée");
       } catch (e) {
-        setError((e as Error).message);
+        // The list stays on screen when one change is refused.
+        if (id) toast((e as Error).message, "error");
+        else setError((e as Error).message);
       }
     },
     [supabase],
@@ -229,7 +249,7 @@ export function ReviewsAdmin({ supabase }: { supabase: SupabaseClient }) {
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold">Avis clients</h2>
-        <p className="text-sm opacity-70">Les avis sont publiés tout de suite ; masquez ceux qui ne conviennent pas. Touchez les étoiles pour donner ou changer la note d'un témoignage.</p>
+        <p className="text-sm opacity-70">Les avis sont publiés tout de suite ; masquez ceux qui ne conviennent pas. Touchez les étoiles pour changer la note, ou la date pour la corriger (un ancien témoignage, par exemple).</p>
       </div>
       {rows.length === 0 && <p className="rounded-xl bg-black/5 p-4 text-sm dark:bg-white/10">Aucun avis pour le moment : la demande est envoyée automatiquement après chaque rendez-vous.</p>}
       <ul className="space-y-3">
@@ -248,9 +268,10 @@ export function ReviewsAdmin({ supabase }: { supabase: SupabaseClient }) {
                 </span>
                 {!r.rating && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">Sans note</span>}
               </span>
-              <span className="text-xs opacity-60">
-                {r.name || "Client"} · {new Date(r.at).toLocaleDateString()}
-                {r.approved ? "" : " · masqué"}
+              <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-neutral-600 dark:text-neutral-400">
+                {r.name || "Client"} ·
+                <ReviewDate key={r.at} at={r.at} onSave={(d) => void run(r.id, "date", undefined, d)} />
+                {r.approved ? "" : "· masqué"}
               </span>
             </div>
             {r.comment && <p className="mt-2 text-sm">« {r.comment} »</p>}
@@ -423,9 +444,66 @@ export function NewsletterSignup({ supabase, title, text }: { supabase?: Supabas
   );
 }
 
+type Subscriber = { email: string; name: string | null; subscribed: boolean; at: string; changed: string };
+type NewsStats = { subscribed: number; total: number; sends: { subject: string; recipients: number; at: string }[]; people?: Subscriber[] };
+const dayText = (iso: string) => new Date(iso).toLocaleDateString("fr-BE", { day: "numeric", month: "short", year: "numeric" });
+
+/** Who receives the newsletter: search, date, export, take someone off the list. */
+function Subscribers({ people, remove }: { people: Subscriber[]; remove: (email: string) => Promise<void> }) {
+  const [q, setQ] = useState("");
+  const [left, setLeft] = useState(false);
+  const [max, setMax] = useState(30);
+  const [busy, setBusy] = useState("");
+  const gone = people.filter((p) => !p.subscribed);
+  const showLeft = left && gone.length > 0;
+  const s = q.trim().toLowerCase();
+  const list = (showLeft ? gone : people.filter((p) => p.subscribed)).filter((p) => !s || `${p.name ?? ""} ${p.email}`.toLowerCase().includes(s));
+  const exportCsv = () => {
+    const cell = (v: string) => '"' + v.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
+    const csv = ["Email;Nom;Inscrit le", ...people.filter((p) => p.subscribed).map((p) => [p.email, p.name ?? "", p.at.slice(0, 10)].map(cell).join(";"))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "abonnes-newsletter.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <section className="space-y-3 rounded-2xl border border-black/10 p-4 dark:border-white/10">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">{showLeft ? "Désabonnés" : "Abonnés"} ({(showLeft ? gone : people.filter((p) => p.subscribed)).length})</h3>
+        <span className="flex flex-wrap gap-1.5">
+          {gone.length > 0 && <Button size="sm" variant="ghost" onClick={() => setLeft(!left)}>{showLeft ? "Voir les abonnés" : `Désabonnés (${gone.length})`}</Button>}
+          <Button size="sm" variant="outline" disabled={people.length === gone.length} onClick={exportCsv}>Exporter</Button>
+        </span>
+      </div>
+      {people.length > 5 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un nom ou un email…" />}
+      {!list.length && <p className="text-sm opacity-70">{s ? "Personne à ce nom." : "Personne pour le moment : le formulaire en bas de votre site remplit cette liste."}</p>}
+      <ul className="divide-y divide-black/5 dark:divide-white/10">
+        {list.slice(0, max).map((p) => (
+          <li key={p.email} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 text-sm">
+              <span translate="no" className="block break-all font-medium">{p.name ? `${p.name} · ${p.email}` : p.email}</span>
+              <span className="block opacity-70">{p.subscribed ? "Inscrit(e) le " + dayText(p.at) : "Désabonné(e) le " + dayText(p.changed)}</span>
+            </span>
+            {p.subscribed && (
+              <Button size="sm" variant="ghost" loading={busy === p.email} onClick={async () => {
+                if (!(await confirmAction(`Désabonner ${p.email} ? Cette personne ne recevra plus vos nouvelles (elle seule pourra se réinscrire).`))) return;
+                setBusy(p.email);
+                await remove(p.email);
+                setBusy("");
+              }}>Désabonner</Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {list.length > max && <Button size="sm" variant="outline" onClick={() => setMax(max + 100)}>Afficher plus ({list.length - max})</Button>}
+    </section>
+  );
+}
+
 /** Admin section « Newsletter »: subscribers, write and send a message to all of them. */
 export function NewsletterAdmin({ supabase }: { supabase: SupabaseClient }) {
-  const [stats, setStats] = useState<{ subscribed: number; total: number; sends: { subject: string; recipients: number; at: string }[] } | null>(null);
+  const [stats, setStats] = useState<NewsStats | null>(null);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -457,7 +535,7 @@ export function NewsletterAdmin({ supabase }: { supabase: SupabaseClient }) {
           setSending(true);
           setNote(null);
           try {
-            const res = await post<{ sent: number; subscribed: number; total: number; sends: { subject: string; recipients: number; at: string }[] }>("/newsletter/admin", { accessToken: await token(supabase), subject, message });
+            const res = await post<NewsStats & { sent: number }>("/newsletter/admin", { accessToken: await token(supabase), subject, message });
             setStats(res);
             setNote(`✓ Envoyé à ${res.sent} abonné(s).`);
             setSubject("");
@@ -472,6 +550,16 @@ export function NewsletterAdmin({ supabase }: { supabase: SupabaseClient }) {
         {sending ? "Envoi…" : "Envoyer à tous les abonnés"}
       </button>
       {note && <p className="text-sm opacity-80">{note}</p>}
+      {stats?.people && (
+        <Subscribers people={stats.people} remove={async (email) => {
+          try {
+            setStats(await post("/newsletter/admin", { accessToken: await token(supabase), remove: email }));
+            toast("Désabonné(e)");
+          } catch (e) {
+            toast((e as Error).message, "error");
+          }
+        }} />
+      )}
       {!!stats?.sends.length && (
         <ul className="space-y-1 text-sm opacity-70">
           {stats.sends.map((s, i) => (

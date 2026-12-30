@@ -474,9 +474,11 @@ export function RichTextarea({ value, onChange, className, rows, maxLength, plac
   );
 }
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
+/** The small arrow that tells a list can be opened (same grey in light and dark). */
+const ARROW = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')}")`;
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, style, ...rest }, ref) {
   return (
-    <select ref={ref} className={cn(fieldClass, "appearance-none bg-[length:1rem] bg-[right_1rem_center] bg-no-repeat pr-10", className)} {...rest}>
+    <select ref={ref} className={cn(fieldClass, "appearance-none bg-[length:1rem] bg-[right_1rem_center] bg-no-repeat pr-10", className)} style={{ backgroundImage: ARROW, ...style }} {...rest}>
       {children}
     </select>
   );

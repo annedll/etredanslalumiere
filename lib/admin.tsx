@@ -2928,7 +2928,7 @@ export function useSiteUnread() {
   return n;
 }
 
-/** Paid orders waiting to be prepared: counter of « Clients » (refreshed every 2 minutes; nothing without a shop). */
+/** Paid orders with something to hand over, not yet ready (files and videos are delivered at once): counter of « Clients » (refreshed every 2 minutes; nothing without a shop). */
 export function useOrdersToPrepare() {
   const { supabase } = useContent();
   const n = useBadge("clients");
@@ -2937,13 +2937,15 @@ export function useOrdersToPrepare() {
     let t: ReturnType<typeof setInterval> | null = null;
     const tick = async () => {
       if (document.visibilityState !== "visible") return;
-      const { count, error } = await supabase.from("usin_orders").select("id", { count: "exact", head: true }).eq("status", "paid");
+      const { count, error } = await supabase.from("usin_orders").select("id", { count: "exact", head: true }).in("status", ["paid", "preparing"]).neq("delivery", "none");
       if (error && t) clearInterval(t);
       if (typeof count === "number") setBadge("clients", count);
     };
     t = setInterval(() => void tick(), 120_000);
     void tick();
+    window.addEventListener("usin:orders", tick);
     return () => {
+      window.removeEventListener("usin:orders", tick);
       if (t) clearInterval(t);
     };
   }, [supabase]);

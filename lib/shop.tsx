@@ -6,9 +6,9 @@ import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Pencil, Pla
 import { AccountInvite, rememberGuest } from "./auth";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
-import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, plainText, RichText, RichTextarea, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
+import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, plainText, RichText, RichTextarea, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
 import { startCheckout, confirmPayment } from "./payments";
-import { notify } from "./notify";
+import { notify, post, token } from "./notify";
 import { useSeo } from "./seo";
 import { env } from "./env";
 import { GiftCodeField } from "./gift";
@@ -24,7 +24,7 @@ const T: Record<string, Record<string, string>> = {
     thanks: "Merci pour votre commande !", thanksText: "Un email de confirmation vous a été envoyé.", waiting: "Paiement en cours de confirmation…",
     unpaid: "Cette commande n'est pas encore payée.", payRest: "Payer {x}", notFound: "Commande introuvable", orderN: "Commande n° {n}",
     download: "Télécharger", track: "Piste {n} sur {of}", resumed: "reprise à {at}", next: "Suivant", about: "Introduction", tracks1: "1 piste", tracksN: "{n} pistes", libEmpty: "Les vidéos et sons que vous achetez apparaîtront ici, prêts à être lus.", containsAudio1: "1 enregistrement audio", containsAudioN: "{n} enregistrements audio", containsVideo1: "1 vidéo", containsVideoN: "{n} vidéos", containsMixed: "{n} vidéos et sons", afterBuy: "Accessible juste après l'achat, dans « Ma bibliothèque » de votre compte.", extract: "Extrait", extractEnd: "Fin de l'extrait : la suite est accessible après l'achat.", locked: "Après achat", library: "Ma bibliothèque", open: "Accéder au contenu", close: "Fermer", cast: "Diffuser sur un écran", expired: "Lien expiré, rechargement…", freeFrom: "Livraison offerte dès {x}", cancelled: "Commande annulée", myOrders: "Mes commandes", noOrders: "Aucune commande pour l'instant.",
-    s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_done: "Terminée", s_cancelled: "Annulée",
+    s_pending: "En attente de paiement", s_paid: "Payée", s_preparing: "En préparation", s_shipped: "Envoyée", s_ready: "Prête à être retirée", s_done: "Terminée", s_cancelled: "Annulée",
     waiver: "J'accepte que le téléchargement soit disponible tout de suite et je renonce ainsi à mon droit de rétractation pour ce contenu numérique.", waiverNeeded: "Cochez la case pour pouvoir télécharger tout de suite.",
     all: "Tout", noProducts: "Aucun produit pour l'instant.", back: "Retour à la boutique", backAny: "Retour",
   },
@@ -38,7 +38,7 @@ const T: Record<string, Record<string, string>> = {
     thanks: "Thank you for your order!", thanksText: "A confirmation email has been sent to you.", waiting: "Confirming the payment…",
     unpaid: "This order is not paid yet.", payRest: "Pay {x}", notFound: "Order not found", orderN: "Order #{n}",
     download: "Download", track: "Track {n} of {of}", resumed: "resumed at {at}", next: "Next", about: "Introduction", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "The videos and sounds you buy will appear here, ready to play.", containsAudio1: "1 audio recording", containsAudioN: "{n} audio recordings", containsVideo1: "1 video", containsVideoN: "{n} videos", containsMixed: "{n} videos and sounds", afterBuy: "Available right after purchase, in « My library » in your account.", extract: "Preview", extractEnd: "End of the preview: the rest is available after purchase.", locked: "After purchase", library: "My library", open: "Open the content", close: "Close", cast: "Play on a screen", expired: "Link expired, reloading…", freeFrom: "Free delivery from {x}", cancelled: "Order cancelled", myOrders: "My orders", noOrders: "No orders yet.",
-    s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_done: "Completed", s_cancelled: "Cancelled",
+    s_pending: "Awaiting payment", s_paid: "Paid", s_preparing: "Being prepared", s_shipped: "Shipped", s_ready: "Ready to pick up", s_done: "Completed", s_cancelled: "Cancelled",
     waiver: "I agree that the download is available right away and I therefore give up my right of withdrawal for this digital content.", waiverNeeded: "Tick the box to download right away.",
     all: "All", noProducts: "No products yet.", back: "Back to the shop", backAny: "Back",
   },
@@ -52,7 +52,7 @@ const T: Record<string, Record<string, string>> = {
     thanks: "Bedankt voor uw bestelling!", thanksText: "U ontving een bevestiging per e-mail.", waiting: "Betaling wordt bevestigd…",
     unpaid: "Deze bestelling is nog niet betaald.", payRest: "{x} betalen", notFound: "Bestelling niet gevonden", orderN: "Bestelling nr. {n}",
     download: "Downloaden", track: "Track {n} van {of}", resumed: "hervat op {at}", next: "Volgende", about: "Inleiding", tracks1: "1 track", tracksN: "{n} tracks", libEmpty: "De video's en geluiden die u koopt verschijnen hier, klaar om af te spelen.", containsAudio1: "1 audio-opname", containsAudioN: "{n} audio-opnames", containsVideo1: "1 video", containsVideoN: "{n} video's", containsMixed: "{n} video's en geluiden", afterBuy: "Direct na aankoop beschikbaar, in « Mijn bibliotheek » van uw account.", extract: "Fragment", extractEnd: "Einde van het fragment: de rest is beschikbaar na aankoop.", locked: "Na aankoop", library: "Mijn bibliotheek", open: "Inhoud openen", close: "Sluiten", cast: "Afspelen op een scherm", expired: "Link verlopen, herladen…", freeFrom: "Gratis levering vanaf {x}", cancelled: "Bestelling geannuleerd", myOrders: "Mijn bestellingen", noOrders: "Nog geen bestellingen.",
-    s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_done: "Afgerond", s_cancelled: "Geannuleerd",
+    s_pending: "Wacht op betaling", s_paid: "Betaald", s_preparing: "In voorbereiding", s_shipped: "Verzonden", s_ready: "Klaar om op te halen", s_done: "Afgerond", s_cancelled: "Geannuleerd",
     waiver: "Ik ga ermee akkoord dat de download meteen beschikbaar is en zie daarmee af van mijn herroepingsrecht voor deze digitale inhoud.", waiverNeeded: "Vink het vakje aan om meteen te downloaden.",
     all: "Alles", noProducts: "Nog geen producten.", back: "Terug naar de winkel", backAny: "Terug",
   },
@@ -1369,7 +1369,7 @@ export function OrderPage() {
       <Card className="space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t("orderN", { n: o.number })}</h2>
-          <Badge tone={o.status === "cancelled" ? "danger" : o.status === "pending" ? "warning" : "success"}>{t("s_" + o.status)}</Badge>
+          <Badge tone={o.status === "cancelled" ? "danger" : o.status === "pending" ? "warning" : "success"}>{t(customerStatus(o))}</Badge>
         </div>
         <OrderSummary o={o} />
       </Card>
@@ -1378,12 +1378,16 @@ export function OrderPage() {
   );
 }
 
+/** What the customer reads: a downloaded order is simply « Payée » ; one to collect is « Prête à être retirée ». */
+const customerStatus = (o: Pick<Order, "status" | "delivery">) =>
+  o.status === "pending" || o.status === "cancelled" ? "s_" + o.status : o.delivery === "none" ? "s_paid" : o.status === "shipped" && o.delivery === "pickup" ? "s_ready" : "s_" + o.status;
+
 /** The customer's orders (account page). */
 export function MyOrders({ orderPath = "/commande" }: { orderPath?: string }) {
   const t = useT();
   const { supabase, lang, user } = useContent();
   const { data, loading } = useData<Order[]>(user ? "shop:my-orders:" + user.id : null, async () => {
-    const res = await supabase!.from("usin_orders").select("id, number, status, total_cents, created_at, items").neq("status", "pending").order("created_at", { ascending: false }).limit(100);
+    const res = await supabase!.from("usin_orders").select("id, number, status, delivery, total_cents, created_at, items").neq("status", "pending").order("created_at", { ascending: false }).limit(100);
     return { data: res.data ?? [], error: res.error };
   });
   if (loading) return <Skeleton className="h-40" />;
@@ -1400,7 +1404,7 @@ export function MyOrders({ orderPath = "/commande" }: { orderPath?: string }) {
               </span>
             </span>
             <span className="flex items-center gap-3">
-              <Badge tone={o.status === "cancelled" ? "danger" : "success"}>{t("s_" + o.status)}</Badge>
+              <Badge tone={o.status === "cancelled" ? "danger" : "success"}>{t(customerStatus(o))}</Badge>
               <span className="font-semibold tabular-nums">{money(o.total_cents, lang)}</span>
             </span>
           </Card>
@@ -1412,9 +1416,13 @@ export function MyOrders({ orderPath = "/commande" }: { orderPath?: string }) {
 
 // ------------------------------------------------------------------ management
 
-const STATUS: Record<string, [string, "brand" | "neutral" | "success" | "warning" | "danger"]> = {
-  paid: ["Payée — à préparer", "warning"], preparing: ["En préparation", "brand"], shipped: ["Envoyée", "success"], done: ["Terminée / retirée", "success"], cancelled: ["Annulée", "danger"], pending: ["Paiement non terminé", "neutral"],
-};
+/** Three steps for something to hand over; an order only made of files or videos is already delivered: nothing to follow. */
+const orderState = (o: Pick<Order, "status" | "delivery">): [string, "brand" | "success" | "warning" | "danger"] =>
+  o.status === "cancelled" ? ["Annulée", "danger"]
+    : o.delivery === "none" ? ["Payée · déjà livrée", "success"]
+    : o.status === "shipped" ? [o.delivery === "shipping" ? "Envoyée" : "Prête", "brand"]
+    : o.status === "done" ? ["Remise au client", "success"]
+    : ["À préparer", "warning"];
 
 /** Products: photo, price, old price, stock, physical or to download, category, order. */
 export function ShopProducts() {
@@ -1446,56 +1454,101 @@ export function ShopProducts() {
   );
 }
 
-/** Orders: status (to prepare, sent, done), items, contact, delivery; cancel (gift card and stock given back). */
+/** Where the order is: shown on its line, changed in one tap. « Prête / envoyée » asks whether the customer is told. */
+function OrderStep({ row, reload }: { row: Order; reload: () => void }) {
+  const { supabase } = useContent();
+  const [asking, setAsking] = useState(false);
+  const [tell, setTell] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const ship = row.delivery === "shipping";
+  const value = row.status === "preparing" ? "paid" : row.status;
+  const go = async (status: string, mail = false) => {
+    setBusy(true);
+    const { error } = await supabase!.from("usin_orders").update({ status }).eq("id", row.id);
+    let told = false;
+    if (!error && mail) told = await token(supabase).then((accessToken) => post<{ sent: boolean }>("/shop/ready", { accessToken, order: row.id })).then((r) => r.sent, () => false);
+    setBusy(false);
+    setAsking(false);
+    if (error) return toast(error.message, "error");
+    toast(!mail ? "Enregistré" : told ? "Enregistré, email envoyé à " + row.email : "Enregistré, mais l'email n'est pas parti.", mail && !told ? "error" : "success");
+    invalidate("shop:");
+    reload();
+    window.dispatchEvent(new Event("usin:orders"));
+  };
+  return (
+    <>
+      <Select aria-label={`Étape de la commande n° ${row.number}`} value={value} disabled={busy} className="w-auto min-w-40" onChange={(e) => (e.target.value === "shipped" ? (setTell(true), setAsking(true)) : void go(e.target.value))}>
+        <option value="paid">À préparer</option>
+        <option value="shipped">{ship ? "Envoyée" : "Prête"}</option>
+        <option value="done">Remise au client</option>
+      </Select>
+      {asking && (
+        <Dialog open onClose={() => setAsking(false)} title={ship ? `La commande n° ${row.number} est envoyée` : `La commande n° ${row.number} est prête`} footer={<><Button variant="ghost" onClick={() => setAsking(false)}>Annuler</Button><Button loading={busy} onClick={() => void go("shipped", tell)}>Valider</Button></>}>
+          <Switch checked={tell} onChange={setTell} label={`Prévenir ${row.name} par email`} />
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">{ship ? "« Votre commande est en route. »" : "« Votre commande est prête, vous pouvez venir la chercher », avec vos informations de retrait."}</p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** Orders: what was bought, its step when there is something to hand over, contact; cancel (gift card and stock given back). */
 export function ShopOrders() {
   const { supabase, lang } = useContent();
   return (
     <CrudTable
       table="usin_orders"
       title="Commandes"
-      hint="Une commande payée apparaît ici « à préparer ». Changez son statut quand elle part ou est retirée. Une commande ne se supprime pas : annulez-la (la carte cadeau utilisée et le stock sont rendus)."
+      hint="Vidéos, sons et fichiers : le client les a dès qu'il a payé, vous n'avez rien à faire. Pour un objet, avancez la commande : à préparer, prête ou envoyée, remise au client."
       noCreate
       noDelete
       orderBy="created_at"
       filter={(q) => q.neq("status", "pending")}
-      label={(r) => (
-        <span className="block min-w-0">
-          <span className="block font-medium">
-            n° {r.number} · {r.name} · {money(r.total_cents, lang)}
+      label={(r) => {
+        const [text, tone] = orderState(r as Order);
+        return (
+          <span className="block min-w-0 space-y-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium">n° {r.number} · {r.name} · {money(r.total_cents, lang)}</span>
+              {/* A step that can change is read in its own list, on the same line. */}
+              {(r.delivery === "none" || r.status === "cancelled") && <Badge tone={tone}>{text}</Badge>}
+            </span>
+            <span className="block text-sm text-neutral-600 dark:text-neutral-400">
+              {(r.items as OrderItem[]).map((i) => `${i.qty} × ${i.title}`).join(", ")}{r.delivery === "shipping" ? " · à envoyer" : r.delivery === "pickup" ? " · retrait sur place" : ""}
+            </span>
           </span>
-          <span className="block truncate text-sm text-neutral-600 dark:text-neutral-400">
-            {(r.items as OrderItem[]).map((i) => `${i.qty} × ${i.title}`).join(", ")} · {r.delivery === "shipping" ? "Livraison" : r.delivery === "pickup" ? "Retrait" : "Téléchargement"}
-          </span>
-        </span>
-      )}
+        );
+      }}
       columns={[
-        { key: "status", label: "Statut", type: "select", list: true, options: Object.entries(STATUS).filter(([k]) => k !== "cancelled" && k !== "pending").map(([value, [label]]) => ({ value, label })) },
         { key: "created_at", label: "Date", type: "datetime", list: true, readOnly: true },
+        { key: "status", label: "Statut", readOnly: true },
         { key: "name", label: "Client" },
         { key: "email", label: "Email", type: "email" },
         { key: "phone", label: "Téléphone" },
-        { key: "address", label: "Adresse de livraison", type: "textarea" },
+        { key: "address", label: "Adresse de livraison", type: "textarea", showIf: (r) => r.delivery === "shipping" },
         { key: "note", label: "Mot du client", type: "textarea", readOnly: true },
         { key: "staff_note", label: "Note interne", type: "textarea" },
       ]}
       actions={(r, reload) =>
-        r.status !== "cancelled" ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={async () => {
-              if (!(await confirmAction(`Annuler la commande n° ${r.number} ? Le stock et la carte cadeau éventuelle sont rendus. Le remboursement par carte bancaire se fait depuis votre compte de paiement.`))) return;
-              const { error } = await supabase!.rpc("usin_shop_cancel", { p_id: r.id });
-              if (error) return toast(error.message, "error");
-              toast("Commande annulée");
-              invalidate("shop:");
-              reload();
-            }}
-          >
-            Annuler
-          </Button>
-        ) : (
-          <Badge tone="danger">Annulée</Badge>
+        r.status === "cancelled" ? null : (
+          <>
+            {r.delivery !== "none" && <OrderStep row={r as Order} reload={reload} />}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                if (!(await confirmAction(`Annuler la commande n° ${r.number} ? Le stock et la carte cadeau éventuelle sont rendus${r.delivery === "none" ? ", et le client n'a plus accès à ses fichiers" : ""}. Le remboursement par carte bancaire se fait depuis votre compte de paiement.`))) return;
+                const { error } = await supabase!.rpc("usin_shop_cancel", { p_id: r.id });
+                if (error) return toast(error.message, "error");
+                toast("Commande annulée");
+                invalidate("shop:");
+                reload();
+                window.dispatchEvent(new Event("usin:orders"));
+              }}
+            >
+              Annuler
+            </Button>
+          </>
         )
       }
     />

@@ -501,12 +501,23 @@ function GiftChecker({ onManage }: { onManage: (g: GiftRow) => void }) {
   );
 }
 
+const inMonths = (months: number) => {
+  const d = new Date();
+  const day = d.getDate();
+  d.setMonth(d.getMonth() + months);
+  if (d.getDate() !== day) d.setDate(0);
+  return d.toLocaleDateString("en-CA");
+};
+/** An offered card that never served can go for good; a sold or used one stays (accounting) and is cancelled. */
+const removable = (g: Pick<GiftRow, "source" | "balance_cents" | "amount_cents">) => g.source === "promo" && g.balance_cents === g.amount_cents;
+
 /** New cards: sold at the practice, or offered (contest, promotion, gesture): one or many codes at once. */
 export function GiftMaker({ client, onClose }: { client?: ClientLine; onClose: () => void }) {
   const { supabase, lang, get } = useContent();
+  const looks = useDesigns().data ?? [];
   const [kind, setKind] = useState<"manual" | "promo">("manual");
   const [person, setPerson] = useState<ClientLine | null>(client ?? null);
-  const [v, setV] = useState({ amount: "50", title: "", recipient_name: "", recipient_email: "", message: "", note: "", campaign: "", count: "1", until: "", send: false });
+  const [v, setV] = useState({ amount: "50", title: "", recipient_name: "", recipient_email: "", message: "", note: "", campaign: "", count: "1", until: inMonths(Number(get("gift.validity_months")) || 12), design: "builtin:1", send: false });
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<{ id: string; code: string }[] | null>(null);
   const promo = kind === "promo";
@@ -519,15 +530,15 @@ export function GiftMaker({ client, onClose }: { client?: ClientLine; onClose: (
     const cents = Math.round(Number(v.amount.replace(/\s|€/g, "").replace(",", ".")) * 100);
     if (!(cents > 0)) return toast("Indiquez le montant de la carte.", "error");
     if (!promo && v.recipient_email.trim() && !EMAIL.test(v.recipient_email.trim())) return toast("L'email du bénéficiaire n'est pas valable.", "error");
-    if (promo && v.until && v.until < new Date().toLocaleDateString("en-CA")) return toast("Choisissez une date de fin à venir.", "error");
+    if (v.until && v.until < new Date().toLocaleDateString("en-CA")) return toast("Choisissez une date de fin à venir.", "error");
     if (n > 1 && !(await confirmAction(`Créer ${n} bons de ${money(cents, lang)}, soit ${money(cents * n, lang)} offerts ?`, false))) return;
     setBusy(true);
     const { data, error } = await supabase!.rpc("usin_gift_admin_make", { p: {
-      source: kind, amount_cents: cents, count: n, design: "builtin:1", message: v.message, note: v.note, client_id: n === 1 ? person?.id ?? "" : "",
+      source: kind, amount_cents: cents, count: n, design: v.design, message: v.message, note: v.note, client_id: n === 1 ? person?.id ?? "" : "",
       title: v.title.trim() || (promo ? `Bon cadeau ${money(cents, lang)}` : `Carte cadeau ${money(cents, lang)}`),
       buyer_name: promo ? String(get("biz.name") || brand.name) : personName, buyer_email: promo ? "" : person?.emails[0] ?? "",
       recipient_name: promo ? (n === 1 ? personName : "") : v.recipient_name, recipient_email: n === 1 ? mail : "",
-      campaign: promo ? v.campaign : "", expires_on: promo ? v.until : "", send: v.send && canSend,
+      campaign: promo ? v.campaign : "", expires_on: v.until, send: v.send && canSend,
     } });
     if (error) {
       setBusy(false);
@@ -571,7 +582,7 @@ export function GiftMaker({ client, onClose }: { client?: ClientLine; onClose: (
         <Field label="Montant (€)"><Input inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></Field>
         {promo ? <Field label="Nombre de bons" hint="Chaque bon a son propre code."><Input type="number" min={1} max={100} value={v.count} onChange={(e) => setV({ ...v, count: e.target.value })} /></Field> : <Field label="Intitulé" hint="Vide = « Carte cadeau 50 € »"><Input value={v.title} maxLength={160} onChange={(e) => setV({ ...v, title: e.target.value })} /></Field>}
         {promo && <Field label="Occasion" hint="Pour vous : ex. Concours de Noël"><Input value={v.campaign} maxLength={120} onChange={(e) => setV({ ...v, campaign: e.target.value })} /></Field>}
-        {promo && <Field label="Valable jusqu'au" hint="Vide = durée habituelle de vos cartes"><Input type="date" value={v.until} onChange={(e) => setV({ ...v, until: e.target.value })} /></Field>}
+        <Field label="Valable jusqu'au"><Input type="date" value={v.until} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => setV({ ...v, until: e.target.value })} /></Field>
         {promo && <Field label="Intitulé" hint="Vide = « Bon cadeau 50 € »"><Input value={v.title} maxLength={160} onChange={(e) => setV({ ...v, title: e.target.value })} /></Field>}
       </FormGrid>
       {n === 1 && <ClientPicker label={promo ? "Pour qui ? (facultatif)" : "Qui l'achète ? (facultatif)"} value={person} onChange={setPerson} />}
@@ -581,6 +592,20 @@ export function GiftMaker({ client, onClose }: { client?: ClientLine; onClose: (
           <Field label="Son email, pour lui envoyer la carte (facultatif)"><Input type="email" value={v.recipient_email} maxLength={200} onChange={(e) => setV({ ...v, recipient_email: e.target.value })} /></Field>
         </FormGrid>
       )}
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-neutral-900 dark:text-neutral-100">Visuel</p>
+          <div className="grid grid-cols-3 gap-2">
+            {[...BUILTIN.map((b) => ({ id: b.id, title: b.title, image_url: "" })), ...looks].map((d) => (
+              <button key={d.id} type="button" title={d.title} aria-label={d.title || "Visuel"} aria-pressed={v.design === d.id} onClick={() => setV({ ...v, design: d.id })}
+                className={cn("aspect-[1.586] overflow-hidden rounded-xl ring-offset-2 transition dark:ring-offset-neutral-900", v.design === d.id ? "ring-2 ring-[var(--brand)]" : "ring-1 ring-black/10 hover:ring-[var(--brand)] dark:ring-white/15")}
+                style={{ background: BUILTIN.find((b) => b.id === d.id)?.bg ?? `center/cover url("${d.image_url}")` }} />
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">Vos photos s'ajoutent dans l'onglet « Visuels ».</p>
+        </div>
+        <GiftCardView designs={looks} card={{ title: v.title.trim() || (promo ? "Bon cadeau" : "Carte cadeau"), amount_cents: Math.max(0, Math.round(Number(v.amount.replace(/\s|€/g, "").replace(",", ".")) * 100) || 0), design: v.design, recipient_name: promo ? (n === 1 ? personName : "") : v.recipient_name, buyer_name: promo ? String(get("biz.name") || brand.name) : personName, expires_on: v.until || null }} />
+      </div>
       <Field label="Message sur la carte (facultatif)"><Textarea maxLength={300} rows={3} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} /></Field>
       {canSend && <Switch checked={v.send} onChange={(x) => setV({ ...v, send: x })} label={`Envoyer la carte par email à ${mail}`} />}
     </Dialog>
@@ -667,6 +692,26 @@ export function GiftManage({ row, onClose }: { row: GiftRow; onClose: () => void
     invalidate("admin:usin_gifts");
     await load();
   };
+  const erase = async () => {
+    if (!(await confirmAction("Supprimer définitivement ce bon ? Son code ne marchera plus."))) return;
+    setBusy("del");
+    const { error } = await supabase!.rpc("usin_gift_admin_delete", { p_id: card.id });
+    setBusy("");
+    if (error) return toast(/must be kept/.test(error.message) ? "Ce bon a déjà servi : il se garde pour la comptabilité. Vous pouvez l'annuler." : /function|schema cache/i.test(error.message) ? "Publiez d'abord le site : cette nouveauté arrive avec la publication." : error.message, "error");
+    toast("Bon supprimé");
+    invalidate("admin:usin_gifts");
+    onClose();
+  };
+  const cancel = async () => {
+    if (!(await confirmAction(`Annuler cette carte ? Son code ne marchera plus. Elle reste dans la liste${card.source === "promo" ? "" : ", pour la comptabilité"}.`))) return;
+    setBusy("del");
+    const { error } = await supabase!.from("usin_gifts").update({ status: "cancelled" }).eq("id", card.id);
+    setBusy("");
+    if (error) return toast(error.message, "error");
+    toast("Carte annulée");
+    invalidate("admin:usin_gifts");
+    await load();
+  };
   // From its end date, or from today when it is already over.
   const plus = (months: number) => {
     const today = new Date().toLocaleDateString("en-CA");
@@ -741,7 +786,14 @@ export function GiftManage({ row, onClose }: { row: GiftRow; onClose: () => void
           </div>
         )) : <p className="text-sm text-neutral-600 dark:text-neutral-400">Pas encore utilisée.</p>}
       </section>
-      <ButtonLink to={"/carte-cadeau/" + card.code} variant="ghost" target="_blank">Voir ou imprimer la carte</ButtonLink>
+      <div className="flex flex-wrap gap-2">
+        <ButtonLink to={"/carte-cadeau/" + card.code} variant="ghost" target="_blank">Voir ou imprimer la carte</ButtonLink>
+        {removable(card) && !uses.length ? (
+          <Button variant="ghost" className="text-red-600" loading={busy === "del"} onClick={() => void erase()}>Supprimer ce bon</Button>
+        ) : state !== "cancelled" ? (
+          <Button variant="ghost" className="text-red-600" loading={busy === "del"} onClick={() => void cancel()}>Annuler la carte</Button>
+        ) : null}
+      </div>
     </Dialog>
   );
 }
@@ -794,7 +846,7 @@ export function GiftList() {
         table="usin_gifts"
         where={which === "promo" ? { source: "promo" } : which === "online" ? { source: "online" } : which === "manual" ? { source: "manual" } : undefined}
         title="Toutes les cartes"
-        hint="Achetées en ligne ou créées par vous. Ce qui est payé en ligne avec une carte est déduit tout seul. Une carte ne se supprime pas : passez-la en « Annulée » si besoin."
+        hint="Achetées en ligne ou créées par vous. Ce qui est payé en ligne avec une carte est déduit tout seul. Un bon offert qui n'a jamais servi se supprime ; une carte vendue ou utilisée s'annule (elle reste pour la comptabilité)."
         noCreate
         noDelete
         filter={(q) => q.neq("status", "pending")}
@@ -823,7 +875,7 @@ export function GiftList() {
         ]}
         actions={(r) => (
           <>
-            <Button size="sm" variant="secondary" onClick={() => setManaging(r as GiftRow)}>Utiliser ou prolonger</Button>
+            <Button size="sm" variant="secondary" onClick={() => setManaging(r as GiftRow)}>Gérer la carte</Button>
             <ButtonLink to={"/carte-cadeau/" + r.code} variant="ghost" size="sm" target="_blank">Voir la carte</ButtonLink>
           </>
         )}

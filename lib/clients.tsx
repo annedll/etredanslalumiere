@@ -3,17 +3,21 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useContent, useData, invalidate } from "./content";
 import { SectionTitle } from "./admin";
+import { post, token } from "./notify";
+import { brand } from "./brand";
 import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Skeleton, Textarea, cn, confirmAction, toast, useUnsaved } from "./ui";
 import { GiftManage, GiftMaker, giftState, type GiftRow } from "./gift";
 
-export type ClientLine = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; created_at: string; last_at: string; account: boolean; noted: boolean; bookings: number; orders: number; gifts: number; waiting?: number; messages?: number };
+export type ClientLine = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; created_at: string; last_at: string; account: boolean; noted: boolean; bookings: number; orders: number; gifts: number; waiting?: number; messages?: number; /** Last « Inviter mes clients » email. */ invited_at?: string | null; /** Receives the newsletter. */ news?: boolean };
 type Client = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; note: string | null; user_id: string | null; created_at: string };
 type ClientFile = {
   client: Client;
   bookings?: { id: string; status: string; total_cents: number; paid_cents: number; message: string | null; created_at: string; starts_at: string | null; location: string | null; title: string | null; /** A pack: the date of each level (empty = to be set). */ dates?: { label: string; starts_at: string | null }[] | null }[];
-  orders?: { id: string; number: number; status: string; total_cents: number; items: { title: string; qty: number }[]; created_at: string }[];
+  orders?: { id: string; number: number; status: string; total_cents: number; items: { title: string; qty: number; kind?: string }[]; created_at: string }[];
   gifts?: (GiftRow & { source: string })[];
   waiting?: { id: string; created_at: string; notified_at: string | null; title?: string | null; starts_at?: string | null }[];
+  /** Receives the newsletter. */
+  news?: boolean;
   messages?: { id: string; subject: string | null; message: string; created_at: string; handled: boolean }[];
 };
 const nameOf = (c: Pick<Client, "first_name" | "last_name" | "emails" | "phone">) => [c.first_name, c.last_name].filter(Boolean).join(" ") || c.emails[0] || c.phone || "Sans nom";
@@ -125,7 +129,9 @@ export function ClientPicker({ label, value, onChange, exclude }: { label: strin
 }
 
 const BOOKING: Record<string, [string, "brand" | "success" | "warning" | "danger" | "neutral"]> = { confirmed: ["Confirmée", "brand"], partial: ["Paiement en cours", "warning"], paid: ["Payée", "success"], done: ["Terminée", "neutral"], cancelled: ["Annulée", "danger"] };
-const ORDER: Record<string, string> = { paid: "À préparer", preparing: "En préparation", shipped: "Envoyée", done: "Terminée", cancelled: "Annulée" };
+const ORDER: Record<string, string> = { paid: "À préparer", preparing: "À préparer", shipped: "Prête ou envoyée", done: "Remise au client", cancelled: "Annulée" };
+/** Files and videos only: the customer has them as soon as it is paid. */
+const delivered = (o: { status: string; items: { kind?: string }[] }) => o.status !== "cancelled" && (o.items ?? []).length > 0 && o.items.every((i) => i.kind === "digital");
 
 function Part({ title, n, action, children }: { title: string; n?: number; action?: ReactNode; children: ReactNode }) {
   return (
@@ -174,6 +180,7 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
     const mail = c.emails[0];
     if (!(await confirmAction(c.user_id ? `Envoyer à ${mail} un email pour choisir un nouveau mot de passe ?` : `Envoyer à ${mail} un lien pour ouvrir son espace client ?`, false))) return;
     const r = c.user_id ? await supabase!.auth.resetPasswordForEmail(mail, { redirectTo: window.location.origin + "/reset-password" }) : await supabase!.auth.signInWithOtp({ email: mail, options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + "/compte?bienvenue=1" } });
+    if (!r.error && !c.user_id) void supabase!.from("usin_clients").update({ invited_at: new Date().toISOString() }).eq("id", c.id).then(() => invalidate("admin:usin_clients"));
     toast(r.error ? "L'email n'a pas pu partir : " + r.error.message : "Email envoyé à " + mail, r.error ? "error" : "success");
   };
   const forget = async () => {
@@ -204,7 +211,7 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
             {c.phone && <p>{c.phone}</p>}
             <p translate="yes" className="text-neutral-600 dark:text-neutral-400">Fiche ouverte depuis le {dayOf(c.created_at, lang)}</p>
           </div>
-          <Badge tone={c.user_id ? "success" : "neutral"}>{c.user_id ? "A un compte" : "Sans compte"}</Badge>
+          <span className="flex flex-wrap gap-1.5"><Badge tone={c.user_id ? "success" : "neutral"}>{c.user_id ? "A un compte" : "Sans compte"}</Badge>{data.news && <Badge tone="brand">Abonné à la newsletter</Badge>}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {c.phone && <ButtonLink to={"tel:" + c.phone.replace(/[^\d+]/g, "")} size="sm" variant="secondary">Appeler</ButtonLink>}
@@ -251,7 +258,7 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
           <More list={data.orders} empty="Aucune commande." row={(o) => (
             <div key={o.id} className="flex items-start justify-between gap-3 text-sm">
               <span className="min-w-0"><span className="block font-medium">n° {o.number} · {money(o.total_cents, lang)}</span><span className="block text-neutral-600 dark:text-neutral-400">{dayOf(o.created_at, lang)} · {(o.items ?? []).map((i) => `${i.qty} × ${i.title}`).join(", ")}</span></span>
-              <Badge tone={o.status === "cancelled" ? "danger" : o.status === "paid" ? "warning" : "neutral"}>{ORDER[o.status] ?? o.status}</Badge>
+              <Badge tone={o.status === "cancelled" ? "danger" : delivered(o) ? "success" : ["paid", "preparing"].includes(o.status) ? "warning" : "neutral"}>{delivered(o) ? "Payée · déjà livrée" : ORDER[o.status] ?? o.status}</Badge>
             </div>
           )} />
         </Part>
@@ -289,6 +296,106 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+/** No account yet and an address to write to. */
+const canInvite = (c: ClientLine) => !c.account && c.emails.length > 0;
+const INVITE = `Vous pouvez maintenant ouvrir votre espace personnel sur notre site. Il est gratuit et vous y retrouvez :
+• vos rendez-vous et vos achats
+• le solde de vos cartes cadeaux
+• vos coordonnées, pour réserver plus vite
+
+Touchez le bouton ci-dessous : vous recevrez un lien pour ouvrir votre espace.
+
+À bientôt,`;
+
+/** « Inviter mes clients »: one email to the chosen people who have no account yet. Those already invited start unticked. */
+function InviteClients({ clients, onClose }: { clients: ClientLine[]; onClose: () => void }) {
+  const { supabase, lang } = useContent();
+  const [on, setOn] = useState<Set<string>>(() => new Set(clients.filter((c) => !c.invited_at).map((c) => c.id)));
+  const [q, setQ] = useState("");
+  const [subject, setSubject] = useState("Votre espace personnel est prêt");
+  const [text, setText] = useState(`${INVITE}\n${brand.name}`);
+  const [step, setStep] = useState<"who" | "mail">("who");
+  const [busy, setBusy] = useState(false);
+  const list = clients.filter((c) => matches(c, q));
+  const all = list.length > 0 && list.every((c) => on.has(c.id));
+  const flip = (ids: string[], add: boolean) => setOn((s) => {
+    const next = new Set(s);
+    for (const id of ids) if (add) next.add(id); else next.delete(id);
+    return next;
+  });
+  const again = clients.filter((c) => on.has(c.id) && c.invited_at).length;
+  const n = on.size;
+  const people = `${n} personne${n > 1 ? "s" : ""}`;
+  const send = async () => {
+    if (!(await confirmAction(`Envoyer cette invitation à ${people} ?${again ? ` ${again} l'${again > 1 ? "ont" : "a"} déjà reçue.` : ""}`, false))) return;
+    setBusy(true);
+    let sent = 0;
+    let failed = 0;
+    let problem = "";
+    const ids = [...on];
+    const accessToken = await token(supabase);
+    for (let i = 0; i < ids.length && !problem; i += 400) {
+      try {
+        const r = await post<{ sent: number; failed: number }>("/clients/invite", { accessToken, ids: ids.slice(i, i + 400), subject, message: text });
+        sent += r.sent;
+        failed += r.failed;
+      } catch (e) {
+        problem = (e as Error).message;
+      }
+    }
+    setBusy(false);
+    invalidate("admin:usin_clients");
+    if (problem && !sent) return toast(problem, "error");
+    if (failed) toast(`${sent} envoyée${sent > 1 ? "s" : ""}, ${failed} non partie${failed > 1 ? "s" : ""} : réessayez demain, ces personnes restent à inviter.`, "error");
+    else toast(sent ? `Invitation envoyée à ${sent} personne${sent > 1 ? "s" : ""}` : "Ces personnes viennent déjà d'être invitées.");
+    onClose();
+  };
+  return (
+    <Dialog open onClose={onClose} wide title="Inviter mes clients" footer={step === "who"
+      ? <><Button variant="ghost" onClick={onClose}>Annuler</Button><Button disabled={!n} onClick={() => setStep("mail")}>Continuer ({n})</Button></>
+      : <><Button variant="ghost" onClick={() => setStep("who")}>Retour</Button><Button loading={busy} disabled={!subject.trim() || !text.trim()} onClick={() => void send()}>Envoyer à {people}</Button></>}>
+      {step === "who" ? (
+        <>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Ces clients ont un email mais pas encore de compte. Ils reçoivent un message pour ouvrir leur espace ; cela ne les inscrit pas à la newsletter.</p>
+          {clients.length > 8 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, email ou téléphone…" />}
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+            <input type="checkbox" className="size-5 accent-[var(--brand)]" checked={all} onChange={() => flip(list.map((c) => c.id), !all)} /> Tout cocher
+          </label>
+          <div className="divide-y divide-black/5 rounded-2xl border border-black/10 dark:divide-white/10 dark:border-white/10">
+            {list.map((c) => (
+              <label key={c.id} className="flex min-h-14 cursor-pointer items-center gap-3 px-3 py-2">
+                <input type="checkbox" className="size-5 shrink-0 accent-[var(--brand)]" checked={on.has(c.id)} onChange={() => flip([c.id], !on.has(c.id))} />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span translate="no" className="block truncate font-medium text-neutral-900 dark:text-neutral-100">{nameOf(c)}</span>
+                  <span translate="no" className="block truncate text-neutral-600 dark:text-neutral-400">{c.emails[0]}</span>
+                  {c.invited_at && <span className="block text-amber-700 dark:text-amber-300">Déjà invité(e) le {dayOf(c.invited_at, lang)}</span>}
+                </span>
+              </label>
+            ))}
+            {!list.length && <p className="p-4 text-sm">Personne à ce nom.</p>}
+          </div>
+        </>
+      ) : (
+        <>
+          <Field label="Objet"><Input value={subject} maxLength={150} onChange={(e) => setSubject(e.target.value)} /></Field>
+          <Field label="Message" hint="« Bonjour » et le prénom s'ajoutent tout seuls au début."><Textarea rows={9} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-neutral-900 dark:text-neutral-100">Ce que vos clients reçoivent</p>
+            <div className="overflow-hidden rounded-2xl border border-black/10 bg-white text-sm text-neutral-900 dark:border-white/10">
+              <p translate="no" className="bg-[var(--brand)] px-4 py-3 font-semibold text-white">{brand.name}</p>
+              <div className="space-y-3 p-4">
+                <p className="text-lg font-bold">{subject}</p>
+                <p className="whitespace-pre-line break-words">{`Bonjour ${clients.find((c) => on.has(c.id) && c.first_name)?.first_name ?? ""}`.trim()},{"\n\n"}{text}</p>
+                <span className="inline-block rounded-xl bg-[var(--brand)] px-5 py-2.5 font-semibold text-white">Ouvrir mon espace</span>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
+
 /** The clients: everyone who booked, bought, wrote or signed up, with or without an account. */
 export function ClientsAdmin() {
   const { lang } = useContent();
@@ -296,11 +403,12 @@ export function ClientsAdmin() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [max, setMax] = useState(50);
   const list = useMemo(() => (data ?? []).filter((c) => matches(c, q)), [data, q]);
   const exportCsv = () => {
     const esc = (v: unknown) => '"' + String(v ?? "").replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
-    const csv = ["Prénom;Nom;Email;Téléphone;Compte;Rendez-vous;Commandes;Cartes achetées;Dernière activité", ...(data ?? []).map((c) => [c.first_name, c.last_name, c.emails.join(", "), c.phone, c.account ? "Oui" : "Non", c.bookings, c.orders, c.gifts, c.last_at.slice(0, 10)].map(esc).join(";"))].join("\n");
+    const csv = ["Prénom;Nom;Email;Téléphone;Compte;Newsletter;Rendez-vous;Commandes;Cartes achetées;Dernière activité", ...(data ?? []).map((c) => [c.first_name, c.last_name, c.emails.join(", "), c.phone, c.account ? "Oui" : "Non", c.news ? "Oui" : "Non", c.bookings, c.orders, c.gifts, c.last_at.slice(0, 10)].map(esc).join(";"))].join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     a.download = "clients.csv";
@@ -312,6 +420,7 @@ export function ClientsAdmin() {
     <div>
       <SectionTitle title={`Clients${data ? ` (${data.length})` : ""}`} hint="Une fiche s'ouvre toute seule dès que quelqu'un réserve, achète, vous écrit ou demande à être prévenu, avec ou sans compte.">
         <Button onClick={() => setAdding(true)}>+ Nouveau client</Button>
+        {(data ?? []).some(canInvite) && <Button variant="outline" onClick={() => setInviting(true)}>Inviter mes clients</Button>}
         <Button variant="outline" disabled={!data?.length} onClick={exportCsv}>Exporter</Button>
       </SectionTitle>
       {(data?.length ?? 0) > 5 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, email ou téléphone…" className="mb-4" />}
@@ -325,12 +434,13 @@ export function ClientsAdmin() {
                 <span translate="no" className="block truncate text-sm text-neutral-600 dark:text-neutral-400">{[c.first_name || c.last_name ? c.emails[0] : "", c.phone].filter(Boolean).join(" · ") || "Sans nom"}</span>
                 <span className="block text-sm text-neutral-600 dark:text-neutral-400">{[some(c.bookings, "rendez-vous", "rendez-vous"), some(c.orders, "commande", "commandes"), some(c.gifts, "carte cadeau", "cartes cadeaux"), c.waiting ? "En attente de dates" : "", some(c.messages ?? 0, "message", "messages")].filter(Boolean).join(" · ") || (c.account ? "A créé un compte" : "Ajouté à la main")}</span>
               </span>
-              <span className={cn("hidden shrink-0 text-right text-sm text-neutral-500 sm:block")}>{c.account && <Badge tone="success">Compte</Badge>}<span className="mt-1 block">{dayOf(c.last_at, lang)}</span></span>
+              <span className={cn("hidden shrink-0 text-right text-sm text-neutral-500 sm:block")}>{c.account && <Badge tone="success">Compte</Badge>} {c.news && <Badge tone="brand">Newsletter</Badge>}<span className="mt-1 block">{dayOf(c.last_at, lang)}</span></span>
             </Card>
           ))}
           {list.length > max && <Button variant="outline" onClick={() => setMax(max + 100)}>Afficher plus ({list.length - max})</Button>}
         </div>
       )}
+      {inviting && <InviteClients clients={(data ?? []).filter(canInvite)} onClose={() => setInviting(false)} />}
       {adding && <ClientForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); setOpen(id); }} />}
       {open && <ClientSheet key={open} id={open} onClose={() => setOpen(null)} />}
     </div>
