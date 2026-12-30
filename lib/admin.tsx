@@ -1711,9 +1711,9 @@ export type CalendarEvent = {
 };
 
 const CAL: Record<string, Record<string, string>> = {
-  fr: { today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Événement", holiday: "Férié", celebration: "Fête", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Mois précédent", next: "Mois suivant" },
-  en: { today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Event", holiday: "Public holiday", celebration: "Celebration", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous month", next: "Next month" },
-  nl: { today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Evenement", holiday: "Feestdag", celebration: "Feest", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
+  fr: { week: "Semaine", month: "Mois", today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Événement", holiday: "Férié", celebration: "Fête", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Précédent", next: "Suivant" },
+  en: { week: "Week", month: "Month", today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Event", holiday: "Public holiday", celebration: "Celebration", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous", next: "Next" },
+  nl: { week: "Week", month: "Maand", today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Evenement", holiday: "Feestdag", celebration: "Feest", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
 };
 
 const TONE: Record<CalendarTone, string> = {
@@ -1792,7 +1792,7 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 const eventDay = (e: CalendarEvent) => (/^\d{4}-\d{2}-\d{2}$/.test(e.start) ? e.start : dayKey(new Date(e.start)));
 
 /**
- * Month calendar for the admin: each day shows its items in colour (free / booked / blocked slots, sessions,
+ * Week or month calendar for the admin (the week first on a computer; the choice is remembered): each day shows its items in colour (free / booked / blocked slots, sessions,
  * closed or special days); a tap on a day opens its detail with the actions given by renderDay.
  * Phone: coloured dots in the grid, the detail below. Computer: labelled items in the grid, the detail on the side.
  */
@@ -1812,23 +1812,43 @@ export function AgendaCalendar({
 }) {
   const { lang } = useContent();
   const w = (k: string) => (CAL[lang] ?? CAL.fr)[k] ?? CAL.fr[k] ?? k;
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [view, setViewState] = useState<"week" | "month">(() => {
+    try {
+      const v = localStorage.getItem("usin:agenda-view");
+      if (v === "week" || v === "month") return v;
+    } catch {
+      /* private mode */
+    }
+    return window.matchMedia("(min-width: 1024px)").matches ? "week" : "month";
+  });
+  // The first day of the month shown, or any day of the week shown.
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), view === "week" ? new Date().getDate() : 1));
   const [selected, setSelected] = useState(() => dayKey(new Date()));
+  const setView = (v: "week" | "month") => {
+    const d = new Date(selected + "T12:00:00");
+    setMonth(new Date(d.getFullYear(), d.getMonth(), v === "week" ? d.getDate() : 1));
+    setViewState(v);
+    try {
+      localStorage.setItem("usin:agenda-view", v);
+    } catch {
+      /* private mode */
+    }
+  };
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [tick, setTick] = useState(0);
   const first = new Date(month);
-  const gridStart = new Date(first.getFullYear(), first.getMonth(), 1 - ((first.getDay() + 6) % 7));
-  const days = Array.from({ length: 42 }, (_, i) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i));
+  const gridStart = new Date(first.getFullYear(), first.getMonth(), first.getDate() - ((first.getDay() + 6) % 7));
+  const days = Array.from({ length: view === "week" ? 7 : 42 }, (_, i) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i));
   useEffect(() => {
     let live = true;
     setEvents(null);
-    load(days[0], new Date(days[41].getFullYear(), days[41].getMonth(), days[41].getDate() + 1))
+    load(days[0], new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + days.length))
       .then((list) => live && setEvents(list))
       .catch(() => live && setEvents([]));
     return () => {
       live = false;
     };
-  }, [month.getTime(), tick, reloadKey]);
+  }, [gridStart.getTime(), days.length, tick, reloadKey]);
   const byDay = useMemo(() => {
     const m = new Map<string, CalendarEvent[]>();
     const hw = (k: string) => (HOLI[lang] ?? HOLI.fr)[k] ?? HOLI.fr[k];
@@ -1849,20 +1869,63 @@ export function AgendaCalendar({
   const selDate = new Date(selected + "T12:00:00");
   const selEvents = byDay.get(selected) ?? [];
   const reload = () => setTick((t) => t + 1);
-  const go = (delta: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
+  const go = (delta: number) => {
+    if (view === "month") return setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
+    // The same day of the next / previous week stays selected.
+    const d = new Date(selected + "T12:00:00");
+    const to = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * delta);
+    setSelected(dayKey(to));
+    setMonth(new Date(to.getFullYear(), to.getMonth(), to.getDate()));
+  };
+  const short = (d: Date, year = false) => d.toLocaleDateString(lang, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
   const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: "short" }).replace(".", ""));
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
+    // The week takes the whole width (its day opens under it); on a very large screen the day sits on the side.
+    <div className={cn("grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_400px]", view === "month" && "lg:grid-cols-[minmax(0,1fr)_340px]")}>
       <Card className="min-w-0 p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-semibold capitalize">{month.toLocaleDateString(lang, { month: "long", year: "numeric" })}</h3>
-          <div className="flex items-center gap-1">
+          <h3 className={cn("text-lg font-semibold", view === "month" && "capitalize")}>{view === "month" ? month.toLocaleDateString(lang, { month: "long", year: "numeric" }) : `${short(days[0])} – ${short(days[6], true)}`}</h3>
+          <div className="flex flex-wrap items-center gap-1">
+            <div className="mr-1 flex rounded-full bg-black/5 p-1 dark:bg-white/10">
+              {(["week", "month"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("min-h-9 rounded-full px-3.5 text-sm font-medium transition", view === v ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-600 dark:text-neutral-400")}>{w(v)}</button>
+              ))}
+            </div>
             <Button size="sm" variant="ghost" aria-label={w("prev")} onClick={() => go(-1)}>‹</Button>
-            <Button size="sm" variant="outline" onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelected(today); }}>{w("today")}</Button>
+            <Button size="sm" variant="outline" onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), view === "week" ? new Date().getDate() : 1)); setSelected(today); }}>{w("today")}</Button>
             <Button size="sm" variant="ghost" aria-label={w("next")} onClick={() => go(1)}>›</Button>
           </div>
         </div>
+        {view === "week" ? (
+          // The whole week: a column per day on a computer, a line per day on a phone or a tablet.
+          <div className="grid gap-1.5 lg:grid-cols-7 lg:gap-1">
+            {days.map((d) => {
+              const k = dayKey(d);
+              const list = byDay.get(k) ?? [];
+              const closed = list.some((e) => e.tone === "closed");
+              return (
+                <div key={k} className={cn("flex min-w-0 gap-2 rounded-xl border p-1.5 lg:min-h-[20rem] lg:flex-col lg:gap-1", selected === k ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-black/5 dark:border-white/10", closed ? "bg-red-500/10" : "bg-white/60 dark:bg-neutral-900/40")}>
+                  <button type="button" aria-pressed={selected === k} onClick={() => setSelected(k)} className="flex w-14 shrink-0 flex-col items-center gap-0.5 rounded-lg py-1.5 transition hover:bg-black/5 lg:w-full dark:hover:bg-white/5">
+                    <span className="text-xs font-medium uppercase text-neutral-500">{d.toLocaleDateString(lang, { weekday: "short" }).replace(".", "")}</span>
+                    <span className={cn("grid size-8 place-items-center rounded-full text-base font-semibold", k === today && "bg-[var(--brand)] text-white")}>{d.getDate()}</span>
+                  </button>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    {events === null ? <Skeleton className="h-12" /> : list.map((e) => (
+                      <button key={e.id} type="button" onClick={() => { setSelected(k); e.onClick?.(); }} className={cn("w-full min-w-0 rounded-lg px-2 py-1.5 text-left text-xs leading-snug transition hover:opacity-80", TONE[e.tone])}>
+                        {!e.allDay && <span className="block font-semibold">{time(e.start)}{e.end ? " – " + time(e.end) : ""}</span>}
+                        <span className="block break-words font-medium">{e.title}</span>
+                        {e.detail && <span className="line-clamp-3 break-words opacity-80">{e.detail}</span>}
+                      </button>
+                    ))}
+                    <button type="button" aria-label={d.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })} onClick={() => setSelected(k)} className="min-h-8 flex-1 rounded-lg" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+        <>
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase text-neutral-500">
           {weekdays.map((d) => (
             <span key={d} className="py-1">{d}</span>
@@ -1918,6 +1981,8 @@ export function AgendaCalendar({
             );
           })}
         </div>
+        </>
+        )}
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-neutral-600 dark:text-neutral-400">
           {legend.map((t) => (
             <span key={t} className="inline-flex items-center gap-1.5">

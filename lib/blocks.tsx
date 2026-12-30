@@ -2,6 +2,7 @@
 // dates). Do not edit. Used by <Sections> of ./content: « Sections de la page » → « + Ajouter une section ».
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { canLeave, useUnsaved } from "./ui";
 import { useContent, useData, imgProps, getConsent, ImagePicker, useContact as useContactInfo } from "./content";
 import { Sheet } from "./mobile";
 import { languages } from "./i18n";
@@ -2393,8 +2394,19 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
   const [b, setB] = useState<Block | null>(block);
   const [w, setW] = useState<When | undefined>(when);
   const [allLayouts, setAllLayouts] = useState(false);
+  // What was there when the window opened (or when the kind was picked): closing with changes asks first.
+  const base = useRef("");
+  const now = b ? JSON.stringify([b, w]) : "";
+  if (!b) base.current = "";
+  else if (!base.current) base.current = now;
+  const changed = open && Boolean(b) && now !== base.current;
+  useUnsaved(changed);
+  const leave = async () => {
+    if (!changed || (await canLeave())) onClose();
+  };
   useEffect(() => {
     if (open) {
+      base.current = block ? JSON.stringify([block, when]) : "";
       setB(block);
       setW(when);
       setAllLayouts(false);
@@ -2457,7 +2469,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
   // Changed: its texts first (then its look); just added, or filled from elsewhere: its look first.
   const textFirst = Boolean(block) && !["services", "products", "categories", "dates", "reviews", "posts"].includes(b.type);
   return (
-    <Sheet open={open} onClose={onClose} title={t("t_" + b.type)} wide>
+    <Sheet open={open} onClose={() => void leave()} title={t("t_" + b.type)} wide>
       <div className="flex flex-col gap-6 pb-2">
         <section className={cx("space-y-2", textFirst && "order-2")}>
           <p className={h}>{t("layout")} {!allLayouts && reco.length < def.layouts.length && <span className="ml-1 rounded-full bg-[var(--brand)]/10 px-2 py-0.5 text-xs font-medium text-[var(--brand)]">{t("reco")}</span>}</p>
@@ -2633,7 +2645,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
               window.alert(t("modelSaved"));
             }}>{t("saveModel")}</button>
           )}
-          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{t("cancel")}</button>
+          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => void leave()}>{t("cancel")}</button>
           <button type="button" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={() => onSave(b, w && (w.from || w.to) ? w : undefined)}>{t("save")}</button>
         </div>
       </div>

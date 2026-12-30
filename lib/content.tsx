@@ -8,7 +8,7 @@ import { useI18n, t as translate, languages } from "./i18n";
 import { ImageEditor, uploadImage, imageSizeClass, imageFrameRadius, setStockSearch, type StockPhoto } from "./image-editor";
 export { imageFrameRadius } from "./image-editor";
 import { Sheet } from "./mobile";
-import { toast, useUnsaved } from "./ui";
+import { canLeave, toast, useUnsaved } from "./ui";
 import { env } from "./env";
 
 type Settings = Record<string, unknown>;
@@ -1290,6 +1290,12 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const persist = (d: typeof draft) => save(k, { order: d.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...d.hidden], removed: [...d.removed], custom: d.custom, when: d.when }, { translated: false });
+  const flat = (d: typeof draft) => JSON.stringify([d.list.map((x) => x.id), [...d.hidden].sort(), [...d.removed].sort(), d.custom, d.when]);
+  const orderChanged = open && flat(draft) !== flat(current);
+  useUnsaved(orderChanged);
+  const closeOrder = async () => {
+    if (!orderChanged || (await canLeave())) setOpen(false);
+  };
   const move = (i: number, d: number) => {
     const list = [...draft.list];
     const j = i + d;
@@ -1484,7 +1490,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
         </Suspense>
       )}
       {editMode && (
-        <Sheet open={open} onClose={() => setOpen(false)} title={ui(lang, "sections")}>
+        <Sheet open={open} onClose={() => void closeOrder()} title={ui(lang, "sections")}>
           <div className="space-y-3 pb-2">
             <p className="text-sm opacity-70">{ui(lang, "sectionsHint")}</p>
             {draft.list.map((item, i) => {
@@ -1564,7 +1570,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
               + {ui(lang, "addS")}
             </button>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => setOpen(false)}>{ui(lang, "cancel")}</button>
+              <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => void closeOrder()}>{ui(lang, "cancel")}</button>
               <button type="button" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { await persist(draft); setOpen(false); }}>
                 {ui(lang, "save")}
               </button>

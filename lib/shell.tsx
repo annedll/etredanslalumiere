@@ -6,7 +6,7 @@ import { Check, ChevronDown, LayoutGrid, LogOut, Menu, Pencil, Settings, Shield,
 import { brand } from "./brand";
 import { LanguageSwitcher, languages, useI18n } from "./i18n";
 import { StylePanel, manager, useContent, useContact, getConsent, setConsent, usePreloadPages, Sections, Editable } from "./content";
-import { Button, ButtonLink, Container, Skeleton, UiRoot, canLeave, cn, toast, useBadge } from "./ui";
+import { Button, ButtonLink, Container, Skeleton, UiRoot, useUnsaved, canLeave, cn, toast, useBadge } from "./ui";
 import { ViewAsSwitch, WorkspaceTab, useMailUnread, useOrdersToPrepare, useSiteUnread, type WorkspacePlace } from "./admin";
 import { TabBar, Sheet, type TabItem } from "./mobile";
 import { NotificationBell } from "./notify";
@@ -18,7 +18,7 @@ import { useSeo } from "./seo";
 
 const T: Record<string, Record<string, string>> = {
   fr: {
-    wFront: "Accueil", wHome: "Tableau de bord", wAgenda: "Agenda", wMessages: "Messages", wClients: "Clients", wOffers: "Offres", wSite: "Mon site", wSettings: "Réglages", wPages: "Pages", wStyle: "Style", wBack: "Mon espace", wVisitor: "Voir comme un visiteur", wSeen: "Vu par", wV: "Visiteur", wC: "Client", wAdd: "Ajouter", wChange: "Changer de page", wPage: "Page", wThis: "Cette page", wMyPages: "Mes pages", wOrder: "Ordre, noms et menu", wNoAdd: "Cette page se remplit toute seule : rien à ajouter ici.", wTap: "Touchez ce que vous voulez changer", dHome: "La première page que l'on voit", dCat: "Présente vos offres de « {x} »", dAgenda: "Affiche vos dates, on peut réserver", dBook: "On y prend rendez-vous", dBlog: "Affiche vos articles", dContact: "Vos coordonnées et le formulaire", dReviews: "Affiche les avis de vos clients", dGift: "On y achète une carte cadeau", dShop: "Présente vos produits à acheter", dFree: "Page libre : vous y mettez ce que vous voulez", dLink: "Lien vers un autre site", dAbout: "Vous présente", dOther: "Une page de votre site", dOffers: "Présente vos offres", wProfile: "Mon compte", wProfileHint: "Nom, photo, email, mot de passe", wLang: "Langue", wOut: "Se déconnecter", wHidden: "hors du menu",
+    nAsk: "Que voulez-vous montrer ?", nSell: "Ce que je vends", nCome: "Un événement, un contact", nTell: "Moi et mon activité", nTrust: "Ce qui rassure", nFree: "Autre chose", nOther: "Changer", nTitle: "Nom de la page", wFront: "Accueil", wHome: "Tableau de bord", wAgenda: "Agenda", wMessages: "Messages", wClients: "Clients", wOffers: "Offres", wSite: "Mon site", wSettings: "Réglages", wPages: "Pages", wStyle: "Style", wBack: "Mon espace", wVisitor: "Voir comme un visiteur", wSeen: "Vu par", wV: "Visiteur", wC: "Client", wAdd: "Ajouter", wChange: "Changer de page", wPage: "Page", wThis: "Cette page", wMyPages: "Mes pages", wOrder: "Ordre, noms et menu", wNoAdd: "Cette page se remplit toute seule : rien à ajouter ici.", wTap: "Touchez ce que vous voulez changer", dHome: "La première page que l'on voit", dCat: "Présente vos offres de « {x} »", dAgenda: "Affiche vos dates, on peut réserver", dBook: "On y prend rendez-vous", dBlog: "Affiche vos articles", dContact: "Vos coordonnées et le formulaire", dReviews: "Affiche les avis de vos clients", dGift: "On y achète une carte cadeau", dShop: "Présente vos produits à acheter", dFree: "Page libre : vous y mettez ce que vous voulez", dLink: "Lien vers un autre site", dAbout: "Vous présente", dOther: "Une page de votre site", dOffers: "Présente vos offres", wProfile: "Mon compte", wProfileHint: "Nom, photo, email, mot de passe", wLang: "Langue", wOut: "Se déconnecter", wHidden: "hors du menu",
     signout: "Se déconnecter",
     more: "Plus", menu: "Menu", account: "Mon compte", signin: "Connexion", admin: "Administration", manage: "Gestion", settings: "Réglages du site",
     footerEdit: "Pied de page", footerLayout: "Disposition", fl_columns: "En colonnes", fl_centered: "Centré", fl_minimal: "Minimal", footerItems: "Éléments (dans l'ordre)", footerLegal: "Les mentions légales et « Gérer les cookies » restent toujours en bas : c'est obligatoire.", fe_brand: "Logo et slogan", fe_contact: "Coordonnées et horaires", fe_social: "Réseaux sociaux", fe_links: "Liens du site", fe_newsletter: "Inscription à la newsletter", fe_note: "Petite mention",
@@ -31,7 +31,7 @@ const T: Record<string, Record<string, string>> = {
     errText: "Un problème passager est survenu. Rechargez la page pour réessayer.", reload: "Recharger", rights: "Tous droits réservés", follow: "Suivre",
   },
   en: {
-    wFront: "Home", wHome: "Dashboard", wAgenda: "Calendar", wMessages: "Messages", wClients: "Clients", wOffers: "Offers", wSite: "My site", wSettings: "Settings", wPages: "Pages", wStyle: "Style", wBack: "My space", wVisitor: "See as a visitor", wSeen: "Seen by", wV: "Visitor", wC: "Customer", wAdd: "Add", wChange: "Change page", wPage: "Page", wThis: "This page", wMyPages: "My pages", wOrder: "Order, names and menu", wNoAdd: "This page fills itself: nothing to add here.", wTap: "Tap what you want to change", dHome: "The first page people see", dCat: "Shows your offers of « {x} »", dAgenda: "Shows your dates, people can book", dBook: "People book an appointment here", dBlog: "Shows your articles", dContact: "Your contact details and the form", dReviews: "Shows your clients' reviews", dGift: "People buy a gift card here", dShop: "Shows your products to buy", dFree: "Free page: you put what you like", dLink: "Link to another site", dAbout: "Introduces you", dOther: "A page of your site", dOffers: "Shows your offers", wProfile: "My account", wProfileHint: "Name, photo, email, password", wLang: "Language", wOut: "Sign out", wHidden: "not in the menu",
+    nAsk: "What do you want to show?", nSell: "What I sell", nCome: "An event, a contact", nTell: "Me and my activity", nTrust: "What reassures", nFree: "Something else", nOther: "Change", nTitle: "Name of the page", wFront: "Home", wHome: "Dashboard", wAgenda: "Calendar", wMessages: "Messages", wClients: "Clients", wOffers: "Offers", wSite: "My site", wSettings: "Settings", wPages: "Pages", wStyle: "Style", wBack: "My space", wVisitor: "See as a visitor", wSeen: "Seen by", wV: "Visitor", wC: "Customer", wAdd: "Add", wChange: "Change page", wPage: "Page", wThis: "This page", wMyPages: "My pages", wOrder: "Order, names and menu", wNoAdd: "This page fills itself: nothing to add here.", wTap: "Tap what you want to change", dHome: "The first page people see", dCat: "Shows your offers of « {x} »", dAgenda: "Shows your dates, people can book", dBook: "People book an appointment here", dBlog: "Shows your articles", dContact: "Your contact details and the form", dReviews: "Shows your clients' reviews", dGift: "People buy a gift card here", dShop: "Shows your products to buy", dFree: "Free page: you put what you like", dLink: "Link to another site", dAbout: "Introduces you", dOther: "A page of your site", dOffers: "Shows your offers", wProfile: "My account", wProfileHint: "Name, photo, email, password", wLang: "Language", wOut: "Sign out", wHidden: "not in the menu",
     signout: "Sign out",
     more: "More", menu: "Menu", account: "My account", signin: "Sign in", admin: "Administration", manage: "Management", settings: "Site settings",
     footerEdit: "Footer", footerLayout: "Layout", fl_columns: "Columns", fl_centered: "Centered", fl_minimal: "Minimal", footerItems: "Elements (in order)", footerLegal: "Legal notices and « Manage cookies » always stay at the bottom: required by law.", fe_brand: "Logo and tagline", fe_contact: "Contact details and hours", fe_social: "Social networks", fe_links: "Site links", fe_newsletter: "Newsletter sign-up", fe_note: "Short note",
@@ -44,7 +44,7 @@ const T: Record<string, Record<string, string>> = {
     errText: "A temporary problem occurred. Reload the page to try again.", reload: "Reload", rights: "All rights reserved", follow: "Follow",
   },
   nl: {
-    wFront: "Home", wHome: "Overzicht", wAgenda: "Agenda", wMessages: "Berichten", wClients: "Klanten", wOffers: "Aanbod", wSite: "Mijn site", wSettings: "Instellingen", wPages: "Pagina's", wStyle: "Stijl", wBack: "Mijn ruimte", wVisitor: "Bekijken als bezoeker", wSeen: "Gezien door", wV: "Bezoeker", wC: "Klant", wAdd: "Toevoegen", wChange: "Andere pagina", wPage: "Pagina", wThis: "Deze pagina", wMyPages: "Mijn pagina's", wOrder: "Volgorde, namen en menu", wNoAdd: "Deze pagina vult zichzelf: niets toe te voegen.", wTap: "Tik op wat u wilt wijzigen", dHome: "De eerste pagina die men ziet", dCat: "Toont uw aanbod van « {x} »", dAgenda: "Toont uw data, men kan reserveren", dBook: "Hier maakt men een afspraak", dBlog: "Toont uw artikels", dContact: "Uw gegevens en het formulier", dReviews: "Toont de reviews van uw klanten", dGift: "Hier koopt men een cadeaubon", dShop: "Toont uw producten", dFree: "Vrije pagina: u zet erop wat u wilt", dLink: "Link naar een andere site", dAbout: "Stelt u voor", dOther: "Een pagina van uw site", dOffers: "Toont uw aanbod", wProfile: "Mijn account", wProfileHint: "Naam, foto, e-mail, wachtwoord", wLang: "Taal", wOut: "Afmelden", wHidden: "niet in het menu",
+    nAsk: "Wat wilt u tonen?", nSell: "Wat ik verkoop", nCome: "Een evenement, een contact", nTell: "Ik en mijn activiteit", nTrust: "Wat vertrouwen geeft", nFree: "Iets anders", nOther: "Wijzigen", nTitle: "Naam van de pagina", wFront: "Home", wHome: "Overzicht", wAgenda: "Agenda", wMessages: "Berichten", wClients: "Klanten", wOffers: "Aanbod", wSite: "Mijn site", wSettings: "Instellingen", wPages: "Pagina's", wStyle: "Stijl", wBack: "Mijn ruimte", wVisitor: "Bekijken als bezoeker", wSeen: "Gezien door", wV: "Bezoeker", wC: "Klant", wAdd: "Toevoegen", wChange: "Andere pagina", wPage: "Pagina", wThis: "Deze pagina", wMyPages: "Mijn pagina's", wOrder: "Volgorde, namen en menu", wNoAdd: "Deze pagina vult zichzelf: niets toe te voegen.", wTap: "Tik op wat u wilt wijzigen", dHome: "De eerste pagina die men ziet", dCat: "Toont uw aanbod van « {x} »", dAgenda: "Toont uw data, men kan reserveren", dBook: "Hier maakt men een afspraak", dBlog: "Toont uw artikels", dContact: "Uw gegevens en het formulier", dReviews: "Toont de reviews van uw klanten", dGift: "Hier koopt men een cadeaubon", dShop: "Toont uw producten", dFree: "Vrije pagina: u zet erop wat u wilt", dLink: "Link naar een andere site", dAbout: "Stelt u voor", dOther: "Een pagina van uw site", dOffers: "Toont uw aanbod", wProfile: "Mijn account", wProfileHint: "Naam, foto, e-mail, wachtwoord", wLang: "Taal", wOut: "Afmelden", wHidden: "niet in het menu",
     signout: "Afmelden",
     more: "Meer", menu: "Menu", account: "Mijn account", signin: "Inloggen", admin: "Beheer", manage: "Beheer", settings: "Instellingen van de site",
     footerEdit: "Voettekst", footerLayout: "Schikking", fl_columns: "In kolommen", fl_centered: "Gecentreerd", fl_minimal: "Minimaal", footerItems: "Elementen (in volgorde)", footerLegal: "De wettelijke vermeldingen en « Cookies beheren » blijven altijd onderaan: verplicht.", fe_brand: "Logo en slogan", fe_contact: "Contactgegevens en uren", fe_social: "Sociale netwerken", fe_links: "Links van de site", fe_newsletter: "Inschrijving nieuwsbrief", fe_note: "Korte vermelding",
@@ -749,6 +749,15 @@ function SitePageView({ page }: { page: SitePage }) {
     </>
   );
 }
+/** New page: « Que voulez-vous montrer ? », the models by what they are for, and a title to start from. */
+const NEW_PAGE: [string, string[]][] = [
+  ["nSell", ["catalog", "service", "shop", "pricing", "landing", "gifts", "launch"]],
+  ["nCome", ["event", "contact", "guide"]],
+  ["nTell", ["about", "team", "gallery", "videos", "news", "partners"]],
+  ["nTrust", ["reviews", "faq"]],
+  ["nFree", ["blank"]],
+];
+const TITLES: Record<string, string> = { shop: "Boutique", pricing: "Tarifs", gifts: "Cartes cadeaux", contact: "Contact", guide: "Quel soin est fait pour moi ?", about: "À propos", team: "Notre équipe", gallery: "Galerie", videos: "Vidéos", news: "Actualités", partners: "Partenaires", reviews: "Avis", faq: "Questions fréquentes" };
 /**
  * « Pages et menu » (edit mode, or a click on the menu): every page in the menu's order, renamed, hidden or moved;
  * outside links; the main button; new pages from ready-made models (recommended for the site's style).
@@ -767,7 +776,7 @@ function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () =>
   const [editing, setEditing] = useState<string | null>(null);
   const [models, setModels] = useState<{ id: string; name: string; desc: string; reco: boolean; needsCategory?: boolean }[]>([]);
   const [cats, setCats] = useState<{ key: string; label: string }[] | null>(null);
-  const [d, setD] = useState({ title: "", slug: "", description: "", menu: true, model: "blank", category: "", newCategory: "" });
+  const [d, setD] = useState({ title: "", slug: "", description: "", menu: true, model: "", category: "", newCategory: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -785,6 +794,23 @@ function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () =>
   }, [open]);
   const f = "w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-neutral-900 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100";
   const g = "grid size-9 shrink-0 place-items-center rounded-full border border-black/10 text-sm disabled:opacity-30 dark:border-white/15";
+  // Closing with something not saved asks first.
+  const state = JSON.stringify([list.map((n) => n.to), [...hidden].sort(), labels, links, primary]);
+  const before = useRef("");
+  useEffect(() => {
+    before.current = "";
+  }, [open]);
+  if (open && list.length && !before.current) before.current = state;
+  const changed = open && ((only !== "new" && Boolean(before.current) && state !== before.current) || (only !== "menu" && Boolean(d.model) && Boolean(d.title.trim()) && d.title !== (TITLES[d.model] ?? "")));
+  useUnsaved(changed);
+  const leave = async () => {
+    if (!changed || (await canLeave())) onClose();
+  };
+  const pick = (id: string) => {
+    // A title is proposed, unless one was already written.
+    const old = d.title && d.title !== (TITLES[d.model] ?? "") ? d.title : TITLES[id] ?? "";
+    setD({ ...d, model: id, title: old, slug: slugify(old) });
+  };
   const move = (i: number, dir: number) => {
     const l = [...list];
     if (i + dir < 0 || i + dir >= l.length) return;
@@ -817,7 +843,7 @@ function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () =>
       const m = await import("./blocks");
       await save(`page.${slug}.sections`, m.pagePlan(d.model, { title: d.title.trim(), category }), { translated: false });
       await save("pages.custom", [...pages, { slug, title: d.title.trim(), description: d.description.trim() || undefined, menu: d.menu, category: category || undefined }], { translated: false });
-      setD({ title: "", slug: "", description: "", menu: true, model: "blank", category: "", newCategory: "" });
+      setD({ title: "", slug: "", description: "", menu: true, model: "", category: "", newCategory: "" });
       onClose();
       navigate("/" + slug);
     } catch (e) {
@@ -827,9 +853,10 @@ function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () =>
   };
   const updatePage = (slug: string, patch: Partial<SitePage>) => save("pages.custom", pages.map((p) => (p.slug === slug ? { ...p, ...patch } : p)), { translated: false });
   const chosen = models.find((m) => m.id === d.model);
-  const sorted = [...models].sort((a, b) => Number(b.reco) - Number(a.reco));
+  const known = NEW_PAGE.flatMap(([, ids]) => ids);
+  const groups = NEW_PAGE.map(([key, ids]) => [key, [...ids.map((id) => models.find((m) => m.id === id)), ...(key === "nTell" ? models.filter((m) => !known.includes(m.id)) : [])].filter(Boolean) as typeof models] as const).filter(([, l]) => l.length);
   return (
-    <Sheet open={open} onClose={onClose} title={only === "new" ? tr("newPage") : only === "menu" ? tr("wOrder") : tr("pagesMenu")} wide>
+    <Sheet open={open} onClose={() => void leave()} title={only === "new" ? tr("newPage") : only === "menu" ? tr("wOrder") : tr("pagesMenu")} wide>
       <div className="space-y-6 pb-2">
         {only !== "new" && (
         <>
@@ -893,27 +920,38 @@ function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () =>
           <p className="text-xs opacity-60">{tr("mainButtonHint")}</p>
         </section>
         <div className="flex justify-end gap-2">
-          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{tr("cancel")}</button>
+          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => void leave()}>{tr("cancel")}</button>
           <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={() => void saveMenu()}>{tr("save")}</button>
         </div>
         </>
         )}
         {only !== "menu" && (
         <section className="space-y-3 rounded-2xl border-2 border-dashed border-[var(--brand)]/40 p-3">
-          <p className="text-sm font-semibold">{tr("newPage")}</p>
-          <input className={f} placeholder={tr("pageTitle")} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value, slug: d.slug && d.slug !== slugify(d.title) ? d.slug : slugify(e.target.value) })} />
-          <div className="space-y-1">
-            <p className="text-xs font-medium opacity-70">{tr("startFrom")}</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {sorted.map((m) => (
-                <button key={m.id} type="button" onClick={() => setD({ ...d, model: m.id })} className={cn("rounded-2xl border p-2.5 text-left text-xs transition", d.model === m.id ? "border-[var(--brand)] ring-2 ring-[var(--brand)]" : "border-black/10 dark:border-white/15")}>
-                  <span className="block text-sm font-semibold">{m.name}</span>
-                  <span className="block opacity-70">{m.desc}</span>
-                  {m.reco && <span className="mt-1 inline-block rounded-full bg-[var(--brand)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--brand)]">{tr("reco")}</span>}
-                </button>
+          {only !== "new" && <p className="text-sm font-semibold">{tr("newPage")}</p>}
+          {!chosen ? (
+            <div className="space-y-5">
+              <p className="text-xl font-semibold">{tr("nAsk")}</p>
+              {groups.map(([key, l]) => (
+                <div key={key} className="space-y-2">
+                  <p className="font-semibold">{tr(key)}</p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {l.map((m) => (
+                      <button key={m.id} type="button" onClick={() => pick(m.id)} className="rounded-2xl border border-black/10 p-3.5 text-left transition hover:border-[var(--brand)] dark:border-white/15">
+                        <span className="block text-base font-semibold">{m.name}</span>
+                        <span className="block text-sm opacity-70">{m.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
+          ) : (
+          <>
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--brand)]/8 p-3.5">
+            <span className="min-w-0"><span className="block font-semibold">{chosen.name}</span><span className="block text-sm opacity-70">{chosen.desc}</span></span>
+            <button type="button" className="min-h-10 shrink-0 rounded-full px-3 text-sm font-medium text-[var(--brand)] underline underline-offset-4" onClick={() => setD({ ...d, model: "" })}>{tr("nOther")}</button>
           </div>
+          <label className="block space-y-1.5"><span className="text-sm font-medium">{tr("nTitle")}</span><input className={f} placeholder={tr("pageTitle")} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value, slug: d.slug && d.slug !== slugify(d.title) ? d.slug : slugify(e.target.value) })} /></label>
           {chosen?.needsCategory && (
             cats === null ? <p className="text-sm text-amber-700">{tr("noCatalog")}</p> : (
               <div className="space-y-2 rounded-xl bg-black/5 p-2 dark:bg-white/5">
@@ -936,6 +974,8 @@ function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () =>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.menu} onChange={(e) => setD({ ...d, menu: e.target.checked })} /> {tr("inMenu")}</label>
           {err && <p className="text-sm text-red-600">{err}</p>}
           <button type="button" disabled={busy} className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void create()}>{tr("createPage")}</button>
+          </>
+          )}
         </section>
         )}
       </div>
