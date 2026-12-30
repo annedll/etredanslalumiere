@@ -1,9 +1,9 @@
 // Injected by Usin (bricks: sections added from the site in edit mode, each with its layouts, data, background and
 // dates). Do not edit. Used by <Sections> of ./content: « Sections de la page » → « + Ajouter une section ».
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { canLeave, useUnsaved } from "./ui";
-import { useContent, useData, imgProps, getConsent, ImagePicker, useContact as useContactInfo } from "./content";
+import { useContent, useData, imgProps, getConsent, ImagePicker, useContact as useContactInfo, StyledText, ButtonWords, buttonStyle, cleanFor, cornersVars, imageFrameRadius, isDarkColor, safeLink, seenOf, StyleEditor, TextSheet, type SeenStyle, type TextStyle } from "./content";
 import { Sheet } from "./mobile";
 import { languages } from "./i18n";
 import { env } from "./env";
@@ -34,12 +34,21 @@ export type Block = Texts & {
   until?: string;
   season?: "" | "snow" | "petals" | "stars" | "hearts";
   flip?: boolean;
-  bg?: "" | "soft" | "gradient" | "brand" | "accent" | "dark" | "dots" | "grain" | "image";
+  bg?: "" | "soft" | "gradient" | "brand" | "accent" | "dark" | "dots" | "grain" | "image" | "color";
   bgImage?: string;
   bgStrength?: number;
   sep?: "" | "wave" | "curve" | "tilt";
   space?: "s" | "m" | "l";
   align?: "left" | "center";
+  /** Background « color »: the one chosen by the manager. */
+  bgColor?: string;
+  /** Look of each text or button (title, text, label… ; « items.name »: the same for the whole list ; « all »: the section). */
+  st?: Record<string, TextStyle>;
+  /** Shape of the main photo; corners of the frames of the section. */
+  shape?: "circle" | "rounded" | "square" | "organic" | "arch";
+  corners?: "soft" | "square";
+  /** What the other kinds of section it has been were showing (found again when coming back). */
+  was?: Partial<Record<BlockType, Partial<Block>>>;
   /** Texts in the other languages of the site: { en: { title… } }. */
   i18n?: Record<string, Texts & { items?: BlockItem[] }>;
 };
@@ -54,7 +63,7 @@ export function isActive(w?: When | null, day = new Date().toLocaleDateString("e
 
 const W: Record<string, Record<string, string>> = {
   fr: {
-    add: "Ajouter une section", choose: "Que voulez-vous faire ?", g_tell: "Raconter, présenter", g_sell: "Montrer ce que je vends", g_trust: "Donner confiance", g_come: "Faire venir ou contacter", moreOpt: "Plus d'options", layout: "Mise en page", reco: "Recommandé pour votre site", all: "Toutes les mises en page", content: "Contenu",
+    tabText: "Textes et images", tabLook: "Présentation", tabType: "Autre type de section", typeHint: "Vos textes, votre photo et votre bouton suivent. Ce que le nouveau type n'affiche pas est gardé : vous le retrouvez en revenant en arrière.", current: "Actuel", shape: "Forme de la photo", sh_auto: "Comme prévu", sh_rounded: "Arrondie", sh_square: "Droite", sh_circle: "Ronde", sh_arch: "Arche", sh_organic: "Organique", corners: "Forme des cadres", co_auto: "Comme prévu", co_soft: "Peu arrondis", co_square: "Droits", allTexts: "Police et couleur de toute la section", styleOf: "Style", ownBg: "Votre couleur", pageOwn: "Les autres textes et les photos de cette section se changent en les touchant sur la page.", datesOpt: "Dates d'affichage", add: "Ajouter une section", choose: "Que voulez-vous faire ?", g_tell: "Raconter, présenter", g_sell: "Montrer ce que je vends", g_trust: "Donner confiance", g_come: "Faire venir ou contacter", moreOpt: "Plus d'options", layout: "Mise en page", reco: "Recommandé pour votre site", all: "Toutes les mises en page", content: "Contenu",
     look: "Apparence", show: "Affichage", always: "Toujours", between: "Seulement entre deux dates", from: "Du", to: "Au", kicker: "Petit titre au-dessus (facultatif)",
     title: "Titre", text: "Texte", image: "Image", pickImage: "Choisir une image", removeImage: "Retirer l'image", button: "Texte du bouton", link: "Lien du bouton",
     linkHint: "Une page du site (ex. /offrir) ou une adresse complète (https://…)", source: "Quoi montrer", sourceCat: "Une catégorie", sourcePick: "Des prestations choisies",
@@ -87,7 +96,7 @@ const W: Record<string, Record<string, string>> = {
     features: "Ce qui est compris (une ligne par point)", featured: "Mise en avant", readMore: "Lire", floatHint: "Le bouton apparaît en bas de l'écran sur cette page.", before: "Avant", after: "Après", restart: "Recommencer",
   },
   en: {
-    add: "Add a section", choose: "What do you want to do?", g_tell: "Tell, introduce", g_sell: "Show what I sell", g_trust: "Build trust", g_come: "Bring people or get in touch", moreOpt: "More options", layout: "Layout", reco: "Recommended for your site", all: "All layouts", content: "Content", look: "Look", show: "Display",
+    tabText: "Texts and images", tabLook: "Layout", tabType: "Another kind of section", typeHint: "Your texts, photo and button follow. What the new kind does not show is kept: you find it again by going back.", current: "Current", shape: "Shape of the photo", sh_auto: "As designed", sh_rounded: "Rounded", sh_square: "Straight", sh_circle: "Round", sh_arch: "Arch", sh_organic: "Organic", corners: "Shape of the frames", co_auto: "As designed", co_soft: "Slightly rounded", co_square: "Straight", allTexts: "Font and color of the whole section", styleOf: "Style", ownBg: "Your color", pageOwn: "The other texts and photos of this section are changed by touching them on the page.", datesOpt: "Display dates", add: "Add a section", choose: "What do you want to do?", g_tell: "Tell, introduce", g_sell: "Show what I sell", g_trust: "Build trust", g_come: "Bring people or get in touch", moreOpt: "More options", layout: "Layout", reco: "Recommended for your site", all: "All layouts", content: "Content", look: "Look", show: "Display",
     always: "Always", between: "Only between two dates", from: "From", to: "To", kicker: "Small heading above (optional)", title: "Title", text: "Text", image: "Image",
     pickImage: "Choose an image", removeImage: "Remove the image", button: "Button text", link: "Button link", linkHint: "A page of the site (e.g. /gift) or a full address (https://…)",
     source: "What to show", sourceCat: "A category", sourcePick: "Chosen services", sourceAll: "All", limit: "At most", bg: "Background", sep: "Top edge", space: "Spacing", align: "Alignment",
@@ -118,7 +127,7 @@ const W: Record<string, Record<string, string>> = {
     features: "What is included (one line per point)", featured: "Highlighted", readMore: "Read", floatHint: "The button shows at the bottom of the screen on this page.", before: "Before", after: "After", restart: "Start again",
   },
   nl: {
-    add: "Sectie toevoegen", choose: "Wat wilt u doen?", g_tell: "Vertellen, voorstellen", g_sell: "Tonen wat ik verkoop", g_trust: "Vertrouwen geven", g_come: "Mensen laten komen of contact", moreOpt: "Meer opties", layout: "Opmaak", reco: "Aanbevolen voor uw site", all: "Alle opmaken", content: "Inhoud", look: "Uitzicht", show: "Weergave",
+    tabText: "Teksten en afbeeldingen", tabLook: "Weergave", tabType: "Ander soort sectie", typeHint: "Uw teksten, foto en knop gaan mee. Wat het nieuwe soort niet toont, wordt bewaard: u vindt het terug als u teruggaat.", current: "Huidig", shape: "Vorm van de foto", sh_auto: "Zoals voorzien", sh_rounded: "Afgerond", sh_square: "Recht", sh_circle: "Rond", sh_arch: "Boog", sh_organic: "Organisch", corners: "Vorm van de kaders", co_auto: "Zoals voorzien", co_soft: "Licht afgerond", co_square: "Recht", allTexts: "Lettertype en kleur van de hele sectie", styleOf: "Stijl", ownBg: "Uw kleur", pageOwn: "De andere teksten en foto's van deze sectie wijzigt u door ze op de pagina aan te raken.", datesOpt: "Weergavedata", add: "Sectie toevoegen", choose: "Wat wilt u doen?", g_tell: "Vertellen, voorstellen", g_sell: "Tonen wat ik verkoop", g_trust: "Vertrouwen geven", g_come: "Mensen laten komen of contact", moreOpt: "Meer opties", layout: "Opmaak", reco: "Aanbevolen voor uw site", all: "Alle opmaken", content: "Inhoud", look: "Uitzicht", show: "Weergave",
     always: "Altijd", between: "Alleen tussen twee data", from: "Van", to: "Tot", kicker: "Kleine titel erboven (optioneel)", title: "Titel", text: "Tekst", image: "Afbeelding",
     pickImage: "Afbeelding kiezen", removeImage: "Afbeelding verwijderen", button: "Tekst van de knop", link: "Link van de knop", linkHint: "Een pagina van de site (bv. /offrir) of een volledig adres (https://…)",
     source: "Wat tonen", sourceCat: "Een categorie", sourcePick: "Gekozen diensten", sourceAll: "Alle", limit: "Hoogstens", bg: "Achtergrond", sep: "Bovenrand", space: "Ruimte", align: "Uitlijning",
@@ -396,30 +405,79 @@ export function SmartLink({ to, className, children, partner, style }: { to?: st
   return <Link to={to} className={className} style={style}>{children}</Link>;
 }
 const btnCls = (dark: boolean) => cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 font-medium shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", dark ? "bg-white text-neutral-900" : "bg-[var(--brand)] text-white");
-function Btn({ b, dark, className }: { b: Block; dark: boolean; className?: string }) {
-  if (!b.label || !b.to) return null;
-  return <SmartLink to={b.to} className={cx(btnCls(dark), className)} partner={b.type === "partner"}>{b.label} <span aria-hidden>→</span></SmartLink>;
+type Touch = { f: string; x?: BlockItem; kind: "text" | "button" | "image"; anchor: Element; seen: SeenStyle | null };
+/** The section being drawn; edit: set in edit mode on the page itself (each text, button and photo opens its own window). */
+const Here = createContext<{ b: Block; edit?: (t: Touch) => void } | null>(null);
+const touchable = "cursor-pointer rounded outline-dashed outline-2 outline-offset-4 outline-[var(--brand)]/50 hover:outline-[var(--brand)] [[data-dark]_&]:outline-white/60";
+function touch(edit: (t: Touch) => void, f: string, kind: Touch["kind"], x?: BlockItem) {
+  return (e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => {
+    e.preventDefault();
+    e.stopPropagation();
+    let seen: SeenStyle | null = null;
+    try {
+      seen = seenOf(e.currentTarget);
+    } catch {
+      // Shown without « currently ».
+    }
+    edit({ f, x, kind, anchor: e.currentTarget, seen });
+  };
+}
+/** A text of the section, with its own style. */
+function Tx({ f, children }: { f: "kicker" | "title" | "text" | "note"; children?: ReactNode }) {
+  const here = useContext(Here);
+  const out = <StyledText st={here?.b.st?.[f]}>{children}</StyledText>;
+  return here?.edit ? <span data-usin-text={f} className={touchable + " inline-block max-w-full"} onClick={touch(here.edit, f, "text")}>{out}</span> : out;
+}
+/** A text of a list of the section (step, question, name…): the style is the same for the whole list. */
+function Ti({ x, f, still, children }: { x?: BlockItem; f: keyof BlockItem; /** Part of a button that does something else. */ still?: boolean; children?: ReactNode }) {
+  const here = useContext(Here);
+  const out = <StyledText st={here?.b.st?.["items." + f]}>{children}</StyledText>;
+  return here?.edit && x && !still ? <span data-usin-text={"items." + f} className={touchable + " inline-block max-w-full"} onClick={touch(here.edit, f, "text", x)}>{out}</span> : out;
+}
+/** The main photo of the section, with the shape chosen for it. */
+function Pic({ className, sizes }: { className?: string; sizes?: string }) {
+  const here = useContext(Here);
+  const b = here?.b;
+  const inFrame = !/absolute inset-0|md:aspect-auto/.test(className ?? "");
+  const style: CSSProperties | undefined = !inFrame || !b?.shape ? undefined : b.shape === "arch" ? { borderRadius: "9999px 9999px 2rem 2rem" } : { borderRadius: imageFrameRadius(b.shape), ...(b.shape === "circle" ? { aspectRatio: "1" } : {}) };
+  const img = <Img src={b?.image} className={cx(className, here?.edit && "cursor-pointer")} sizes={sizes} style={style} touchKey={here?.edit ? "image" : undefined} onClick={here?.edit ? touch(here.edit, "image", "image") : undefined} />;
+  return img;
+}
+/** A button of the section: its words, its page, its shape and colors. */
+function Bt({ f, className, arrow }: { f: "label" | "label2"; className: string; arrow?: boolean }) {
+  const here = useContext(Here);
+  const b = here?.b;
+  const to = f === "label" ? b?.to : b?.to2;
+  if (!here || !b?.[f] || !to) return null;
+  const st = b.st?.[f];
+  const cls = cleanFor(className, st ?? {}) ?? "";
+  const words = <><ButtonWords st={st}>{b[f]}</ButtonWords>{arrow && <> <span aria-hidden>→</span></>}</>;
+  if (here.edit) return <span role="button" tabIndex={0} data-usin-text={f} className={cx(cls, touchable.replace("rounded ", ""))} style={buttonStyle(st)} onClick={touch(here.edit, f, "button")}>{words}</span>;
+  return <SmartLink to={to} className={cls} partner={b.type === "partner"} style={buttonStyle(st)}>{words}</SmartLink>;
+}
+function Btn({ dark, className }: { b: Block; dark: boolean; className?: string }) {
+  return <Bt f="label" arrow className={cx(btnCls(dark), className)} />;
 }
 function Head({ b, center }: { b: Block; center?: boolean }) {
   if (!b.kicker && !b.title && !b.text) return null;
   return (
     <div className={cx("mb-8 max-w-3xl space-y-3", center && "mx-auto text-center")}>
-      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
-      {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-      {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-80">{b.text}</p>}
+      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
+      {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+      {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-80"><Tx f="text">{b.text}</Tx></p>}
     </div>
   );
 }
-function Img({ src, className, alt = "", sizes }: { src?: string | null; className?: string; alt?: string; sizes?: string }) {
-  if (!src) return <div className={cx("bg-[color-mix(in_srgb,var(--brand)_18%,transparent)]", className)} />;
-  return <img {...imgProps(src, sizes)} alt={alt} loading="lazy" decoding="async" className={cx("object-cover", className)} />;
+function Img({ src, className, alt = "", sizes, style, onClick, touchKey }: { src?: string | null; className?: string; alt?: string; sizes?: string; style?: CSSProperties; touchKey?: string; onClick?: (e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => void }) {
+  if (!src) return <div className={cx("bg-[color-mix(in_srgb,var(--brand)_18%,transparent)]", className)} style={style} onClick={onClick} data-usin-text={touchKey} />;
+  return <img {...imgProps(src, sizes)} style={style} onClick={onClick} data-usin-text={touchKey} alt={alt} loading="lazy" decoding="async" className={cx("object-cover", className)} />;
 }
 /** Small line icons (no emoji): phone, mail, pin, clock, quote. */
 const ICONS = { phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2", mail: "M4 6h16v12H4zM4 7l8 6 8-6", pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", quote: "M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" } as const;
 function Ico({ n, className = "size-5" }: { n: keyof typeof ICONS; className?: string }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]} /></svg>;
 }
-const card = (dark: boolean) => (dark ? "bg-white/10 ring-1 ring-white/15" : "bg-white shadow-sm ring-1 ring-black/5 dark:bg-neutral-900 dark:ring-white/10");
+const card = (dark: boolean) => (dark ? "bg-white/10 ring-1 ring-white/15" : "bg-white shadow-sm ring-1 ring-black/5 dark:bg-neutral-900 dark:text-neutral-100 dark:ring-white/10");
 const fromPrice = (s: BookingService) => (s.prices.length ? Math.min(...s.prices.map((p) => p.amount_cents)) : null);
 
 /** Texts of a block in the visitor's language (the main language is the block itself). */
@@ -427,7 +485,7 @@ function localized(b: Block, lang: string): Block {
   const t = lang !== languages[0] ? b.i18n?.[lang] : undefined;
   if (!t) return b;
   const pick = (k: keyof Texts) => (t[k] ? t[k] : b[k]);
-  return { ...b, kicker: pick("kicker"), title: pick("title"), text: pick("text"), label: pick("label"), items: t.items?.length ? t.items : b.items };
+  return { ...b, kicker: pick("kicker"), title: pick("title"), text: pick("text"), label: pick("label"), label2: pick("label2"), note: pick("note"), items: t.items?.length ? t.items : b.items };
 }
 
 // ------------------------------------------------------------------ section frame (background, edge, spacing)
@@ -437,8 +495,9 @@ const SEP: Record<string, string> = {
   curve: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40Q600-40 1200 40z'/%3E%3C/svg%3E\") top/100% 40px no-repeat, linear-gradient(#000,#000) 0 39px/100% calc(100% - 39px) no-repeat",
   tilt: "linear-gradient(to bottom right, transparent 49.5%, #000 50%) top/100% 40px no-repeat, linear-gradient(#000,#000) 0 39px/100% calc(100% - 39px) no-repeat",
 };
+const darkBg = (b: Block) => b.bg === "brand" || b.bg === "dark" || b.bg === "image" || (b.bg === "color" && isDarkColor(b.bgColor));
 function Frame({ b, children, full }: { b: Block; children: ReactNode; full?: boolean }) {
-  const dark = b.bg === "brand" || b.bg === "dark" || b.bg === "image";
+  const dark = darkBg(b);
   const bgStyle: CSSProperties =
     b.bg === "soft" ? { background: "color-mix(in srgb, var(--brand) 7%, transparent)" }
     : b.bg === "gradient" ? { background: "linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, transparent), color-mix(in srgb, var(--brand-accent, var(--brand)) 18%, transparent))" }
@@ -447,14 +506,18 @@ function Frame({ b, children, full }: { b: Block; children: ReactNode; full?: bo
     : b.bg === "dark" ? { background: "#141414" }
     : b.bg === "dots" ? { backgroundImage: "radial-gradient(color-mix(in srgb, var(--brand) 22%, transparent) 1.2px, transparent 1.2px)", backgroundSize: "18px 18px" }
     : b.bg === "grain" ? { background: "color-mix(in srgb, var(--brand) 6%, transparent)", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E\")" }
-    : b.bg === "image" ? { background: "#111" } : {};
+    : b.bg === "image" ? { background: "#111" }
+    : b.bg === "color" ? { background: b.bgColor } : {};
+  // The whole section: font and color of its texts, corners of its frames.
+  const all = b.st?.all ? buttonStyle({ font: b.st.all.font, color: b.st.all.color }) : undefined;
+  const own = { ...all, ...(all?.fontFamily ? { "--font-title": all.fontFamily } : {}), ...cornersVars(b.corners) } as CSSProperties;
   const mask = b.sep && b.bg ? SEP[b.sep] : undefined;
   const pad = b.space === "s" ? "py-8 sm:py-10" : b.space === "l" ? "py-20 sm:py-32" : "py-14 sm:py-20";
   return (
     <section
       data-dark={dark || undefined}
-      className={cx("relative isolate overflow-hidden", pad, mask && "pt-20 sm:pt-24", dark ? "text-white" : b.bg === "accent" ? "text-neutral-900" : "text-neutral-900 dark:text-neutral-100")}
-      style={{ ...bgStyle, ...(mask ? { WebkitMask: mask, mask } : {}) }}
+      className={cx("relative isolate overflow-hidden", pad, mask && "pt-20 sm:pt-24", dark ? "text-white" : b.bg === "accent" || b.bg === "color" ? "text-neutral-900" : "text-neutral-900 dark:text-neutral-100")}
+      style={{ ...bgStyle, ...own, ...(mask ? { WebkitMask: mask, mask } : {}) }}
     >
       {b.bg === "image" && b.bgImage && (
         <>
@@ -472,9 +535,9 @@ function Frame({ b, children, full }: { b: Block; children: ReactNode; full?: bo
 function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
   const words = (
     <div className={cx("space-y-4", b.align === "center" && "text-center")}>
-      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
-      {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-      {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85">{b.text}</p>}
+      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
+      {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+      {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
       <Btn b={b} dark={dark} className="mt-2" />
     </div>
   );
@@ -484,21 +547,21 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
         <div className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-14">
           <div className="relative mx-auto w-full max-w-xs">
             <div className="absolute -inset-5 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--brand)_28%,transparent),transparent_70%)] blur-xl" aria-hidden="true" />
-            {b.image ? <Img src={b.image} className="relative aspect-square w-full rounded-full ring-8 ring-white/70 [[data-dark]_&]:ring-white/15" sizes="320px" /> : <div className="relative aspect-square w-full rounded-full bg-[var(--brand)]/15" />}
+            {b.image ? <Pic className="relative aspect-square w-full rounded-full ring-8 ring-white/70 [[data-dark]_&]:ring-white/15" sizes="320px" /> : <div className="relative aspect-square w-full rounded-full bg-[var(--brand)]/15" />}
           </div>
           <div className="space-y-5">
-            {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
-            {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85">{b.text}</p>}
-            {b.note && <p className="pt-2 text-4xl text-[var(--brand)] [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, cursive)" }}>{b.note}</p>}
+            {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
+            {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
+            {b.note && <p className="pt-2 text-4xl text-[var(--brand)] [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, cursive)" }}><Tx f="note">{b.note}</Tx></p>}
             <Btn b={b} dark={dark} className="mt-2" />
           </div>
         </div>
       );
     case "tall":
       return (
-        <div className="grid overflow-hidden rounded-[2rem] md:min-h-[38rem] md:grid-cols-2">
-          {b.image ? <Img src={b.image} className="aspect-[4/5] h-full w-full md:aspect-auto" sizes="(min-width: 768px) 50vw, 100vw" /> : <div className="min-h-64 bg-[var(--brand)]/15" />}
+        <div className="grid overflow-hidden rounded-[var(--radius-frame,2rem)] md:min-h-[38rem] md:grid-cols-2">
+          {b.image ? <Pic className="aspect-[4/5] h-full w-full md:aspect-auto" sizes="(min-width: 768px) 50vw, 100vw" /> : <div className="min-h-64 bg-[var(--brand)]/15" />}
           <div className={cx("flex flex-col justify-center p-6 sm:p-12", card(dark))}>{words}</div>
         </div>
       );
@@ -506,18 +569,18 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
       return (
         <div className="mx-auto max-w-3xl space-y-10 text-center">
           <div className="space-y-5">
-            {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
-            {b.title && <h2 className="text-4xl font-light leading-tight tracking-tight sm:text-6xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-80">{b.text}</p>}
+            {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
+            {b.title && <h2 className="text-4xl font-light leading-tight tracking-tight sm:text-6xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-80"><Tx f="text">{b.text}</Tx></p>}
             <Btn b={b} dark={dark} />
           </div>
-          {b.image && <Img src={b.image} className="aspect-[16/9] w-full rounded-3xl" sizes="(min-width: 1024px) 768px, 100vw" />}
+          {b.image && <Pic className="aspect-[16/9] w-full rounded-3xl" sizes="(min-width: 1024px) 768px, 100vw" />}
         </div>
       );
     case "overlay":
       return (
-        <div className="relative min-h-[28rem] overflow-hidden rounded-[2rem] sm:min-h-[34rem]">
-          <Img src={b.image} className="absolute inset-0 h-full w-full" sizes="100vw" />
+        <div className="relative min-h-[28rem] overflow-hidden rounded-[var(--radius-frame,2rem)] sm:min-h-[34rem]">
+          <Pic className="absolute inset-0 h-full w-full" sizes="100vw" />
           <div className="absolute inset-x-3 bottom-3 max-w-xl rounded-3xl bg-white/75 p-6 text-neutral-900 shadow-xl backdrop-blur-md sm:inset-x-auto sm:bottom-8 sm:left-8 sm:p-8 dark:bg-neutral-900/75 dark:text-neutral-100">{words}</div>
         </div>
       );
@@ -525,12 +588,12 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
       return (
         <div className="grid gap-8 md:grid-cols-12">
           <div className="md:col-span-5">
-            {b.kicker && <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
-            {b.title && <h2 className="text-4xl font-semibold leading-[1.05] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-            {b.image && <Img src={b.image} className="mt-6 aspect-[4/5] w-full rounded-2xl" sizes="(min-width: 768px) 40vw, 100vw" />}
+            {b.kicker && <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
+            {b.title && <h2 className="text-4xl font-semibold leading-[1.05] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+            {b.image && <Pic className="mt-6 aspect-[4/5] w-full rounded-2xl" sizes="(min-width: 768px) 40vw, 100vw" />}
           </div>
           <div className="space-y-6 md:col-span-7 md:pt-12">
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85 first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:font-semibold first-letter:leading-none first-letter:text-[var(--brand)] md:columns-2 md:gap-8">{b.text}</p>}
+            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85 first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:font-semibold first-letter:leading-none first-letter:text-[var(--brand)] md:columns-2 md:gap-8"><Tx f="text">{b.text}</Tx></p>}
             <Btn b={b} dark={dark} />
           </div>
         </div>
@@ -538,10 +601,10 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
     case "organic":
       return (
         <div className={cx("grid items-center gap-10 md:grid-cols-2", b.flip && "md:[&>*:first-child]:order-2")}>
-          <Img src={b.image} className="mx-auto aspect-[4/5] w-full max-w-md rounded-t-full rounded-b-[2rem] shadow-xl" sizes="(min-width: 768px) 45vw, 100vw" />
+          <Pic className="mx-auto aspect-[4/5] w-full max-w-md rounded-t-full rounded-b-[2rem] shadow-xl" sizes="(min-width: 768px) 45vw, 100vw" />
           <div className="space-y-5">
-            {b.title && <p className="text-4xl leading-snug text-[var(--brand)] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>« {b.title} »</p>}
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85">{b.text}</p>}
+            {b.title && <p className="text-4xl leading-snug text-[var(--brand)] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>« <Tx f="title">{b.title}</Tx> »</p>}
+            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
             <Btn b={b} dark={dark} />
           </div>
         </div>
@@ -549,7 +612,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
     case "sticky":
       return (
         <div className={cx("grid gap-8 md:grid-cols-2 md:gap-14", b.flip && "md:[&>*:first-child]:order-2")}>
-          <div className="md:sticky md:top-28 md:self-start"><Img src={b.image} className="aspect-[4/5] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" /></div>
+          <div className="md:sticky md:top-28 md:self-start"><Pic className="aspect-[4/5] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" /></div>
           <div className="space-y-5 md:py-16">{words}</div>
         </div>
       );
@@ -557,15 +620,15 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
       return (
         <figure className="mx-auto max-w-4xl text-center">
           <span aria-hidden className="block text-7xl leading-none text-[var(--brand)] opacity-60">“</span>
-          <blockquote className="text-3xl leading-snug sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</blockquote>
-          {b.text && <figcaption className="mt-6 text-lg opacity-70">— {b.text}</figcaption>}
+          <blockquote className="text-3xl leading-snug sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></blockquote>
+          {b.text && <figcaption className="mt-6 text-lg opacity-70">— <Tx f="text">{b.text}</Tx></figcaption>}
           <Btn b={b} dark={dark} className="mt-8" />
         </figure>
       );
     default:
       return (
         <div className={cx("grid items-center gap-8 md:grid-cols-2 md:gap-14", b.flip && "md:[&>*:first-child]:order-2")}>
-          <Img src={b.image} className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />
+          <Pic className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />
           {words}
         </div>
       );
@@ -839,7 +902,7 @@ function ReviewsBlock({ b, dark }: { b: Block; dark: boolean }) {
     return (
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
         <div className={cx("space-y-2 rounded-3xl p-6 text-center lg:sticky lg:top-24", card(dark))}>
-          {b.title && <p className="font-semibold">{b.title}</p>}
+          {b.title && <p className="font-semibold"><Tx f="title">{b.title}</Tx></p>}
           {avg > 0 && <p className="text-6xl font-bold tabular-nums" style={{ fontFamily: "var(--font-title, inherit)" }}>{avg.toFixed(1).replace(".", ",")}</p>}
           {avg > 0 && <p className="text-xl text-amber-500" aria-label={`${avg.toFixed(1)}/5`}>{"★".repeat(Math.round(avg))}<span className="opacity-30">{"★".repeat(5 - Math.round(avg))}</span></p>}
           <p className="text-sm opacity-70">{t("reviewsN", String(list.length))}</p>
@@ -1057,7 +1120,7 @@ function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div>
         {head}
         <div className="grid gap-6 lg:grid-cols-5">
-          <SmartLink to={serviceUrl(first.sv, cats)} className={cx("group relative overflow-hidden rounded-[2rem] lg:col-span-3", card(dark))}>
+          <SmartLink to={serviceUrl(first.sv, cats)} className={cx("group relative overflow-hidden rounded-[var(--radius-frame,2rem)] lg:col-span-3", card(dark))}>
             <Img src={first.sv.image_url} className="aspect-[16/10] w-full transition duration-700 group-hover:scale-105" sizes="(min-width: 1024px) 60vw, 100vw" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 space-y-1 p-6 text-white sm:p-8">
@@ -1171,9 +1234,9 @@ function Season({ kind }: { kind: string }) {
 function PromoBlock({ b, dark }: { b: Block; dark: boolean }) {
   const words = (
     <div className="space-y-4">
-      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-75">{b.kicker}</p>}
-      {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-      {b.text && <p className="whitespace-pre-line text-lg opacity-85">{b.text}</p>}
+      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-75"><Tx f="kicker">{b.kicker}</Tx></p>}
+      {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+      {b.text && <p className="whitespace-pre-line text-lg opacity-85"><Tx f="text">{b.text}</Tx></p>}
       {b.until && <Countdown until={b.until} />}
       <Btn b={b} dark={dark} className="mt-2" />
     </div>
@@ -1181,19 +1244,19 @@ function PromoBlock({ b, dark }: { b: Block; dark: boolean }) {
   if (b.layout === "strip")
     return (
       <div className={cx("flex flex-col items-start justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8", dark ? "bg-white/10" : "bg-[var(--brand)]/10")}>
-        <div><p className="text-xl font-semibold">{b.title}</p>{b.text && <p className="opacity-75">{b.text}</p>}</div>
+        <div><p className="text-xl font-semibold"><Tx f="title">{b.title}</Tx></p>{b.text && <p className="opacity-75"><Tx f="text">{b.text}</Tx></p>}</div>
         <div className="flex flex-wrap items-center gap-4">{b.until && <Countdown until={b.until} />}<Btn b={b} dark={dark} /></div>
       </div>
     );
   if (b.layout === "split")
     return (
       <div className={cx("grid items-center gap-8 md:grid-cols-2", b.flip && "md:[&>*:first-child]:order-2")}>
-        <Img src={b.image} className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />{words}
+        <Pic className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />{words}
       </div>
     );
   if (b.layout === "season")
     return (
-      <div className="relative overflow-hidden rounded-[2rem] bg-[var(--brand)] px-6 py-14 text-center text-white sm:px-12 sm:py-20">
+      <div className="relative overflow-hidden rounded-[var(--radius-frame,2rem)] bg-[var(--brand)] px-6 py-14 text-center text-white sm:px-12 sm:py-20">
         <div className="absolute inset-0 -z-[2] bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,.25),transparent_55%)]" />
         <Season kind={b.season || "stars"} />
         <div className="mx-auto max-w-2xl [&_.flex]:justify-center" data-dark>{words}</div>
@@ -1206,7 +1269,7 @@ function PromoBlock({ b, dark }: { b: Block; dark: boolean }) {
         <div className="relative aspect-[1.586] w-full rounded-3xl p-6 text-white shadow-2xl transition-transform duration-700 [transform:rotateY(-14deg)_rotateX(8deg)] group-hover:[transform:rotateY(0)_rotateX(0)] motion-reduce:transform-none" style={{ background: "radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--brand) 65%, white), var(--brand) 55%, color-mix(in srgb, var(--brand) 70%, black))" }}>
           <div className="absolute -right-8 -top-8 size-40 rounded-full bg-white/20 blur-2xl" />
           <p className="text-sm font-semibold uppercase tracking-widest opacity-90">{b.kicker || "Carte cadeau"}</p>
-          {b.image && <Img src={b.image} className="absolute bottom-6 right-6 size-16 rounded-full ring-2 ring-white/60" />}
+          {b.image && <Pic className="absolute bottom-6 right-6 size-16 rounded-full ring-2 ring-white/60" />}
           <p className="absolute bottom-6 left-6 text-4xl font-bold" style={{ fontFamily: "var(--font-title, inherit)" }}>♡</p>
         </div>
       </div>
@@ -1218,25 +1281,25 @@ function CtaBlock({ b, dark }: { b: Block; dark: boolean }) {
   if (b.layout === "giant")
     return (
       <SmartLink to={b.to} className="group block">
-        {b.kicker && <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
+        {b.kicker && <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
         <p className="text-[clamp(2.6rem,9vw,7.5rem)] font-semibold leading-[0.95] tracking-tight" style={{ fontFamily: "var(--font-title, inherit)" }}>
-          {b.title} <span aria-hidden className="inline-block text-[var(--brand)] transition-transform group-hover:translate-x-3 [[data-dark]_&]:text-white">→</span>
+          <Tx f="title">{b.title}</Tx> <span aria-hidden className="inline-block text-[var(--brand)] transition-transform group-hover:translate-x-3 [[data-dark]_&]:text-white">→</span>
         </p>
-        {b.text && <p className="mt-4 max-w-2xl text-lg opacity-75">{b.text}</p>}
+        {b.text && <p className="mt-4 max-w-2xl text-lg opacity-75"><Tx f="text">{b.text}</Tx></p>}
       </SmartLink>
     );
   if (b.layout === "split")
     return (
-      <div className={cx("flex flex-col items-start justify-between gap-6 rounded-[2rem] p-8 sm:flex-row sm:items-center sm:p-10", b.bg ? "" : "bg-[var(--brand)] text-white")}>
-        <div className="space-y-2"><p className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</p>{b.text && <p className="opacity-85">{b.text}</p>}</div>
+      <div className={cx("flex flex-col items-start justify-between gap-6 rounded-[var(--radius-frame,2rem)] p-8 sm:flex-row sm:items-center sm:p-10", b.bg ? "" : "bg-[var(--brand)] text-white")}>
+        <div className="space-y-2"><p className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></p>{b.text && <p className="opacity-85"><Tx f="text">{b.text}</Tx></p>}</div>
         <Btn b={b} dark={dark || !b.bg} />
       </div>
     );
   return (
     <div className="mx-auto max-w-3xl space-y-6 text-center">
-      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70">{b.kicker}</p>}
-      <p className="text-4xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</p>
-      {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+      {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
+      <p className="text-4xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></p>
+      {b.text && <p className="text-lg opacity-80"><Tx f="text">{b.text}</Tx></p>}
       <Btn b={b} dark={dark} />
     </div>
   );
@@ -1252,11 +1315,11 @@ function FaqBlock({ b, dark }: { b: Block; dark: boolean }) {
         <Head b={b} />
         <div className="grid gap-6 md:grid-cols-5">
           <div className="space-y-2 md:col-span-2">
-            {items.map((x, i) => <button key={i} type="button" onClick={() => setOpen(i)} className={cx("block w-full rounded-2xl px-4 py-3 text-left font-medium transition", i === open ? (dark ? "bg-white text-neutral-900" : "bg-[var(--brand)] text-white") : "hover:bg-black/5 dark:hover:bg-white/10")}>{x.q}</button>)}
+            {items.map((x, i) => <button key={i} type="button" onClick={() => setOpen(i)} className={cx("block w-full rounded-2xl px-4 py-3 text-left font-medium transition", i === open ? (dark ? "bg-white text-neutral-900" : "bg-[var(--brand)] text-white") : "hover:bg-black/5 dark:hover:bg-white/10")}><Ti x={x} f="q" still>{x.q}</Ti></button>)}
           </div>
           <div className={cx("rounded-3xl p-6 md:col-span-3 md:p-8", card(dark))}>
-            <p className="mb-3 text-xl font-semibold">{items[open]?.q}</p>
-            <p className="whitespace-pre-line leading-relaxed opacity-85">{items[open]?.a}</p>
+            <p className="mb-3 text-xl font-semibold"><Ti x={items[open]} f="q">{items[open]?.q}</Ti></p>
+            <p className="whitespace-pre-line leading-relaxed opacity-85"><Ti x={items[open]} f="a">{items[open]?.a}</Ti></p>
           </div>
         </div>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) }) }} />
@@ -1268,8 +1331,8 @@ function FaqBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="space-y-3">
         {items.map((x, i) => (
           <details key={i} className={cx("group rounded-2xl p-5", card(dark))} open={i === 0}>
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">{x.q}<span aria-hidden className="text-xl transition group-open:rotate-45">+</span></summary>
-            <p className="mt-3 whitespace-pre-line leading-relaxed opacity-85">{x.a}</p>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold"><Ti x={x} f="q">{x.q}</Ti><span aria-hidden className="text-xl transition group-open:rotate-45">+</span></summary>
+            <p className="mt-3 whitespace-pre-line leading-relaxed opacity-85"><Ti x={x} f="a">{x.a}</Ti></p>
           </details>
         ))}
       </div>
@@ -1412,7 +1475,7 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
   const t = useW();
   const items = (b.items ?? []).filter((x) => x.name || x.logo);
   if (!items.length) return null;
-  const logo = (x: BlockItem, c = "h-12") => (x.logo ? <img src={x.logo} alt={x.name ?? ""} loading="lazy" className={cx("w-auto object-contain", c)} /> : <span className="text-lg font-semibold">{x.name}</span>);
+  const logo = (x: BlockItem, c = "h-12") => (x.logo ? <img src={x.logo} alt={x.name ?? ""} loading="lazy" className={cx("w-auto object-contain", c)} /> : <span className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></span>);
   const go = (x: BlockItem) => (x.url && x.url !== "https://" ? <SmartLink to={x.url} partner className="inline-flex min-h-11 items-center gap-2 font-medium text-[var(--brand)] underline-offset-4 hover:underline [[data-dark]_&]:text-white">{t("discover")} ↗</SmartLink> : null);
   if (b.layout === "logos") {
     const row = items.length > 4 ? [...items, ...items] : items;
@@ -1433,7 +1496,7 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div>
         <Head b={b} center />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((x, i) => <div key={i} className={cx("flex flex-col gap-3 rounded-3xl p-6", card(dark))}>{logo(x)}{x.logo && x.name && <p className="font-semibold">{x.name}</p>}{x.text && <p className="text-sm opacity-75">{x.text}</p>}<div className="mt-auto">{go(x)}</div></div>)}
+          {items.map((x, i) => <div key={i} className={cx("flex flex-col gap-3 rounded-3xl p-6", card(dark))}>{logo(x)}{x.logo && x.name && <p className="font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>}{x.text && <p className="text-sm opacity-75"><Ti x={x} f="text">{x.text}</Ti></p>}<div className="mt-auto">{go(x)}</div></div>)}
         </div>
       </div>
     );
@@ -1442,18 +1505,18 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
     return (
       <div className={cx("flex flex-col items-start gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8", card(dark))}>
         {logo(x, "h-14")}
-        <div className="min-w-0 flex-1">{b.title && <p className="text-sm font-semibold uppercase tracking-widest opacity-60">{b.title}</p>}{x.logo && <p className="text-lg font-semibold">{x.name}</p>}{x.text && <p className="opacity-80">{x.text}</p>}</div>
+        <div className="min-w-0 flex-1">{b.title && <p className="text-sm font-semibold uppercase tracking-widest opacity-60"><Tx f="title">{b.title}</Tx></p>}{x.logo && <p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>}{x.text && <p className="opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</div>
         {go(x)}
       </div>
     );
   return (
     <div className={cx("grid items-center gap-8 md:grid-cols-2", b.flip && "md:[&>*:first-child]:order-2")}>
-      <Img src={b.image} className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />
+      <Pic className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />
       <div className="space-y-4">
-        {b.title && <p className="text-sm font-semibold uppercase tracking-widest opacity-60">{b.title}</p>}
+        {b.title && <p className="text-sm font-semibold uppercase tracking-widest opacity-60"><Tx f="title">{b.title}</Tx></p>}
         {logo(x, "h-14")}
-        {x.logo && x.name && <p className="text-2xl font-semibold">{x.name}</p>}
-        {x.text && <p className="whitespace-pre-line text-lg opacity-85">{x.text}</p>}
+        {x.logo && x.name && <p className="text-2xl font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>}
+        {x.text && <p className="whitespace-pre-line text-lg opacity-85"><Ti x={x} f="text">{x.text}</Ti></p>}
         {go(x)}
       </div>
     </div>
@@ -1465,22 +1528,22 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
 function HeroBlock({ b, dark }: { b: Block; dark: boolean }) {
   const btns = (light = dark) => (
     <div className={cx("flex flex-wrap gap-3", b.align === "center" && "justify-center")}>
-      {b.label && b.to && <SmartLink to={b.to} className={btnCls(light)}>{b.label} <span aria-hidden>→</span></SmartLink>}
-      {b.label2 && b.to2 && <SmartLink to={b.to2} className={cx("inline-flex min-h-11 items-center rounded-full border px-6 font-medium transition hover:-translate-y-0.5", light ? "border-white/60 text-white" : "border-current/20")}>{b.label2}</SmartLink>}
+      <Bt f="label" arrow className={btnCls(light)} />
+      <Bt f="label2" className={cx("inline-flex min-h-11 items-center rounded-full border px-6 font-medium transition hover:-translate-y-0.5", light ? "border-white/60 text-white" : "border-current/20")} />
     </div>
   );
   const words = (big = "text-4xl sm:text-6xl", light = dark) => (
     <div className={cx("space-y-5", b.align === "center" && "text-center")}>
-      {b.kicker && <p className="inline-block rounded-full bg-[var(--brand)]/10 px-4 py-1.5 text-sm font-medium text-[var(--brand)] [[data-dark]_&]:bg-white/15 [[data-dark]_&]:text-white">{b.kicker}</p>}
-      <h1 className={cx(big, "font-semibold leading-[1.05]")} style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h1>
-      {b.text && <p className="max-w-2xl whitespace-pre-line text-lg leading-relaxed opacity-85 sm:text-xl [.text-center_&]:mx-auto">{b.text}</p>}
+      {b.kicker && <p className="inline-block rounded-full bg-[var(--brand)]/10 px-4 py-1.5 text-sm font-medium text-[var(--brand)] [[data-dark]_&]:bg-white/15 [[data-dark]_&]:text-white"><Tx f="kicker">{b.kicker}</Tx></p>}
+      <h1 className={cx(big, "font-semibold leading-[1.05]")} style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h1>
+      {b.text && <p className="max-w-2xl whitespace-pre-line text-lg leading-relaxed opacity-85 sm:text-xl [.text-center_&]:mx-auto"><Tx f="text">{b.text}</Tx></p>}
       {btns(light)}
     </div>
   );
   if (b.layout === "full")
     return (
-      <div className="relative -my-14 flex min-h-[80vh] items-end overflow-hidden rounded-[2rem] sm:-my-20">
-        <Img src={b.image} className="absolute inset-0 h-full w-full" sizes="100vw" />
+      <div className="relative -my-14 flex min-h-[80vh] items-end overflow-hidden rounded-[var(--radius-frame,2rem)] sm:-my-20">
+        <Pic className="absolute inset-0 h-full w-full" sizes="100vw" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
         <div className="relative w-full p-6 text-white sm:p-12" data-dark>{words("text-4xl sm:text-7xl", true)}</div>
       </div>
@@ -1492,14 +1555,14 @@ function HeroBlock({ b, dark }: { b: Block; dark: boolean }) {
         {words("text-5xl sm:text-6xl lg:text-7xl")}
         <div className="relative mx-auto w-full max-w-md">
           <div aria-hidden className="absolute -inset-6 rounded-full bg-gradient-to-tr from-[var(--brand)]/30 via-white/40 to-[var(--brand-accent,var(--brand))]/60 blur-2xl dark:opacity-40" />
-          <Img src={b.image} className={cx("relative aspect-square w-full shadow-2xl", b.layout === "round" ? "rounded-full ring-8 ring-white/70" : "aspect-[4/5] rounded-t-full rounded-b-[2rem]")} sizes="(min-width: 1024px) 40vw, 90vw" />
+          <Pic className={cx("relative aspect-square w-full shadow-2xl", b.layout === "round" ? "rounded-full ring-8 ring-white/70" : "aspect-[4/5] rounded-t-full rounded-b-[2rem]")} sizes="(min-width: 1024px) 40vw, 90vw" />
         </div>
       </div>
     );
   return (
     <div className={cx("grid items-center gap-10 lg:grid-cols-2", b.flip && "lg:[&>*:first-child]:order-2")}>
       {words("text-4xl sm:text-6xl")}
-      <Img src={b.image} className="aspect-[4/3] w-full rounded-[2rem] shadow-xl" sizes="(min-width: 1024px) 50vw, 100vw" />
+      <Pic className="aspect-[4/3] w-full rounded-[var(--radius-frame,2rem)] shadow-xl" sizes="(min-width: 1024px) 50vw, 100vw" />
     </div>
   );
 }
@@ -1531,7 +1594,7 @@ function GalleryBlock({ b }: { b: Block; dark: boolean }) {
       <div>
         {head}
         <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
-          {pics.map((x, i) => <figure key={i} className="w-[80%] shrink-0 snap-center sm:w-[28rem]"><Img src={x.logo} className="aspect-[4/3] w-full rounded-3xl" sizes="28rem" />{x.caption && <figcaption className="mt-2 text-sm opacity-75">{x.caption}</figcaption>}</figure>)}
+          {pics.map((x, i) => <figure key={i} className="w-[80%] shrink-0 snap-center sm:w-[28rem]"><Img src={x.logo} className="aspect-[4/3] w-full rounded-3xl" sizes="28rem" />{x.caption && <figcaption className="mt-2 text-sm opacity-75"><Ti x={x} f="caption">{x.caption}</Ti></figcaption>}</figure>)}
         </div>
       </div>
     );
@@ -1539,13 +1602,13 @@ function GalleryBlock({ b }: { b: Block; dark: boolean }) {
     return (
       <div>
         {head}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{pics.map((x, i) => <figure key={i}><Img src={x.logo} className="aspect-square w-full rounded-2xl" sizes="(min-width: 768px) 33vw, 50vw" />{x.caption && <figcaption className="mt-1.5 text-sm opacity-75">{x.caption}</figcaption>}</figure>)}</div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{pics.map((x, i) => <figure key={i}><Img src={x.logo} className="aspect-square w-full rounded-2xl" sizes="(min-width: 768px) 33vw, 50vw" />{x.caption && <figcaption className="mt-1.5 text-sm opacity-75"><Ti x={x} f="caption">{x.caption}</Ti></figcaption>}</figure>)}</div>
       </div>
     );
   return (
     <div>
       {head}
-      <div className="columns-2 gap-3 md:columns-3">{pics.map((x, i) => <figure key={i} className="mb-3 break-inside-avoid"><img {...imgProps(x.logo!, "(min-width: 768px) 33vw, 50vw")} alt={x.caption ?? ""} loading="lazy" className="w-full rounded-2xl" />{x.caption && <figcaption className="mt-1.5 text-sm opacity-75">{x.caption}</figcaption>}</figure>)}</div>
+      <div className="columns-2 gap-3 md:columns-3">{pics.map((x, i) => <figure key={i} className="mb-3 break-inside-avoid"><img {...imgProps(x.logo!, "(min-width: 768px) 33vw, 50vw")} alt={x.caption ?? ""} loading="lazy" className="w-full rounded-2xl" />{x.caption && <figcaption className="mt-1.5 text-sm opacity-75"><Ti x={x} f="caption">{x.caption}</Ti></figcaption>}</figure>)}</div>
     </div>
   );
 }
@@ -1568,15 +1631,15 @@ function MapBlock({ b, dark }: { b: Block; dark: boolean }) {
   const dir = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
   const info = (
     <div className="space-y-3">
-      {b.title && <h2 className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
+      {b.title && <h2 className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
       <p className="text-lg font-medium">{address}</p>
-      {b.text && <p className="whitespace-pre-line opacity-80">{b.text}</p>}
+      {b.text && <p className="whitespace-pre-line opacity-80"><Tx f="text">{b.text}</Tx></p>}
       <a href={dir} target="_blank" rel="noopener" className={btnCls(dark)}>{t("directions")} ↗</a>
     </div>
   );
   if (b.layout === "full")
     return (
-      <div className="relative h-[28rem] overflow-hidden rounded-[2rem] sm:h-[32rem]">
+      <div className="relative h-[28rem] overflow-hidden rounded-[var(--radius-frame,2rem)] sm:h-[32rem]">
         {map}
         <div className="absolute inset-x-3 bottom-3 max-w-sm rounded-3xl bg-white/90 p-6 text-neutral-900 shadow-xl backdrop-blur sm:inset-x-auto sm:left-6 sm:bottom-6 dark:bg-neutral-900/90 dark:text-neutral-100">{info}</div>
       </div>
@@ -1619,8 +1682,8 @@ function StatsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className={cx("grid gap-6", items.length === 2 ? "sm:grid-cols-2" : items.length >= 4 ? "grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
         {items.map((x, i) => (
           <div key={i} className={cx("text-center", b.layout === "cards" && cx("rounded-3xl p-6", card(dark)))}>
-            <p className="text-5xl font-bold tabular-nums text-[var(--brand)] sm:text-6xl [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, inherit)" }}><CountUp value={x.value!} /></p>
-            {x.name && <p className="mt-2 text-lg opacity-80">{x.name}</p>}
+            <p className="text-5xl font-bold tabular-nums text-[var(--brand)] sm:text-6xl [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, inherit)" }}><Ti x={x} f="value"><CountUp value={x.value!} /></Ti></p>
+            {x.name && <p className="mt-2 text-lg opacity-80"><Ti x={x} f="name">{x.name}</Ti></p>}
           </div>
         ))}
       </div>
@@ -1632,7 +1695,7 @@ function NewsletterBlock({ b, dark }: { b: Block; dark: boolean }) {
   const { supabase } = useContent();
   const form = <NewsletterSignup supabase={supabase} title={b.title} text={b.text} />;
   if (b.layout === "gift")
-    return <div className={cx("grid items-center gap-8 rounded-[2rem] p-6 md:grid-cols-2 md:p-10", card(dark))}><Img src={b.image} className="aspect-[4/3] w-full rounded-3xl" sizes="(min-width: 768px) 40vw, 100vw" /><div>{form}</div></div>;
+    return <div className={cx("grid items-center gap-8 rounded-[var(--radius-frame,2rem)] p-6 md:grid-cols-2 md:p-10", card(dark))}><Pic className="aspect-[4/3] w-full rounded-3xl" sizes="(min-width: 768px) 40vw, 100vw" /><div>{form}</div></div>;
   return <div className="mx-auto max-w-xl text-center">{form}</div>;
 }
 
@@ -1643,8 +1706,8 @@ function QuizBlock({ b, dark }: { b: Block; dark: boolean }) {
   if (!items.length) return null;
   const result = (x: BlockItem) => (
     <div className={cx("space-y-3 rounded-3xl p-6 text-left", card(dark))}>
-      <p className="text-sm font-semibold uppercase tracking-widest opacity-60">{x.name}</p>
-      {x.text && <p className="text-lg leading-relaxed">{x.text}</p>}
+      <p className="text-sm font-semibold uppercase tracking-widest opacity-60"><Ti x={x} f="name">{x.name}</Ti></p>
+      {x.text && <p className="text-lg leading-relaxed"><Ti x={x} f="text">{x.text}</Ti></p>}
       {x.url && <SmartLink to={x.url} className={btnCls(dark)}>{b.label || t("discover")} →</SmartLink>}
     </div>
   );
@@ -1655,7 +1718,7 @@ function QuizBlock({ b, dark }: { b: Block; dark: boolean }) {
       <Head b={b} center />
       {pick === null ? (
         <div className="flex flex-wrap justify-center gap-3">
-          {items.map((x, i) => <button key={i} type="button" onClick={() => setPick(i)} className={cx("min-h-12 rounded-full px-6 py-3 text-lg font-medium transition hover:-translate-y-0.5", dark ? "bg-white/15" : "bg-[var(--brand)]/10 text-[var(--brand)] hover:bg-[var(--brand)] hover:text-white")}>{x.name}</button>)}
+          {items.map((x, i) => <button key={i} type="button" onClick={() => setPick(i)} className={cx("min-h-12 rounded-full px-6 py-3 text-lg font-medium transition hover:-translate-y-0.5", dark ? "bg-white/15" : "bg-[var(--brand)]/10 text-[var(--brand)] hover:bg-[var(--brand)] hover:text-white")}><Ti x={x} f="name" still>{x.name}</Ti></button>)}
         </div>
       ) : (
         <div className="space-y-4">
@@ -1679,7 +1742,7 @@ function TeamBlock({ b, dark }: { b: Block; dark: boolean }) {
             <figure key={i} className="group relative aspect-[3/4] overflow-hidden rounded-3xl">
               <Img src={x.logo} className="absolute inset-0 h-full w-full transition duration-500 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, 100vw" />
               <figcaption className="absolute inset-x-0 bottom-0 translate-y-[calc(100%-5.5rem)] bg-gradient-to-t from-black/85 via-black/60 to-transparent p-5 text-white transition duration-500 group-hover:translate-y-0">
-                <p className="text-xl font-semibold">{x.name}</p>{x.role && <p className="text-sm opacity-85">{x.role}</p>}{x.text && <p className="mt-3 text-sm opacity-90">{x.text}</p>}
+                <p className="text-xl font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.role && <p className="text-sm opacity-85"><Ti x={x} f="role">{x.role}</Ti></p>}{x.text && <p className="mt-3 text-sm opacity-90"><Ti x={x} f="text">{x.text}</Ti></p>}
               </figcaption>
             </figure>
           ))}
@@ -1693,7 +1756,7 @@ function TeamBlock({ b, dark }: { b: Block; dark: boolean }) {
         {items.map((x, i) => (
           <figure key={i} className="w-56 space-y-3 text-center">
             <Img src={x.logo} className="mx-auto size-40 rounded-full shadow-lg ring-4 ring-[var(--brand)]/20" sizes="160px" />
-            <p className="text-lg font-semibold">{x.name}</p>{x.role && <p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white">{x.role}</p>}{x.text && <p className={cx("text-sm", dark ? "opacity-85" : "opacity-75")}>{x.text}</p>}
+            <p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.role && <p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white"><Ti x={x} f="role">{x.role}</Ti></p>}{x.text && <p className={cx("text-sm", dark ? "opacity-85" : "opacity-75")}><Ti x={x} f="text">{x.text}</Ti></p>}
           </figure>
         ))}
       </div>
@@ -1710,7 +1773,7 @@ function StepsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="mx-auto max-w-2xl">
         <Head b={b} center />
         <ol className="relative space-y-8 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-current before:opacity-25">
-          {items.map((x, i) => <li key={i} className="relative flex gap-5">{num(i)}<div className="pt-2"><p className="text-lg font-semibold">{x.name}</p>{x.text && <p className="mt-1 opacity-80">{x.text}</p>}</div></li>)}
+          {items.map((x, i) => <li key={i} className="relative flex gap-5">{num(i)}<div className="pt-2"><p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.text && <p className="mt-1 opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</div></li>)}
         </ol>
         <Btn b={b} dark={dark} className="mt-8" />
       </div>
@@ -1720,7 +1783,7 @@ function StepsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <Head b={b} center />
       <ol className={cx("relative grid gap-8 md:gap-6", items.length >= 4 ? "md:grid-cols-4" : items.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3")}>
         <span aria-hidden className="absolute left-[12%] right-[12%] top-6 hidden h-px bg-current opacity-25 md:block" />
-        {items.map((x, i) => <li key={i} className="relative flex flex-col items-center gap-3 text-center">{num(i)}<p className="text-lg font-semibold">{x.name}</p>{x.text && <p className="opacity-80">{x.text}</p>}</li>)}
+        {items.map((x, i) => <li key={i} className="relative flex flex-col items-center gap-3 text-center">{num(i)}<p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.text && <p className="opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</li>)}
       </ol>
       <div className="mt-8 text-center"><Btn b={b} dark={dark} /></div>
     </div>
@@ -1739,8 +1802,8 @@ function PricingBlock({ b, dark }: { b: Block; dark: boolean }) {
         <ul className="divide-y divide-current/10">
           {items.map((x, i) => (
             <li key={i} className="flex flex-wrap items-baseline justify-between gap-3 py-5">
-              <div><p className="text-lg font-semibold">{x.name} {x.featured && <span className="ml-2 rounded-full bg-[var(--brand)] px-2 py-0.5 text-xs text-white">★</span>}</p><p className="text-sm opacity-70">{lines(x).join(" · ")}</p></div>
-              <div className="flex items-center gap-4"><span className="text-2xl font-bold">{x.price}</span>{x.url && <SmartLink to={x.url} className="font-medium text-[var(--brand)] underline-offset-4 hover:underline [[data-dark]_&]:text-white">{b.label || t("discover")} →</SmartLink>}</div>
+              <div><p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti> {x.featured && <span className="ml-2 rounded-full bg-[var(--brand)] px-2 py-0.5 text-xs text-white">★</span>}</p><p className="text-sm opacity-70"><Ti x={x} f="features">{lines(x).join(" · ")}</Ti></p></div>
+              <div className="flex items-center gap-4"><span className="text-2xl font-bold"><Ti x={x} f="price">{x.price}</Ti></span>{x.url && <SmartLink to={x.url} className="font-medium text-[var(--brand)] underline-offset-4 hover:underline [[data-dark]_&]:text-white">{b.label || t("discover")} →</SmartLink>}</div>
             </li>
           ))}
         </ul>
@@ -1753,9 +1816,9 @@ function PricingBlock({ b, dark }: { b: Block; dark: boolean }) {
         {items.map((x, i) => (
           <div key={i} className={cx("relative flex flex-col gap-4 rounded-3xl p-7", x.featured ? (dark ? "bg-white text-neutral-900 shadow-2xl" : "bg-[var(--brand)] text-white shadow-2xl md:-my-3") : card(dark))}>
             {x.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[var(--brand-accent,var(--brand))] px-3 py-1 text-xs font-semibold text-neutral-900 shadow">★ {t("featured")}</span>}
-            <p className="text-lg font-semibold">{x.name}</p>
-            <p className="text-4xl font-bold">{x.price}</p>
-            <ul className="space-y-2 text-sm">{lines(x).map((l, k) => <li key={k} className="flex gap-2"><span aria-hidden>✓</span>{l}</li>)}</ul>
+            <p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>
+            <p className="text-4xl font-bold"><Ti x={x} f="price">{x.price}</Ti></p>
+            <ul className="space-y-2 text-sm">{lines(x).map((l, k) => <li key={k} className="flex gap-2"><span aria-hidden>✓</span><Ti x={x} f="features">{l}</Ti></li>)}</ul>
             {x.url && <SmartLink to={x.url} className={cx("mt-auto inline-flex min-h-11 items-center justify-center rounded-full px-5 font-medium", x.featured ? (dark ? "bg-[var(--brand)] text-white" : "bg-white text-neutral-900") : btnCls(dark))}>{b.label || t("discover")}</SmartLink>}
           </div>
         ))}
@@ -1806,7 +1869,7 @@ function PostsBlock({ b, dark }: { b: Block; dark: boolean }) {
     return (
       <div className="space-y-8">
         <Head b={b} />
-        <SmartLink to={`${base}/${list[0].slug}`} className={cx("group grid overflow-hidden rounded-[2rem] md:grid-cols-2", card(dark))}>
+        <SmartLink to={`${base}/${list[0].slug}`} className={cx("group grid overflow-hidden rounded-[var(--radius-frame,2rem)] md:grid-cols-2", card(dark))}>
           <div className="overflow-hidden"><Img src={list[0].cover_url} className="aspect-[4/3] h-full w-full transition duration-700 group-hover:scale-105" sizes="(min-width: 768px) 50vw, 100vw" /></div>
           <div className="flex flex-col justify-center gap-3 p-6 sm:p-10">
             <p className="text-xs uppercase tracking-wide opacity-60">{day(list[0].published_at)}</p>
@@ -1889,7 +1952,7 @@ function ProductsBlock({ b, dark }: { b: Block; dark: boolean }) {
     return (
       <div className="space-y-8">
         <Head b={b} />
-        <div className={cx("grid overflow-hidden rounded-[2rem] md:grid-cols-2", card(dark))}>
+        <div className={cx("grid overflow-hidden rounded-[var(--radius-frame,2rem)] md:grid-cols-2", card(dark))}>
           <SmartLink to={link(first)} className="block overflow-hidden"><Img src={first.image_url} className="aspect-square h-full w-full transition duration-700 hover:scale-105" sizes="(min-width: 768px) 50vw, 100vw" /></SmartLink>
           <div className="flex flex-col justify-center gap-4 p-6 sm:p-10">
             <p className="text-3xl font-semibold leading-tight" style={{ fontFamily: "var(--font-title, inherit)" }}>{first.title}</p>
@@ -2023,10 +2086,10 @@ function ContactMore({ b, dark, form }: { b: Block; dark: boolean; form: ReactNo
     return (
       <div className="grid gap-10 md:grid-cols-5">
         <div className="space-y-6 md:col-span-2">
-          {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-          {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+          {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+          {b.text && <p className="text-lg opacity-80"><Tx f="text">{b.text}</Tx></p>}
           {lines}
-          {b.note && <div className={cx("flex gap-3 rounded-3xl p-5", card(dark))}><Ico n="clock" className="mt-0.5 size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" /><p className="whitespace-pre-line leading-relaxed">{b.note}</p></div>}
+          {b.note && <div className={cx("flex gap-3 rounded-3xl p-5", card(dark))}><Ico n="clock" className="mt-0.5 size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" /><p className="whitespace-pre-line leading-relaxed"><Tx f="note">{b.note}</Tx></p></div>}
         </div>
         <div className="md:col-span-3">{form}</div>
       </div>
@@ -2060,8 +2123,8 @@ function ContactMore({ b, dark, form }: { b: Block; dark: boolean; form: ReactNo
       <div className="relative rounded-[2.5rem] bg-[var(--brand)]/10 p-6 sm:p-10 [[data-dark]_&]:bg-white/10">
         <span className="absolute -bottom-3 left-12 size-8 rotate-45 rounded-sm bg-[var(--brand)]/10 [[data-dark]_&]:bg-white/10" aria-hidden="true" />
         <div className="mb-6 space-y-2 text-center">
-          {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-          {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+          {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+          {b.text && <p className="text-lg opacity-80"><Tx f="text">{b.text}</Tx></p>}
         </div>
         {form}
       </div>
@@ -2074,8 +2137,8 @@ function ContactSplit({ b, form }: { b: Block; form: ReactNode }) {
   return (
     <div className="grid gap-10 md:grid-cols-5">
       <div className="space-y-4 md:col-span-2">
-        {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}>{b.title}</h2>}
-        {b.text && <p className="text-lg opacity-80">{b.text}</p>}
+        {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
+        {b.text && <p className="text-lg opacity-80"><Tx f="text">{b.text}</Tx></p>}
         <ul className="space-y-2">
           {c.phone && <li><a href={c.phoneHref} className="font-medium underline-offset-4 hover:underline"><Ico n="phone" className="mr-2 inline size-4 align-[-2px]" />{c.phone}</a></li>}
           {c.email && <li><a href={c.emailHref} className="font-medium underline-offset-4 hover:underline"><Ico n="mail" className="mr-2 inline size-4 align-[-2px]" />{c.email}</a></li>}
@@ -2112,15 +2175,16 @@ const GROUPS: [string, BlockType[]][] = [
 ];
 const FULL: Partial<Record<BlockType, string[]>> = { embed: ["full"] };
 
-/** One brick on the page (with « Modifier cette section » in edit mode). */
-export function BlockView({ block, onEdit, preview }: { block: Block; onEdit?: () => void; /** Thumbnail: no edit marks. */ preview?: boolean }) {
+/** One brick on the page. onChange (edit mode): each text, button and photo is changed by touching it. */
+export function BlockView({ block, onEdit, onChange, preview }: { block: Block; onEdit?: () => void; onChange?: (b: Block) => Promise<unknown>; /** Thumbnail: no edit marks. */ preview?: boolean }) {
   const { lang, editMode } = useContent();
   const t = useW();
   const b = localized(block, lang);
   const View = VIEWS[b.type];
-  const dark = b.bg === "brand" || b.bg === "dark" || b.bg === "image";
+  const dark = darkBg(b);
   const ref = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(false);
+  const [on, setOn] = useState<Touch | null>(null);
   // Titles in the site's title font: the theme's, else the one of the page's main title (coherent with the design).
   const [titleFont, setTitleFont] = useState<string | undefined>(undefined);
   useEffect(() => setTitleFont(siteTitleFont()), []);
@@ -2142,19 +2206,124 @@ export function BlockView({ block, onEdit, preview }: { block: Block; onEdit?: (
         )}
       </>
     );
+  const touching = editMode && !preview && Boolean(onChange);
+  const at = on?.x ? (b.items ?? []).indexOf(on.x) : -1;
+  const key = on ? (on.x ? "items." + on.f : on.f) : "";
+  const now = on ? String((on.x ? on.x[on.f as keyof BlockItem] : b[on.f as "title"]) ?? "") : "";
+  const store = async (v: { text: string; style: TextStyle; link?: string }) => {
+    if (!on || !onChange) return;
+    const next: Block = { ...block };
+    const main = lang === languages[0];
+    if (v.text !== now) {
+      if (on.x) {
+        const items = (b.items ?? []).map((x, i) => (i === at ? { ...x, [on.f]: v.text } : x));
+        if (main) next.items = items;
+        else next.i18n = { ...next.i18n, [lang]: { ...next.i18n?.[lang], items } };
+      } else if (main) (next as Record<string, unknown>)[on.f] = v.text;
+      else next.i18n = { ...next.i18n, [lang]: { ...next.i18n?.[lang], [on.f]: v.text } };
+    }
+    next.st = withStyle(next.st, key, v.style);
+    if (v.link !== undefined) next[on.f === "label2" ? "to2" : "to"] = v.link;
+    await onChange(next);
+  };
   return (
     <div ref={ref} data-empty={empty || undefined} className={cx("relative", editMode && !preview && "outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/40")} style={titleFont ? ({ "--font-title": titleFont } as CSSProperties) : undefined}>
-      <Frame b={b} full={FULL[b.type]?.includes(b.layout)}>
-        <View b={b} dark={dark} />
-      </Frame>
+      <Here.Provider value={{ b, edit: touching ? setOn : undefined }}>
+        <Frame b={b} full={FULL[b.type]?.includes(b.layout)}>
+          <View b={b} dark={dark} />
+        </Frame>
+      </Here.Provider>
       {editMode && empty && !preview && <p className="mx-auto -mt-10 mb-6 max-w-xl rounded-xl bg-amber-500/15 p-3 text-center text-sm">{t("noData")}</p>}
       {editMode && onEdit && (
         <button type="button" onClick={onEdit} className="absolute right-3 top-3 z-20 rounded-full bg-[var(--brand,#111)] px-3 py-1.5 text-xs font-medium text-white shadow">
           ✎ {t("edit")}
         </button>
       )}
+      {touching && (
+        <TextSheet
+          open={Boolean(on && on.kind !== "image")}
+          onClose={() => setOn(null)}
+          text={now}
+          multiline={["text", "a", "features"].includes(on?.f ?? "") || (on?.f === "note" && b.type === "contact")}
+          style={b.st?.[key] ?? {}}
+          seen={on?.seen}
+          anchor={on?.anchor ?? null}
+          button={on?.kind === "button"}
+          link={on?.kind === "button" ? (on.f === "label2" ? b.to2 : b.to) ?? "" : undefined}
+          className={on?.kind === "button" ? on.anchor.className.replace(touchable.replace("rounded ", ""), "") : on?.anchor.parentElement?.className}
+          onSave={store}
+        />
+      )}
+      {touching && on?.kind === "image" && (
+        <span style={{ display: "contents" }} data-usin-tools="" onClick={(e) => e.stopPropagation()}>
+          <PhotoSheet block={block} framed={!/absolute inset-0|md:aspect-auto/.test(on.anchor.className)} onClose={() => setOn(null)} onSave={async (n) => { await onChange!(n); setOn(null); }} />
+        </span>
+      )}
     </div>
   );
+}
+function withStyle(st: Block["st"], key: string, value: TextStyle): Block["st"] {
+  const { [key]: _old, ...rest } = st ?? {};
+  const next = Object.keys(value).length ? { ...rest, [key]: value } : rest;
+  return Object.keys(next).length ? next : undefined;
+}
+const SHAPES = ["", "rounded", "square", "circle", "arch", "organic"] as const;
+function ShapePicker({ value, onChange }: { value?: Block["shape"]; onChange: (v: Block["shape"]) => void }) {
+  const t = useW();
+  return (
+    <div className="space-y-1.5">
+      <span className="text-xs font-medium opacity-70">{t("shape")}</span>
+      <div className="flex flex-wrap gap-1.5">{SHAPES.map((x) => <button key={x || "auto"} type="button" className={chip((value ?? "") === x)} onClick={() => onChange((x || undefined) as Block["shape"])}>{t("sh_" + (x || "auto"))}</button>)}</div>
+    </div>
+  );
+}
+/** The photo of a section, touched on the page: another one, its shape, its side. */
+function PhotoSheet({ block, framed, onClose, onSave }: { block: Block; framed: boolean; onClose: () => void; onSave: (b: Block) => Promise<unknown> }) {
+  const t = useW();
+  const [b, setB] = useState(block);
+  const [busy, setBusy] = useState(false);
+  const changed = JSON.stringify(b) !== JSON.stringify(block);
+  useUnsaved(changed);
+  const leave = async () => {
+    if (!changed || (await canLeave())) onClose();
+  };
+  return (
+    <Sheet open onClose={() => void leave()} title={t("image")}>
+      <div className="space-y-5 pb-2 text-neutral-900 dark:text-neutral-100">
+        {b.image && <img src={b.image} alt="" className="mx-auto h-40 object-cover" style={{ borderRadius: b.shape === "arch" ? "9999px 9999px 1rem 1rem" : imageFrameRadius(b.shape) ?? "1rem", aspectRatio: b.shape === "circle" ? "1" : undefined }} />}
+        <ImageField label={t("image")} value={b.image} onChange={(v) => setB({ ...b, image: v })} />
+        {framed && <ShapePicker value={b.shape} onChange={(v) => setB({ ...b, shape: v })} />}
+        {FLIP.includes(b.layout) && <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(b.flip)} onChange={(e) => setB({ ...b, flip: e.target.checked })} /> {t("flip")}</label>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => void leave()}>{t("cancel")}</button>
+          <button type="button" disabled={busy} className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={async () => { setBusy(true); try { await onSave(b); } finally { setBusy(false); } }}>{t("save")}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+const FLIP = ["split", "organic", "card", "round", "arch", "sticky"];
+
+// ------------------------------------------------------------------ another kind of section, texts kept
+
+/** What belongs to one kind only: put aside when the kind changes, found again when coming back. */
+const OWN_KEYS = ["layout", "items", "ids", "category", "limit", "url", "until", "season"] as const;
+const LISTS: BlockType[] = ["faq", "steps", "team", "pricing", "quiz"];
+export function changeType(b: Block, type: BlockType, style: Style = "moderne"): Block {
+  if (b.type === type) return b;
+  const c = CATALOG.find((x) => x.type === type)!;
+  const made = c.make();
+  const own = (x: Partial<Block>) => Object.fromEntries(OWN_KEYS.filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) as Partial<Block>;
+  const kept = Object.fromEntries(Object.entries(b).filter(([k]) => !(OWN_KEYS as readonly string[]).includes(k))) as unknown as Block;
+  const was = { ...b.was, [b.type]: own(b) };
+  // Coming back: what this kind was showing. Else: its usual start (never an invented title or text over the manager's own).
+  const next: Block = { ...kept, was, type, layout: recoLayout(type, style), ...(b.was?.[type] ?? own(made)) } as Block;
+  // A list of questions becomes a list of steps, etc.: the same words.
+  if (LISTS.includes(type) && LISTS.includes(b.type) && b.items?.length)
+    next.items = b.items.map((x) => ({ ...x, q: x.q ?? x.name, name: x.name ?? x.q, a: x.a ?? x.text, text: x.text ?? x.a }));
+  // The translated lists belong to the former kind: translated again on their own.
+  if (b.i18n) next.i18n = Object.fromEntries(Object.entries(b.i18n).map(([l, { items: _i, ...texts }]) => [l, texts]));
+  return next;
 }
 
 /**
@@ -2387,13 +2556,15 @@ const newId = () => "b" + Math.random().toString(36).slice(2, 9);
  * Adds or edits a brick: kind (new one), layout (recommended first, as small drawings), content linked to the site's
  * data, look (background, edge, spacing) and dates. onSave gets the brick and its dates.
  */
-export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, original }: { open: boolean; block: Block | null; when?: When; onClose: () => void; onSave: (b: Block, w: When | undefined) => void; onSaveMany?: (list: Block[]) => void; /** An original section of the page: its own design is the « D'origine » layout. */ original?: boolean }) {
+export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, original, own, typeLocked }: { open: boolean; block: Block | null; when?: When; onClose: () => void; onSave: (b: Block, w: When | undefined) => void; onSaveMany?: (list: Block[]) => void; /** An original section of the page: its own design is the « D'origine » layout. */ original?: boolean; /** In its own design: the fields that change the page itself (the others are touched on the page). */ own?: string[]; /** Filled by the offers, the calendar or a form: its kind does not change. */ typeLocked?: boolean }) {
   const t = useW();
   const { lang, get, save } = useContent();
   const models = (Array.isArray(get("blocks.models")) ? get("blocks.models") : []) as { name: string; block: Block }[];
   const [b, setB] = useState<Block | null>(block);
   const [w, setW] = useState<When | undefined>(when);
   const [allLayouts, setAllLayouts] = useState(false);
+  const [tabOf, setTabOf] = useState<"text" | "look" | "type" | null>(null);
+  const [styleOf, setStyleOf] = useState<string | null>(null);
   // What was there when the window opened (or when the kind was picked): closing with changes asks first.
   const base = useRef("");
   const now = b ? JSON.stringify([b, w]) : "";
@@ -2410,6 +2581,8 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
       setB(block);
       setW(when);
       setAllLayouts(false);
+      setTabOf(null);
+      setStyleOf(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -2466,12 +2639,52 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
   const items = (main ? b.items : b.i18n?.[lang]?.items ?? b.items) ?? [];
   const setItems = (list: BlockItem[]) => (main ? set({ items: list }) : set({ i18n: { ...b.i18n, [lang]: { ...b.i18n?.[lang], items: list } } }));
   const h = "text-sm font-semibold";
-  // Changed: its texts first (then its look); just added, or filled from elsewhere: its look first.
-  const textFirst = Boolean(block) && !["services", "products", "categories", "dates", "reviews", "posts"].includes(b.type);
+  // In its own design, a section shows the texts of the page: only the fields linked to them are offered here.
+  const asPage = b.layout === "original";
+  const can = (k: string) => !asPage || Boolean(own?.includes(k));
+  // Changed: its texts first; just added, or filled from elsewhere: its look first.
+  const textFirst = Boolean(block) && !["services", "products", "categories", "dates", "reviews", "posts"].includes(b.type) && (!asPage || Boolean(own?.length));
+  const tab = tabOf ?? (textFirst ? "text" : "look");
+  const aa = (k: string) => <button type="button" aria-expanded={styleOf === k} aria-label={`${t("styleOf")} (${k})`} className={chip(styleOf === k || Boolean(b.st?.[k])) + " font-semibold"} onClick={() => setStyleOf(styleOf === k ? null : k)}>Aa</button>;
+  const look = (k: string, more: { button?: boolean; light?: boolean; noAlign?: boolean } = {}) => styleOf === k && (
+    <div className="rounded-2xl border border-black/10 p-3 dark:border-white/15"><StyleEditor value={b.st?.[k] ?? {}} onChange={(v) => set({ st: withStyle(b.st, k, v) })} lang={lang} anchor={null} {...more} /></div>
+  );
+  const styled = (k: string, label: string, input: ReactNode, more?: { button?: boolean }) => (
+    <div className="space-y-2">
+      <div className="flex items-end gap-2"><div className="min-w-0 flex-1"><Label text={label}>{input}</Label></div>{aa(k)}</div>
+      {look(k, more)}
+    </div>
+  );
   return (
     <Sheet open={open} onClose={() => void leave()} title={t("t_" + b.type)} wide>
       <div className="flex flex-col gap-6 pb-2">
-        <section className={cx("space-y-2", textFirst && "order-2")}>
+        <div className="flex flex-wrap gap-1.5" role="tablist">
+          {(["text", "look", ...(typeLocked || b.type === "float" ? [] : ["type"])] as ("text" | "look" | "type")[]).map((x) => (
+            <button key={x} type="button" role="tab" aria-selected={tab === x} className={cx(chip(tab === x), "min-h-11 font-medium")} onClick={() => setTabOf(x)}>{t(x === "text" ? "tabText" : x === "look" ? "tabLook" : "tabType")}</button>
+          ))}
+        </div>
+        {tab === "type" && (
+          <section className="space-y-5">
+            <p className="text-sm opacity-75">{t("typeHint")}</p>
+            {GROUPS.map(([g, types]) => (
+              <div key={g} className="space-y-2.5">
+                <p className={h}>{t(g)}</p>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {types.filter((x) => x === b.type || (x !== "float" && x !== "hero")).map((x) => {
+                    const next = changeType(b, x, style);
+                    return (
+                      <button key={x} type="button" aria-pressed={x === b.type} onClick={() => { if (x === b.type) return; setB(next); setStyleOf(null); setAllLayouts(false); setTabOf(["gallery", "video", "embed", "partner"].includes(x) && !b.was?.[x] ? "text" : "look"); }} className={cx("flex flex-col gap-2 rounded-2xl border p-2 text-left transition", x === b.type ? "border-[var(--brand)] ring-2 ring-[var(--brand)]" : "border-black/10 hover:border-[var(--brand)] dark:border-white/15")}>
+                        <LivePreview block={{ ...next, id: "k-" + x, layout: next.layout === "original" ? recoLayout(x, style) : next.layout }} fallback={CATALOG.find((c) => c.type === x)!.layouts[0].sketch} h="h-24" />
+                        <span className="px-1 pb-1"><span className="block text-sm font-semibold leading-snug">{t("t_" + x)}{x === b.type && ` (${t("current")})`}</span><span className="block text-xs opacity-70">{t("d_" + x)}</span></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+        {tab === "look" && <section className="space-y-2">
           <p className={h}>{t("layout")} {!allLayouts && reco.length < def.layouts.length && <span className="ml-1 rounded-full bg-[var(--brand)]/10 px-2 py-0.5 text-xs font-medium text-[var(--brand)]">{t("reco")}</span>}</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {shown.map((l) => (
@@ -2482,16 +2695,17 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
             ))}
           </div>
           {reco.length < def.layouts.length && <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => setAllLayouts((x) => !x)}>{allLayouts ? t("reco") : t("all")} ({def.layouts.length})</button>}
-        </section>
+        </section>}
 
-        <section className={cx("space-y-3", textFirst && "order-1")}>
-          <p className={h}>{t("content")}</p>
-          {<Label text={t("kicker")}><input className={field} value={tx("kicker")} onChange={(e) => setTx("kicker", e.target.value)} /></Label>}
-          <Label text={t("title")}><input className={field} value={tx("title")} onChange={(e) => setTx("title", e.target.value)} /></Label>
-          {!["faq", "float", "stats", "steps"].includes(b.type) && <Label text={b.type === "map" ? t("hoursText") : t("text")}><textarea className={field + " min-h-24"} value={tx("text")} onChange={(e) => setTx("text", e.target.value)} /></Label>}
-          {["text", "promo", "partner", "newsletter", "hero"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
-          {["text", "promo", "partner", "hero"].includes(b.type) && b.image && ["split", "organic", "card", "round", "arch", "sticky"].includes(b.layout) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(b.flip)} onChange={(e) => set({ flip: e.target.checked })} /> {t("flip")}</label>}
-          {(b.type === "services" || b.type === "dates") && main && (
+        {tab === "text" && <section className="space-y-3">
+          {can("kicker") && styled("kicker", t("kicker"), <input className={field} value={tx("kicker")} onChange={(e) => setTx("kicker", e.target.value)} />)}
+          {can("title") && styled("title", t("title"), <input className={field} value={tx("title")} onChange={(e) => setTx("title", e.target.value)} />)}
+          {can("text") && styled("text", b.type === "map" ? t("hoursText") : t("text"), <textarea className={field + " min-h-24"} value={tx("text")} onChange={(e) => setTx("text", e.target.value)} />)}
+          {asPage && <p className="rounded-xl bg-[var(--brand)]/10 p-3 text-sm">{t("pageOwn")}</p>}
+          {can("image") && ["text", "promo", "partner", "newsletter", "hero"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
+          {!asPage && main && b.image && ["text", "promo", "partner", "newsletter", "hero"].includes(b.type) && !["overlay", "tall", "full"].includes(b.layout) && <ShapePicker value={b.shape} onChange={(v) => set({ shape: v })} />}
+          {["text", "promo", "partner", "hero"].includes(b.type) && b.image && FLIP.includes(b.layout) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(b.flip)} onChange={(e) => set({ flip: e.target.checked })} /> {t("flip")}</label>}
+          {!asPage && (b.type === "services" || b.type === "dates") && main && (
             <div className="space-y-2">
               <span className="text-xs font-medium opacity-70">{t("source")}</span>
               <div className="flex flex-wrap gap-1.5">
@@ -2510,7 +2724,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
               )}
             </div>
           )}
-          {b.type === "categories" && main && (
+          {!asPage && b.type === "categories" && main && (
             <div className="space-y-2">
               <span className="text-xs font-medium opacity-70">{t("whichCats")}</span>
               <div className="flex flex-wrap gap-1.5">
@@ -2523,7 +2737,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
               <p className="text-xs opacity-60">{t("pageHint")}</p>
             </div>
           )}
-          {["services", "dates", "reviews", "video", "categories", "posts", "products"].includes(b.type) && main && <Label text={t("limit")}><input type="number" min={1} max={24} className={field + " w-28"} value={b.limit ?? ""} onChange={(e) => set({ limit: Number(e.target.value) || undefined })} /></Label>}
+          {!asPage && ["services", "dates", "reviews", "video", "categories", "posts", "products"].includes(b.type) && main && <Label text={t("limit")}><input type="number" min={1} max={24} className={field + " w-28"} value={b.limit ?? ""} onChange={(e) => set({ limit: Number(e.target.value) || undefined })} /></Label>}
           {b.type === "video" && main && <Label text={t("videoUrl")}><input className={field} inputMode="url" placeholder="https://www.youtube.com/@…" value={b.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></Label>}
           {b.type === "embed" && main && (
             <Label text={t("embedUrl")}>
@@ -2539,8 +2753,15 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
               )}
             </>
           )}
-          {ITEMS[b.type] && (
+          {!asPage && ITEMS[b.type] && (
             <div className="space-y-2">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-medium opacity-70">{t("styleOf")} :</span>
+                  {ITEMS[b.type]!.filter((f) => !f.kind || f.kind === "area").map((f) => <button key={f.k} type="button" aria-expanded={styleOf === "items." + f.k} className={chip(styleOf === "items." + f.k || Boolean(b.st?.["items." + f.k]))} onClick={() => setStyleOf(styleOf === "items." + f.k ? null : "items." + f.k)}>Aa {t(f.label)}</button>)}
+                </div>
+                {ITEMS[b.type]!.map((f) => <div key={f.k}>{look("items." + f.k)}</div>)}
+              </div>
               {items.map((x, i) => (
                 <div key={i} className="space-y-2 rounded-xl border border-black/10 p-3 dark:border-white/15">
                   {ITEMS[b.type]!.map((f) => {
@@ -2567,31 +2788,28 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
             </div>
           )}
           {b.type === "contact" && ["hours", "split"].includes(b.layout) && (
-            <Label text={t("hoursText")}><textarea className={field + " min-h-20"} value={tx("note")} onChange={(e) => setTx("note", e.target.value)} /></Label>
+            styled("note", t("hoursText"), <textarea className={field + " min-h-20"} value={tx("note")} onChange={(e) => setTx("note", e.target.value)} />)
           )}
           {b.type === "text" && b.layout === "portrait" && (
-            <Label text={t("signature")}><input className={field} placeholder="Anne" value={tx("note")} onChange={(e) => setTx("note", e.target.value)} /></Label>
+            styled("note", t("signature"), <input className={field} value={tx("note")} onChange={(e) => setTx("note", e.target.value)} />)
           )}
-          {b.type === "map" && main && (
+          {!asPage && b.type === "map" && main && (
             <Label text={t("address")}><input className={field} autoComplete="street-address" value={b.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></Label>
           )}
-          {!["faq", "map", "newsletter", "gallery", "team", "stats", "contact"].includes(b.type) && (
+          {(can("label") || can("label2")) && !["faq", "map", "newsletter", "gallery", "team", "stats", "contact"].includes(b.type) && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Label text={t("button")}><input className={field} value={tx("label")} onChange={(e) => setTx("label", e.target.value)} /></Label>
-              {main && <Label text={t("link")}><input className={field} placeholder="/offrir" list="usin-pages" value={b.to ?? ""} onChange={(e) => set({ to: e.target.value })} /></Label>}
+              {can("label") && styled("label", t("button"), <input className={field} value={tx("label")} onChange={(e) => setTx("label", e.target.value)} />, { button: true })}
+              {can("label") && main && <Label text={t("link")}><input className={field} placeholder="/offrir" list="usin-pages" value={b.to ?? ""} onChange={(e) => set({ to: e.target.value })} /></Label>}
               <datalist id="usin-pages">{cats.filter((c) => c.is_published).map((c) => <option key={c.key} value={categoryUrl(c)}>{c.label}</option>)}{services.map((s) => <option key={s.id} value={serviceUrl(s, cats)}>{s.title}</option>)}</datalist>
-              {b.type === "hero" && <Label text={t("button2")}><input className={field} value={tx("label2")} onChange={(e) => setTx("label2", e.target.value)} /></Label>}
-              {b.type === "hero" && main && <Label text={t("link2")}><input className={field} list="usin-pages" value={b.to2 ?? ""} onChange={(e) => set({ to2: e.target.value })} /></Label>}
+              {b.type === "hero" && can("label2") && styled("label2", t("button2"), <input className={field} value={tx("label2")} onChange={(e) => setTx("label2", e.target.value)} />, { button: true })}
+              {b.type === "hero" && can("label2") && main && <Label text={t("link2")}><input className={field} list="usin-pages" value={b.to2 ?? ""} onChange={(e) => set({ to2: e.target.value })} /></Label>}
               <p className="text-xs opacity-60 sm:col-span-2">{t("linkHint")}</p>
             </div>
           )}
-        </section>
+        </section>}
 
-        <details className="order-4 rounded-2xl border border-black/10 p-4 dark:border-white/15">
-          <summary className="cursor-pointer font-semibold">{t("moreOpt")}</summary>
-          <div className="mt-4 space-y-6">
-        {main && b.layout !== "original" && (
-          <section className="space-y-3">
+        {tab === "look" && main && b.layout !== "original" && (
+          <section className="space-y-4">
             <p className={h}>{t("look")}</p>
             <div className="flex flex-wrap gap-2">
               {(["", "soft", "gradient", "dots", "grain", "accent", "brand", "dark", "image"] as const).map((k) => (
@@ -2599,6 +2817,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
                   style={k === "" ? { background: "linear-gradient(135deg,#fff 45%,#e11 47%,#e11 53%,#fff 55%)" } : k === "soft" ? { background: "color-mix(in srgb, var(--brand) 12%, white)" } : k === "gradient" ? { background: "linear-gradient(135deg, color-mix(in srgb, var(--brand) 30%, white), color-mix(in srgb, var(--brand-accent, var(--brand)) 40%, white))" } : k === "dots" ? { backgroundImage: "radial-gradient(var(--brand) 1.5px, #fff 1.5px)", backgroundSize: "6px 6px" } : k === "grain" ? { background: "color-mix(in srgb, var(--brand) 8%, #eee)" } : k === "accent" ? { background: "var(--brand-accent, var(--brand))" } : k === "brand" ? { background: "var(--brand)" } : k === "dark" ? { background: "#141414" } : { background: "linear-gradient(#0006,#0006), url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22/>') #888" }}
                 >{k === "image" ? <span className="text-xs text-white">▣</span> : null}</button>
               ))}
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm"><input type="color" aria-label={t("ownBg")} value={b.bgColor ?? "#f3e8ff"} onChange={(e) => set({ bg: "color", bgColor: e.target.value })} className={cx("size-10 cursor-pointer rounded-full border-0 bg-transparent p-0", b.bg === "color" && "ring-2 ring-[var(--brand)]")} /><span className="opacity-70">{t("ownBg")}</span></label>
             </div>
             {b.bg === "image" && (
               <>
@@ -2609,11 +2828,18 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
             {b.bg && <div className="flex flex-wrap items-center gap-1.5"><span className="mr-1 text-xs font-medium opacity-70">{t("sep")}</span>{(["", "wave", "curve", "tilt"] as const).map((k) => <button key={k || "n"} type="button" className={chip((b.sep ?? "") === k)} onClick={() => set({ sep: k || undefined })}>{t(k || "sepNone")}</button>)}</div>}
             <div className="flex flex-wrap items-center gap-1.5"><span className="mr-1 text-xs font-medium opacity-70">{t("space")}</span>{(["s", "m", "l"] as const).map((k) => <button key={k} type="button" className={chip((b.space ?? "m") === k)} onClick={() => set({ space: k })}>{t(k)}</button>)}</div>
             <div className="flex flex-wrap items-center gap-1.5"><span className="mr-1 text-xs font-medium opacity-70">{t("align")}</span>{(["left", "center"] as const).map((k) => <button key={k} type="button" className={chip((b.align ?? "left") === k)} onClick={() => set({ align: k })}>{t(k)}</button>)}</div>
+            <div className="flex flex-wrap items-center gap-1.5"><span className="mr-1 text-xs font-medium opacity-70">{t("corners")}</span>{(["", "soft", "square"] as const).map((k) => <button key={k || "a"} type="button" className={chip((b.corners ?? "") === k)} onClick={() => set({ corners: k || undefined })}>{t("co_" + (k || "auto"))}</button>)}</div>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2"><span className="text-xs font-medium opacity-70">{t("allTexts")}</span>{aa("all")}</div>
+              {look("all", { light: true })}
+            </div>
           </section>
         )}
 
+        {tab === "look" && <details className="rounded-2xl border border-black/10 p-4 dark:border-white/15" open={Boolean(w)}>
+          <summary className="cursor-pointer font-semibold">{t("datesOpt")}</summary>
+          <div className="mt-4 space-y-6">
         <section className="space-y-2">
-          <p className={h}>{t("show")}</p>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" className={chip(!w)} onClick={() => setW(undefined)}>{t("always")}</button>
             <button type="button" className={chip(Boolean(w))} onClick={() => setW(w ?? { from: new Date().toLocaleDateString("en-CA") })}>{t("between")}</button>
@@ -2627,16 +2853,16 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
         </section>
 
           </div>
-        </details>
+        </details>}
 
-        <section className="order-3 space-y-2">
+        {tab !== "type" && <section className="space-y-2">
           <p className={h}>{t("preview")}</p>
           <div className="pointer-events-none max-h-[26rem] overflow-hidden rounded-2xl border border-black/10 dark:border-white/15">
-            {b.layout === "original" ? <p className="p-6 text-center text-sm opacity-70">{t("originalHint")}</p> : <div className="origin-top-left scale-[0.6] [width:166.66%]"><BlockView block={b} /></div>}
+            {b.layout === "original" ? <p className="p-6 text-center text-sm opacity-70">{t("originalHint")}</p> : <div className="origin-top-left scale-[0.6] [width:166.66%]"><BlockView block={b} preview /></div>}
           </div>
-        </section>
+        </section>}
 
-        <div className="sticky bottom-0 order-5 -mx-1 flex justify-end gap-2 border-t border-black/10 bg-white px-1 py-3 dark:border-white/15 dark:bg-neutral-900">
+        <div className="sticky bottom-[calc(-1rem-env(safe-area-inset-bottom))] z-[5] -mx-1 flex justify-end gap-2 border-t border-black/10 bg-white px-1 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] dark:border-white/15 dark:bg-neutral-900">
           {main && (
             <button type="button" className="mr-auto rounded-xl px-3 py-2 text-sm font-medium text-[var(--brand,#111)]" onClick={async () => {
               const name = window.prompt(t("modelName"), b.title || t("t_" + b.type));
@@ -2646,7 +2872,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
             }}>{t("saveModel")}</button>
           )}
           <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => void leave()}>{t("cancel")}</button>
-          <button type="button" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={() => onSave(b, w && (w.from || w.to) ? w : undefined)}>{t("save")}</button>
+          <button type="button" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white" onClick={() => onSave({ ...b, ...(b.to ? { to: safeLink(b.to) } : {}), ...(b.to2 ? { to2: safeLink(b.to2) } : {}) }, w && (w.from || w.to) ? w : undefined)}>{t("save")}</button>
         </div>
       </div>
     </Sheet>

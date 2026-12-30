@@ -1,6 +1,6 @@
 // Injected by Usin (content engine: texts, images and lists editable with the pencil, data cache, visits). Do not edit.
 import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
 import { brand } from "./brand";
@@ -23,9 +23,9 @@ const VIEW_AS = "usin:view-as";
 const TIMEOUT = 8000;
 
 const UI: Record<string, Record<string, string>> = {
-  fr: { live: "C'est en ligne", undoLive: "Annuler", change: "Changer", more: "Plus d'actions", hideS: "Masquer", moveS: "Déplacer", fromOwn: "Vous écrivez ce que vous voulez", fromOffers: "Se remplit seule avec vos offres", fromAgenda: "Se remplit seule avec votre agenda", fromReviews: "Se remplit seule avec vos avis", fromPosts: "Se remplit seule avec votre blog", fromInfos: "Reprend vos coordonnées", fromPage: "Touchez un texte ou une image pour le changer", ask: "Que voulez-vous changer ?", goOffers: "Modifier mes offres", goAgenda: "Modifier mon agenda", goReviews: "Voir mes avis", goPosts: "Modifier mes articles", goInfos: "Modifier mes coordonnées", goLook: "Changer la présentation", goLookHint: "La disposition, le titre, les couleurs", goDataHint: "Ce qui est affiché : le même partout sur le site", thisOffer: "Modifier « {x} »", thisOfferHint: "Prix, texte, photo, réservation", openOffer: "Ouvrir sa page", order: "Ordre et sections masquées", save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", ambiance: "Ambiance du site", ambianceHint: "Change d'un coup les polices et l'en-tête ; les sections recommandées suivent l'ambiance. Vos couleurs restent.", headerStyle: "En-tête", header_floating: "Flottant", header_bar: "Barre pleine", header_clean: "Épuré", sections: "Sections de la page", allSections: "Toutes les sections", addHere: "Section ici", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates d'affichage", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
-  en: { live: "It's online", undoLive: "Undo", change: "Change", more: "More actions", hideS: "Hide", moveS: "Move", fromOwn: "You write what you like", fromOffers: "Fills itself with your offers", fromAgenda: "Fills itself with your calendar", fromReviews: "Fills itself with your reviews", fromPosts: "Fills itself with your blog", fromInfos: "Uses your contact details", fromPage: "Tap a text or an image to change it", ask: "What do you want to change?", goOffers: "Edit my offers", goAgenda: "Edit my calendar", goReviews: "See my reviews", goPosts: "Edit my articles", goInfos: "Edit my contact details", goLook: "Change the layout", goLookHint: "Layout, title, colours", goDataHint: "What is shown: the same everywhere on the site", thisOffer: "Edit « {x} »", thisOfferHint: "Price, text, photo, booking", openOffer: "Open its page", order: "Order and hidden sections", save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", ambiance: "Site mood", ambianceHint: "Changes the fonts and header at once; recommended sections follow the mood. Your colors stay.", headerStyle: "Header", header_floating: "Floating", header_bar: "Full bar", header_clean: "Clean", sections: "Page sections", allSections: "All sections", addHere: "Section here", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
-  nl: { live: "Het staat online", undoLive: "Ongedaan maken", change: "Wijzigen", more: "Meer acties", hideS: "Verbergen", moveS: "Verplaatsen", fromOwn: "U schrijft wat u wilt", fromOffers: "Vult zichzelf met uw aanbod", fromAgenda: "Vult zichzelf met uw agenda", fromReviews: "Vult zichzelf met uw reviews", fromPosts: "Vult zichzelf met uw blog", fromInfos: "Gebruikt uw contactgegevens", fromPage: "Tik op een tekst of afbeelding om te wijzigen", ask: "Wat wilt u wijzigen?", goOffers: "Mijn aanbod wijzigen", goAgenda: "Mijn agenda wijzigen", goReviews: "Mijn reviews bekijken", goPosts: "Mijn artikels wijzigen", goInfos: "Mijn gegevens wijzigen", goLook: "De opmaak wijzigen", goLookHint: "Indeling, titel, kleuren", goDataHint: "Wat getoond wordt: overal hetzelfde op de site", thisOffer: "« {x} » wijzigen", thisOfferHint: "Prijs, tekst, foto, reservatie", openOffer: "De pagina openen", order: "Volgorde en verborgen secties", save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", ambiance: "Sfeer van de site", ambianceHint: "Verandert in één keer de lettertypes en de kop; aanbevolen secties volgen de sfeer. Uw kleuren blijven.", headerStyle: "Kop", header_floating: "Zwevend", header_bar: "Volle balk", header_clean: "Sober", sections: "Secties van de pagina", allSections: "Alle secties", addHere: "Sectie hier", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
+  fr: { nameS: "Nommer cette section", nameHint: "Pour vous y retrouver : les visiteurs ne voient pas ce nom. Laissez vide pour reprendre le titre de la section.", live: "C'est en ligne", undoLive: "Annuler", change: "Changer", more: "Plus d'actions", hideS: "Masquer", moveS: "Déplacer", fromOwn: "Vous écrivez ce que vous voulez", fromOffers: "Se remplit seule avec vos offres", fromAgenda: "Se remplit seule avec votre agenda", fromReviews: "Se remplit seule avec vos avis", fromPosts: "Se remplit seule avec votre blog", fromInfos: "Reprend vos coordonnées", fromPage: "Touchez un texte ou une image pour le changer", ask: "Que voulez-vous changer ?", goOffers: "Modifier mes offres", goAgenda: "Modifier mon agenda", goReviews: "Voir mes avis", goPosts: "Modifier mes articles", goInfos: "Modifier mes coordonnées", goLook: "Changer la présentation", goLookHint: "La disposition, le titre, les couleurs", goDataHint: "Ce qui est affiché : le même partout sur le site", thisOffer: "Modifier « {x} »", thisOfferHint: "Prix, texte, photo, réservation", openOffer: "Ouvrir sa page", order: "Ordre et sections masquées", save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", ambiance: "Ambiance du site", ambianceHint: "Change d'un coup les polices et l'en-tête ; les sections recommandées suivent l'ambiance. Vos couleurs restent.", headerStyle: "En-tête", header_floating: "Flottant", header_bar: "Barre pleine", header_clean: "Épuré", sections: "Sections de la page", allSections: "Toutes les sections", addHere: "Section ici", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates d'affichage", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
+  en: { nameS: "Name this section", nameHint: "To find your way: visitors never see this name. Leave empty to use the title of the section.", live: "It's online", undoLive: "Undo", change: "Change", more: "More actions", hideS: "Hide", moveS: "Move", fromOwn: "You write what you like", fromOffers: "Fills itself with your offers", fromAgenda: "Fills itself with your calendar", fromReviews: "Fills itself with your reviews", fromPosts: "Fills itself with your blog", fromInfos: "Uses your contact details", fromPage: "Tap a text or an image to change it", ask: "What do you want to change?", goOffers: "Edit my offers", goAgenda: "Edit my calendar", goReviews: "See my reviews", goPosts: "Edit my articles", goInfos: "Edit my contact details", goLook: "Change the layout", goLookHint: "Layout, title, colours", goDataHint: "What is shown: the same everywhere on the site", thisOffer: "Edit « {x} »", thisOfferHint: "Price, text, photo, booking", openOffer: "Open its page", order: "Order and hidden sections", save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", ambiance: "Site mood", ambianceHint: "Changes the fonts and header at once; recommended sections follow the mood. Your colors stay.", headerStyle: "Header", header_floating: "Floating", header_bar: "Full bar", header_clean: "Clean", sections: "Page sections", allSections: "All sections", addHere: "Section here", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
+  nl: { nameS: "Deze sectie een naam geven", nameHint: "Om het terug te vinden: bezoekers zien deze naam niet. Laat leeg om de titel van de sectie te gebruiken.", live: "Het staat online", undoLive: "Ongedaan maken", change: "Wijzigen", more: "Meer acties", hideS: "Verbergen", moveS: "Verplaatsen", fromOwn: "U schrijft wat u wilt", fromOffers: "Vult zichzelf met uw aanbod", fromAgenda: "Vult zichzelf met uw agenda", fromReviews: "Vult zichzelf met uw reviews", fromPosts: "Vult zichzelf met uw blog", fromInfos: "Gebruikt uw contactgegevens", fromPage: "Tik op een tekst of afbeelding om te wijzigen", ask: "Wat wilt u wijzigen?", goOffers: "Mijn aanbod wijzigen", goAgenda: "Mijn agenda wijzigen", goReviews: "Mijn reviews bekijken", goPosts: "Mijn artikels wijzigen", goInfos: "Mijn gegevens wijzigen", goLook: "De opmaak wijzigen", goLookHint: "Indeling, titel, kleuren", goDataHint: "Wat getoond wordt: overal hetzelfde op de site", thisOffer: "« {x} » wijzigen", thisOfferHint: "Prijs, tekst, foto, reservatie", openOffer: "De pagina openen", order: "Volgorde en verborgen secties", save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", ambiance: "Sfeer van de site", ambianceHint: "Verandert in één keer de lettertypes en de kop; aanbevolen secties volgen de sfeer. Uw kleuren blijven.", headerStyle: "Kop", header_floating: "Zwevend", header_bar: "Volle balk", header_clean: "Sober", sections: "Secties van de pagina", allSections: "Alle secties", addHere: "Sectie hier", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
   de: { save: "Speichern", cancel: "Abbrechen", image: "Bild ändern", list: "Liste bearbeiten", add: "Hinzufügen", remove: "Entfernen", up: "Nach oben", down: "Nach unten", empty: "Text schreiben", bg: "Hintergrund des Abschnitts", bgPick: "Bild wählen", bgStrength: "Intensität", bgNone: "Hintergrund entfernen", bgHint: "Je geringer die Intensität, desto blasser das Bild und desto besser lesbar der Text.", sections: "Abschnitte der Seite", shown: "Sichtbar", hiddenS: "Ausgeblendet", fixedS: "Immer oben", sectionsHint: "Blenden Sie einen Abschnitt aus oder ändern Sie die Reihenfolge: nichts wird gelöscht, alles kann wieder angezeigt werden.", style: "Stil der Website", colorMain: "Hauptfarbe", colorAccent: "Akzentfarbe", fontTitle: "Schrift der Ziertitel", fontText: "Textschrift", reset: "Zurück zum ursprünglichen Stil" },
   es: { save: "Guardar", cancel: "Cancelar", image: "Cambiar imagen", list: "Editar lista", add: "Añadir", remove: "Quitar", up: "Subir", down: "Bajar", empty: "Texto por escribir", bg: "Fondo de la sección", bgPick: "Elegir una imagen", bgStrength: "Intensidad", bgNone: "Quitar el fondo", bgHint: "Cuanto más baja la intensidad, más pálida la imagen y más legible el texto.", sections: "Secciones de la página", shown: "Visible", hiddenS: "Oculta", fixedS: "Siempre arriba", sectionsHint: "Oculte una sección o cambie el orden: nada se borra, todo puede volver a mostrarse.", style: "Estilo del sitio", colorMain: "Color principal", colorAccent: "Color de acento", fontTitle: "Fuente de los títulos decorativos", fontText: "Fuente del texto", reset: "Volver al estilo original" },
 };
@@ -146,7 +146,7 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
   });
   const [editMode, setEditModeState] = useState(false);
   // Style chosen by the admin (colors, fonts): applied on top of the design, nothing changes until one is chosen.
-  useEffect(() => applyTheme(settings), [settings["theme.brand"], settings["brand_color"], settings["theme.accent"], settings["theme.titleFont"], settings["theme.textFont"], settings["theme.textScale"], settings["theme.ambiance"]]);
+  useEffect(() => applyTheme(settings), [settings["theme.brand"], settings["brand_color"], settings["theme.accent"], settings["theme.titleFont"], settings["theme.textFont"], settings["theme.textScale"], settings["theme.ambiance"], settings["theme.corners"]]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -391,6 +391,11 @@ function loadFont(name: string) {
 }
 
 /** Colors and fonts chosen with « Style du site »: CSS variables --brand, --brand-accent, --font-title, --font-sans. */
+/** Corners of the frames and photos (cards, images): the design's own, slightly rounded or straight. */
+export function cornersVars(v?: string): Record<string, string> | undefined {
+  const r = v === "square" ? "0px" : v === "soft" ? ".5rem" : null;
+  return r === null ? undefined : { "--radius-xl": r, "--radius-2xl": r, "--radius-3xl": r, "--radius-frame": r };
+}
 function applyTheme(settings: Settings) {
   const root = document.documentElement.style;
   const pick = (k: string) => (typeof settings[k] === "string" ? (settings[k] as string) : "");
@@ -403,6 +408,7 @@ function applyTheme(settings: Settings) {
   const amb = pick("theme.ambiance");
   if (amb) document.documentElement.dataset.ambiance = amb;
   else delete document.documentElement.dataset.ambiance;
+  for (const [v, r] of Object.entries(cornersVars(pick("theme.corners")) ?? cornersVars("soft")!)) if (cornersVars(pick("theme.corners"))) root.setProperty(v, r); else root.removeProperty(v);
   const title = pick("theme.titleFont");
   if (TITLE_FONTS.includes(title)) {
     loadFont(title);
@@ -504,11 +510,21 @@ export function StylePanel({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
           <p className="text-xs opacity-70">{su(lang, "siteSizeHint")}</p>
         </div>
+        <div className="space-y-2">
+          <p className={h}>{su(lang, "corners")}</p>
+          <div className="grid grid-cols-3 gap-2">
+            {(["", "soft", "square"] as const).map((v) => (
+              <button key={v} type="button" onClick={() => (v ? set("theme.corners", v) : remove("theme.corners"))} className={"rounded-xl border px-3 py-2 text-sm " + (current("theme.corners") === v ? "border-[var(--brand)] bg-[var(--brand)]/10" : "border-black/10 dark:border-white/15")}>
+                {su(lang, "co_" + (v || "design"))}
+              </button>
+            ))}
+          </div>
+        </div>
         <button
           type="button"
           className="w-full rounded-xl border px-4 py-2.5 text-sm"
           onClick={async () => {
-            for (const k of ["theme.brand", "brand_color", "theme.accent", "theme.titleFont", "theme.textFont", "theme.textScale", "theme.ambiance", "theme.header"]) await remove(k);
+            for (const k of ["theme.corners", "theme.brand", "brand_color", "theme.accent", "theme.titleFont", "theme.textFont", "theme.textScale", "theme.ambiance", "theme.header"]) await remove(k);
           }}
         >
           {ui(lang, "reset")}
@@ -755,13 +771,19 @@ export function Paragraphs({ text, className }: { text: string; className?: stri
  * Style an admin gives one text with the pencil: preset sizes relative to the design (so it stays responsive), the
  * site's fonts, the brand colors (or a free one), bold, italic, alignment. Stored as « <key>.style ».
  */
-export type TextStyle = { font?: string; size?: string; color?: string; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right" };
+export type TextStyle = {
+  font?: string; size?: string; color?: string; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right";
+  /** Buttons only: their corners, their look and their color. */
+  shape?: "pill" | "round" | "square"; fill?: "full" | "line" | "none"; bg?: string;
+  /** No longer shown to the visitors (kept, in edit mode, to be shown again). */
+  hide?: boolean;
+};
 const SIZES: [string, number][] = [["xs", 0.75], ["sm", 0.875], ["md", 1], ["lg", 1.25], ["xl", 1.5], ["2xl", 1.875]];
 const COLORS: [string, string][] = [["brand", "var(--brand)"], ["accent", "var(--brand-accent, var(--brand))"], ["ink", "#171717"], ["muted", "#525252"], ["white", "#ffffff"]];
 const SU: Record<string, Record<string, string>> = {
-  fr: { now: "Actuellement", px: "px", style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
-  en: { now: "Currently", px: "px", style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
-  nl: { now: "Nu", px: "px", style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
+  fr: { title: "Modifier ce texte", titleB: "Modifier ce bouton", words: "Texte", wordsB: "Texte du bouton", goes: "Où mène ce bouton", goesL: "Où mène ce lien", otherUrl: "Une autre adresse", hide: "Ne plus afficher", showAgain: "Afficher de nouveau", hidden: "Masqué pour les visiteurs", shape: "Forme", sh_pill: "Rond", sh_round: "Arrondi", sh_square: "Droit", fill: "Aspect", f_full: "Plein", f_line: "Contour", f_none: "Texte seul", bgB: "Couleur du bouton", colorT: "Couleur du texte", corners: "Forme des cadres et des photos", co_design: "Comme prévu", co_soft: "Peu arrondi", co_square: "Droit", now: "Actuellement", px: "px", style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
+  en: { title: "Edit this text", titleB: "Edit this button", words: "Text", wordsB: "Button text", goes: "Where this button leads", goesL: "Where this link leads", otherUrl: "Another address", hide: "Stop showing it", showAgain: "Show it again", hidden: "Hidden from visitors", shape: "Shape", sh_pill: "Pill", sh_round: "Rounded", sh_square: "Straight", fill: "Look", f_full: "Filled", f_line: "Outline", f_none: "Text only", bgB: "Button color", colorT: "Text color", corners: "Shape of frames and photos", co_design: "As designed", co_soft: "Slightly rounded", co_square: "Straight", now: "Currently", px: "px", style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
+  nl: { title: "Deze tekst wijzigen", titleB: "Deze knop wijzigen", words: "Tekst", wordsB: "Tekst van de knop", goes: "Waar deze knop naartoe gaat", goesL: "Waar deze link naartoe gaat", otherUrl: "Een ander adres", hide: "Niet meer tonen", showAgain: "Opnieuw tonen", hidden: "Verborgen voor bezoekers", shape: "Vorm", sh_pill: "Rond", sh_round: "Afgerond", sh_square: "Recht", fill: "Uiterlijk", f_full: "Vol", f_line: "Omtrek", f_none: "Alleen tekst", bgB: "Kleur van de knop", colorT: "Tekstkleur", corners: "Vorm van kaders en foto's", co_design: "Zoals voorzien", co_soft: "Licht afgerond", co_square: "Recht", now: "Nu", px: "px", style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
 };
 const su = (lang: string, key: string) => (SU[lang] ?? SU.en)[key] ?? SU.en[key] ?? key;
 
@@ -820,6 +842,10 @@ function lum([r, g, b]: number[]) {
   });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
+/** A dark color chosen by the manager: the texts over it are written in white. */
+export function isDarkColor(hex?: string) {
+  return HEX.test(hex ?? "") && lum([1, 3, 5].map((i) => parseInt(hex!.slice(i, i + 2), 16))) < 0.35;
+}
 function backgroundOf(el: Element | null): [number, number, number] {
   for (let e = el; e; e = e.parentElement) {
     const c = rgbOf(getComputedStyle(e).backgroundColor);
@@ -846,7 +872,7 @@ function Styled({ st, children }: { st: TextStyle; children: ReactNode }) {
   const color = colorOf(st.color);
   useEffect(() => {
     if (!color) return;
-    const check = () => setReadable(contrastOf(color, ref.current?.parentElement ?? null) >= 2.5);
+    const check = () => setReadable(contrastOf(color, ref.current?.parentElement ?? null) >= (document.documentElement.classList.contains("dark") ? 2.5 : 1.15));
     check();
     const obs = new MutationObserver(check);
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
@@ -861,9 +887,46 @@ function Styled({ st, children }: { st: TextStyle; children: ReactNode }) {
   );
 }
 
+/** A text given its own style, alignment included; nothing around it when it has none (the design stays as it is). */
+export function StyledText({ st, children }: { st?: TextStyle | null; children: ReactNode }) {
+  if (!st || !Object.keys(st).length) return <>{children}</>;
+  const out = <Styled st={st}>{children}</Styled>;
+  return st.align ? <span style={{ display: "block", textAlign: st.align }}>{out}</span> : out;
+}
+/** Style of the texts kept under a key (a list: every item of <EditableList> looks the same): <KeyStyle k="home.benefits">{x}</KeyStyle>. */
+export function KeyStyle({ k, children }: { k: string; children: ReactNode }) {
+  const { get } = useContentSoft();
+  return <StyledText st={parseStyle(get(k + ".style"))}>{children}</StyledText>;
+}
+
+const RADIUS = { pill: "9999px", round: ".75rem", square: "0px" } as const;
+/** What a button's own style changes on the button itself (corners, color, outline); undefined: nothing, the design's own. */
+export function buttonStyle(st?: TextStyle | null): CSSProperties | undefined {
+  if (!st) return undefined;
+  const out: CSSProperties = {};
+  const bg = colorOf(st.bg);
+  if (st.shape) out.borderRadius = RADIUS[st.shape];
+  if (st.fill === "line" || st.fill === "none") {
+    Object.assign(out, { background: "transparent", boxShadow: "none", border: st.fill === "line" ? "1.5px solid currentColor" : "0", color: bg ?? "var(--brand)" });
+    if (st.fill === "none") Object.assign(out, { textDecoration: "underline", textUnderlineOffset: "4px" });
+  } else if (bg || st.fill === "full") {
+    const color = bg ?? "var(--brand)";
+    const light = st.bg === "white" || st.bg === "accent" || (HEX.test(st.bg ?? "") && lum([1, 3, 5].map((i) => parseInt(st.bg!.slice(i, i + 2), 16))) > 0.4);
+    Object.assign(out, { background: color, borderColor: color, color: light ? "#171717" : "#ffffff" });
+  }
+  if (colorOf(st.color)) out.color = colorOf(st.color);
+  if (fontOf(st.font)) out.fontFamily = fontOf(st.font);
+  return Object.keys(out).length ? out : undefined;
+}
+/** The words of a button: size, bold, italic (its colors and corners are on the button: buttonStyle). */
+export function ButtonWords({ st, children }: { st?: TextStyle | null; children: ReactNode }) {
+  const own = st ? Object.fromEntries((["size", "bold", "italic"] as const).filter((x) => st[x] !== undefined).map((x) => [x, st[x]])) : {};
+  return Object.keys(own).length ? <span style={inner(own)}>{children}</span> : <>{children}</>;
+}
+
 /** What the visitor sees on a text now (font, size, color, bold, italic), read from the page. */
 export type SeenStyle = { font: string; px: number; color: string; bold: boolean; italic: boolean };
-function seenOf(el: Element): SeenStyle {
+export function seenOf(el: Element): SeenStyle {
   const target = el.querySelector(":scope > span[style]") ?? el;
   const cs = getComputedStyle(target);
   const c = rgbOf(cs.color) ?? [0, 0, 0, 1];
@@ -871,180 +934,330 @@ function seenOf(el: Element): SeenStyle {
   return { font: (cs.fontFamily.split(",")[0] || "").replace(/["']/g, "").trim(), px: Math.round(parseFloat(cs.fontSize) || 16), color: hex, bold: Number(cs.fontWeight) >= 600, italic: cs.fontStyle === "italic" };
 }
 
-function StyleEditor({ value, onChange, lang, anchor, seen }: { value: TextStyle; onChange: (s: TextStyle) => void; lang: string; anchor: Element | null; seen?: SeenStyle | null }) {
+/** Font, size, color, bold, alignment of a text; corners, look and color too for a button. */
+export function StyleEditor({ value, onChange, lang, anchor, seen, button, noAlign, light }: { value: TextStyle; onChange: (s: TextStyle) => void; lang: string; anchor: Element | null; seen?: SeenStyle | null; button?: boolean; noAlign?: boolean; /** Font and color only (a whole section). */ light?: boolean }) {
   const chip = (on: boolean) => "min-h-10 rounded-full border px-3 text-sm transition " + (on ? "border-[var(--brand,#111)] bg-[var(--brand,#111)] text-white" : "border-black/10 dark:border-white/15");
-  const set = (patch: Partial<TextStyle>) => onChange({ ...value, ...patch });
+  const set = (patch: Partial<TextStyle>) => onChange(Object.fromEntries(Object.entries({ ...value, ...patch }).filter(([, v]) => v !== undefined)) as TextStyle);
   const color = colorOf(value.color);
-  const low = color && anchor ? contrastOf(color, anchor) < 3 : false;
+  const low = !button && color && anchor ? contrastOf(color, anchor) < 3 : false;
   const fonts = [...new Set([...TITLE_FONTS, ...TEXT_FONTS])];
+  useEffect(() => fonts.forEach(loadFont), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const h = "text-xs font-medium opacity-70";
+  const swatches = (k: "color" | "bg", start?: string) => (
+    <div className="flex flex-wrap items-center gap-2">
+      {COLORS.map(([c, css]) => (
+        <button key={c} type="button" title={su(lang, "c_" + c)} aria-label={su(lang, "c_" + c)} aria-pressed={value[k] === c} onClick={() => set({ [k]: value[k] === c ? undefined : c })} className={"size-9 rounded-full border-2 shadow " + (value[k] === c ? "border-neutral-900 ring-2 ring-[var(--brand,#111)] dark:border-white" : "border-white dark:border-neutral-700")} style={{ background: css }} />
+      ))}
+      <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+        <input type="color" aria-label={su(lang, "c_custom")} value={HEX.test(value[k] ?? "") ? value[k] : start ?? "#4f46e5"} onChange={(e) => set({ [k]: e.target.value })} className={"size-9 cursor-pointer rounded-full border-0 bg-transparent p-0 " + (HEX.test(value[k] ?? "") ? "ring-2 ring-[var(--brand,#111)]" : "")} />
+        <span className="opacity-70">{su(lang, "c_custom")}</span>
+      </label>
+    </div>
+  );
   return (
-    <details className="rounded-xl border border-black/10 p-3 dark:border-white/15" open={Object.keys(value).length > 0}>
-      <summary className="cursor-pointer text-sm font-semibold">{su(lang, "style")}</summary>
-      <div className="mt-3 space-y-3">
-        {seen && (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-black/5 px-3 py-2 text-sm dark:bg-white/10">
-            <span className="font-medium opacity-70">{su(lang, "now")} :</span>
-            <span style={{ fontFamily: `'${seen.font}'` }}>{seen.font}</span>
-            <span>
-              {seen.px} {su(lang, "px")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-4 rounded-full border border-black/20 dark:border-white/30" style={{ background: seen.color }} />
-              <span className="font-mono text-xs">{seen.color}</span>
-            </span>
-            {seen.bold && <span className="font-bold">{su(lang, "bold")}</span>}
-            {seen.italic && <span className="italic">{su(lang, "italic")}</span>}
+    <div className="space-y-4" data-usin-style="">
+      {button && (
+        <>
+          <div className="space-y-1.5">
+            <p className={h}>{su(lang, "shape")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(["pill", "round", "square"] as const).map((x) => (
+                <button key={x} type="button" className={chip(value.shape === x)} onClick={() => set({ shape: value.shape === x ? undefined : x })}>{su(lang, "sh_" + x)}</button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className={h}>{su(lang, "fill")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(["full", "line", "none"] as const).map((x) => (
+                <button key={x} type="button" className={chip(value.fill === x)} onClick={() => set({ fill: value.fill === x ? undefined : x })}>{su(lang, "f_" + x)}</button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className={h}>{su(lang, "bgB")}</p>
+            {swatches("bg")}
+          </div>
+        </>
+      )}
+      <div className="space-y-1.5">
+        <p className={h}>{su(lang, button ? "colorT" : "color")}</p>
+        {swatches("color", seen?.color)}
+        {low && (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-500/15 p-2 text-sm text-amber-800 dark:text-amber-200">
+            {su(lang, "low")}
+            <button type="button" className="underline" onClick={() => set({ color: contrastOf("#171717", anchor) >= contrastOf("#ffffff", anchor) ? "ink" : "white" })}>
+              {su(lang, "fix")}
+            </button>
           </p>
         )}
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium opacity-70">{su(lang, "size")}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {SIZES.map(([k]) => (
-              <button key={k} type="button" className={chip((value.size ?? "md") === k)} onClick={() => set({ size: k === "md" ? undefined : k })}>
-                {su(lang, "s_" + k)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium opacity-70">{su(lang, "color")}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {COLORS.map(([k, css]) => (
-              <button key={k} type="button" title={su(lang, "c_" + k)} aria-label={su(lang, "c_" + k)} onClick={() => set({ color: value.color === k ? undefined : k })} className={"size-9 rounded-full border-2 shadow " + (value.color === k ? "border-neutral-900 ring-2 ring-[var(--brand,#111)] dark:border-white" : "border-white dark:border-neutral-700")} style={{ background: css }} />
-            ))}
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input type="color" aria-label={su(lang, "c_custom")} value={HEX.test(value.color ?? "") ? value.color : seen?.color ?? "#4f46e5"} onChange={(e) => set({ color: e.target.value })} className="size-9 cursor-pointer rounded-full border-0 bg-transparent p-0" />
-              <span className="opacity-70">{su(lang, "c_custom")}</span>
-            </label>
-          </div>
-          {low && (
-            <p className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-500/15 p-2 text-sm text-amber-800 dark:text-amber-200">
-              {su(lang, "low")}
-              <button type="button" className="underline" onClick={() => set({ color: contrastOf("#171717", anchor) >= contrastOf("#ffffff", anchor) ? "ink" : "white" })}>
-                {su(lang, "fix")}
-              </button>
-            </p>
-          )}
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium opacity-70">{su(lang, "font")}</p>
-          <select className={field} value={value.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
-            <option value="">{seen ? `${su(lang, "original")}${value.font ? "" : ` (${seen.font})`}` : "—"}</option>
-            <option value="title">{su(lang, "fTitle")}</option>
-            <option value="text">{su(lang, "fText")}</option>
-            {fonts.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-        </div>
+      </div>
+      <div className="space-y-1.5">
+        <p className={h}>{su(lang, "font")}{seen && !value.font ? ` (${seen.font})` : ""}</p>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={chip(value.bold === true) + " font-bold"} onClick={() => set({ bold: value.bold === true ? undefined : true })}>
-            {su(lang, "bold")}
-          </button>
-          <button type="button" className={chip(value.italic === true) + " italic"} onClick={() => set({ italic: value.italic === true ? undefined : true })}>
-            {su(lang, "italic")}
-          </button>
-          {(["left", "center", "right"] as const).map((a) => (
-            <button key={a} type="button" className={chip(value.align === a)} onClick={() => set({ align: value.align === a ? undefined : a })}>
-              {su(lang, a)}
+          {[["title", su(lang, "fTitle")], ["text", su(lang, "fText")], ...fonts.map((f) => [f, f])].map(([f, name]) => (
+            <button key={f} type="button" aria-pressed={value.font === f} className={chip(value.font === f)} style={{ fontFamily: fontOf(f) }} onClick={() => set({ font: value.font === f ? undefined : f })}>
+              {name}
             </button>
           ))}
         </div>
-        {Object.keys(value).length > 0 && (
-          <button type="button" className={ghost} onClick={() => onChange({})}>
-            {su(lang, "original")}
-          </button>
-        )}
       </div>
-    </details>
+      {!light && (
+        <>
+          <div className="space-y-1.5">
+            <p className={h}>{su(lang, "size")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SIZES.map(([x]) => (
+                <button key={x} type="button" className={chip((value.size ?? "md") === x)} onClick={() => set({ size: x === "md" ? undefined : x })}>
+                  {su(lang, "s_" + x)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className={chip(value.bold === true) + " font-bold"} onClick={() => set({ bold: value.bold === true ? undefined : true })}>
+              {su(lang, "bold")}
+            </button>
+            <button type="button" className={chip(value.italic === true) + " italic"} onClick={() => set({ italic: value.italic === true ? undefined : true })}>
+              {su(lang, "italic")}
+            </button>
+            {!button && !noAlign &&
+              (["left", "center", "right"] as const).map((x) => (
+                <button key={x} type="button" className={chip(value.align === x)} onClick={() => set({ align: value.align === x ? undefined : x })}>
+                  {su(lang, x)}
+                </button>
+              ))}
+          </div>
+        </>
+      )}
+      {Object.keys(value).some((x) => x !== "hide") && (
+        <button type="button" className={ghost} onClick={() => onChange(value.hide ? { hide: true } : {})}>
+          {su(lang, "original")}
+        </button>
+      )}
+    </div>
   );
 }
 
-export function Editable({ k, as = "span", className, multiline, fallback }: { k: string; as?: any; className?: string; multiline?: boolean; /** Text shown until the admin writes their own. */ fallback?: string }) {
-  const { text, get, save, remove, editMode, lang } = useContentSoft();
-  const value = text(k) || fallback || "";
-  const st = parseStyle(get(k + ".style"));
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const [draftStyle, setDraftStyle] = useState<TextStyle>(st);
-  const [seen, setSeen] = useState<SeenStyle | null>(null);
+/** The pages of the site, as the menus and the links of the page name them. */
+function sitePages(): [string, string][] {
+  const out = new Map<string, string>();
+  document.querySelectorAll<HTMLAnchorElement>('nav a[href^="/"], header a[href^="/"], footer a[href^="/"], main a[href^="/"]').forEach((a) => {
+    const to = a.getAttribute("href") ?? "";
+    const name = a.textContent?.replace(/[→←]/g, "").trim() ?? "";
+    if (name && name.length < 40 && !out.has(to) && !(manager.path && to.startsWith(manager.path))) out.set(to, name);
+  });
+  return [...out].sort((x, y) => x[1].localeCompare(y[1]));
+}
+
+/**
+ * The one window that changes a text or a button of the site, wherever it is (page, section, button): its words, its
+ * link, its look, with a live preview on the real background.
+ */
+export function TextSheet({ open, onClose, text, multiline, style, seen, anchor, button, link, linkOnly, canHide, noAlign, className, as: Tag = "p", onSave }: {
+  open: boolean; onClose: () => void; text: string; multiline?: boolean; style: TextStyle; seen?: SeenStyle | null; anchor: Element | null; button?: boolean;
+  /** Address of the button (undefined: not changeable here, a phone number for example). */ link?: string; linkOnly?: boolean; canHide?: boolean; noAlign?: boolean; className?: string; as?: any;
+  onSave: (v: { text: string; style: TextStyle; link?: string }) => Promise<unknown>;
+}) {
+  const { lang } = useContentSoft();
+  const [draft, setDraft] = useState(text);
+  const [st, setSt] = useState<TextStyle>(style);
+  const [to, setTo] = useState(link ?? "");
+  const [other, setOther] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const anchor = useRef<HTMLDivElement>(null);
-  useUnsaved(editing && draft !== value);
+  const [pages, setPages] = useState<[string, string][]>([]);
+  const changed = open && (draft !== text || JSON.stringify(st) !== JSON.stringify(style) || to !== (link ?? ""));
+  useUnsaved(changed);
+  useEffect(() => {
+    if (!open) return;
+    setDraft(text);
+    setSt(style);
+    setTo(link ?? "");
+    setError(null);
+    const list = link === undefined ? [] : sitePages();
+    setPages(list);
+    setOther(Boolean(link) && !list.some(([x]) => x === link));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const leave = async () => {
+    if (!changed || (await canLeave())) onClose();
+  };
+  if (!open) return null;
+  const back = anchor ? `rgb(${backgroundOf(button ? anchor.parentElement : anchor).join(",")})` : undefined;
+  const h = "text-sm font-semibold";
+  return (
+    // The window is drawn above the page, but React still passes its clicks to the text, link or section around it.
+    <span style={{ display: "contents" }} data-usin-tools="" onClick={(e) => e.stopPropagation()}>
+      <Sheet open onClose={() => void leave()} title={su(lang, button ? "titleB" : "title")}>
+        <div className="space-y-5 pb-2 text-left font-sans text-base font-normal normal-case not-italic leading-normal tracking-normal text-neutral-900 dark:text-neutral-100">
+          <div className="sticky top-16 z-[5] max-h-40 overflow-auto rounded-2xl shadow-sm border border-black/10 p-4 dark:border-white/15" style={{ background: back, color: seen?.color }}>
+            {button ? (
+              <span className={cleanFor(className, st)} style={buttonStyle(st)}><ButtonWords st={st}>{draft}</ButtonWords></span>
+            ) : (
+              <Tag className={className} style={st.align ? { textAlign: st.align } : undefined}><Styled st={st}>{multiline ? <Paragraphs text={draft} /> : draft}</Styled></Tag>
+            )}
+          </div>
+          {!linkOnly && (
+            <label className="block space-y-1.5">
+              <span className={h}>{su(lang, button ? "wordsB" : "words")}</span>
+              {multiline ? <textarea className={field + " min-h-32"} value={draft} onChange={(e) => setDraft(e.target.value)} /> : <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+            </label>
+          )}
+          {link !== undefined && (
+            <div className="space-y-1.5">
+              <label className="block space-y-1.5">
+                <span className={h}>{su(lang, button ? "goes" : "goesL")}</span>
+                <select className={field} value={other ? "*" : to} onChange={(e) => { setOther(e.target.value === "*"); if (e.target.value !== "*") setTo(e.target.value); }}>
+                  {!other && !pages.some(([x]) => x === to) && <option value={to}>{to}</option>}
+                  {pages.map(([x, name]) => <option key={x} value={x}>{name}</option>)}
+                  <option value="*">{su(lang, "otherUrl")}…</option>
+                </select>
+              </label>
+              {other && <input className={field} inputMode="url" aria-label={su(lang, "otherUrl")} placeholder="https://…" value={to} onChange={(e) => setTo(e.target.value)} />}
+            </div>
+          )}
+          <StyleEditor value={st} onChange={setSt} lang={lang} anchor={anchor} seen={seen} button={button} noAlign={noAlign} />
+          {canHide && (
+            <button type="button" className={ghost + (st.hide ? "" : " text-red-600")} onClick={() => setSt(st.hide ? (({ hide: _h, ...rest }) => rest)(st) : { ...st, hide: true })}>
+              {su(lang, st.hide ? "showAgain" : "hide")}
+            </button>
+          )}
+          {st.hide && <p className="rounded-lg bg-amber-500/15 p-2 text-sm">{su(lang, "hidden")}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div className="sticky bottom-[calc(-1rem-env(safe-area-inset-bottom))] z-[5] flex justify-end gap-2 border-t border-black/10 bg-white pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] dark:border-white/15 dark:bg-neutral-900">
+            <button type="button" className={ghost} onClick={() => void leave()}>{ui(lang, "cancel")}</button>
+            <button
+              type="button"
+              className={primary}
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await onSave({ text: draft.trim(), style: st, link: link === undefined ? undefined : safeLink(to) || link });
+                  onClose();
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+                setBusy(false);
+              }}
+            >
+              {ui(lang, "save")}
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    </span>
+  );
+}
+/** An address typed by hand: a page (/…), a site (https://…), an email or a phone number; nothing else (never a script). */
+export function safeLink(to: string): string {
+  const v = to.trim();
+  if (!v || /^(\/|#|https?:\/\/|mailto:|tel:)/i.test(v)) return v;
+  if (/^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(v)) return "mailto:" + v;
+  if (/^\+?[\d ().-]{8,}$/.test(v)) return "tel:" + v.replace(/[^+\d]/g, "");
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)) return "https://" + v;
+  return /^[\w-]+$/.test(v) ? "/" + v : "";
+}
+/** The design's forced colors (« !bg-white ») step aside once the manager chose their own. */
+export function cleanFor(className: string | undefined, st: TextStyle) {
+  return st.bg || st.fill || st.color ? (className ?? "").replace(/(^|\s)(?:[\w-]+:)*!(?:bg|text|border)-\S+/g, " ") : className;
+}
+
+/** Saves what the window returns for a key: its words (in the language shown), its look, its address. */
+function useKeySave(k: string) {
+  const { get, save, remove } = useContentSoft();
+  return async (v: { text: string; style: TextStyle; link?: string }, was: { text: string; style: TextStyle; link?: string }) => {
+    if (v.text !== was.text) await save(k, v.text);
+    if (JSON.stringify(v.style) !== JSON.stringify(was.style)) {
+      if (Object.keys(v.style).length) await save(k + ".style", v.style, { translated: false });
+      else if (get(k + ".style")) await remove(k + ".style");
+    }
+    if (v.link !== undefined && v.link !== was.link) await save(k + ".to", v.link, { translated: false });
+  };
+}
+
+/** A text of the site, changed in one tap by an admin in edit mode: its words, font, size, color, alignment, or hidden. */
+export function Editable({ k, as = "span", className, multiline, fallback, before, after }: { k: string; as?: any; className?: string; multiline?: boolean; /** Text shown until the admin writes their own. */ fallback?: string; /** Fixed around the text (quotes, an icon…). */ before?: ReactNode; after?: ReactNode }) {
+  const { text, get, editMode, lang } = useContentSoft();
+  const value = text(k) || fallback || "";
+  const st = parseStyle(get(k + ".style"));
+  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [seen, setSeen] = useState<SeenStyle | null>(null);
+  const store = useKeySave(k);
   // Several paragraphs: a block (the dashed frame then surrounds the whole text).
   const Tag = multiline && as === "span" ? "div" : as;
   const content = multiline ? <Paragraphs text={value} /> : value;
   const align = st.align ? { textAlign: st.align } : undefined;
   const has = Object.keys(st).length > 0;
-  if (!editMode) return <Tag className={className} style={align}>{has ? <Styled st={st}>{content}</Styled> : content}</Tag>;
-  if (editing)
-    return (
-      <div ref={anchor} className="space-y-2 rounded-2xl border-2 border-dashed border-[var(--brand)] bg-white p-2 text-left text-base font-normal tracking-normal text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
-        {multiline ? (
-          <textarea className={field + " min-h-32"} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-        ) : (
-          <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-        )}
-        <StyleEditor value={draftStyle} onChange={setDraftStyle} lang={lang} anchor={anchor.current?.parentElement ?? null} seen={seen} />
-        {Object.keys(draftStyle).length > 0 && (
-          <div className="overflow-hidden rounded-xl border border-black/10 p-3 dark:border-white/15">
-            <p className="mb-1 text-xs opacity-60">{su(lang, "preview")}</p>
-            <Tag className={className} style={draftStyle.align ? { textAlign: draftStyle.align } : undefined}>
-              <Styled st={draftStyle}>{multiline ? <Paragraphs text={draft} /> : draft}</Styled>
-            </Tag>
-          </div>
-        )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={primary}
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                if (draft.trim() !== value) await save(k, draft.trim());
-                if (JSON.stringify(draftStyle) !== JSON.stringify(st)) {
-                  if (Object.keys(draftStyle).length) await save(k + ".style", draftStyle, { translated: false });
-                  else await remove(k + ".style");
-                }
-                setEditing(false);
-              } catch (e) {
-                setError((e as Error).message);
-              }
-              setBusy(false);
-            }}
-          >
-            {ui(lang, "save")}
-          </button>
-          <button type="button" className={ghost} onClick={() => setEditing(false)}>
-            {ui(lang, "cancel")}
-          </button>
-        </div>
-      </div>
-    );
+  if (!editMode) return st.hide ? null : <Tag className={className} style={align}>{has ? <Styled st={st}>{before}{content}{after}</Styled> : <>{before}{content}{after}</>}</Tag>;
   return (
-    <Tag
-      className={(className ?? "") + " cursor-text rounded " + outline}
-      style={align}
-      onClick={(e: { preventDefault: () => void; currentTarget: Element }) => {
-        e.preventDefault();
-        try {
-          setSeen(seenOf(e.currentTarget));
-        } catch {
-          setSeen(null);
-        }
-        setDraft(value);
-        setDraftStyle(st);
-        setEditing(true);
-      }}
-    >
-      {has ? <Styled st={st}>{content || ui(lang, "empty")}</Styled> : content || ui(lang, "empty")}
-    </Tag>
+    <>
+      <Tag
+        data-usin-text={k}
+        className={(className ?? "") + " cursor-pointer rounded " + outline + (st.hide ? " opacity-40" : "")}
+        style={align}
+        onClick={(e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            setSeen(seenOf(e.currentTarget));
+          } catch {
+            setSeen(null);
+          }
+          setAnchor(e.currentTarget);
+        }}
+      >
+        {has ? <Styled st={st}>{before}{content || ui(lang, "empty")}{after}</Styled> : <>{before}{content || ui(lang, "empty")}{after}</>}
+      </Tag>
+      <TextSheet open={Boolean(anchor)} onClose={() => setAnchor(null)} text={value} multiline={multiline} style={st} seen={seen} anchor={anchor} canHide className={className} as={typeof Tag === "string" && Tag !== "li" ? Tag : "p"} onSave={(v) => store(v, { text: value, style: st })} />
+    </>
+  );
+}
+
+/**
+ * A button or a link of the site, changed in one tap by an admin in edit mode: its words, where it leads, its shape and
+ * colors, or hidden. <EditableLink k="home.hero.cta" as={ButtonLink} to="/contact" size="lg" fallback={t("nav.contact")}>icon after</EditableLink>
+ * lockLink: the address is not the manager's to change here (a phone number, a route).
+ */
+export function EditableLink({ k, to, as: As = Link, fallback, className, before, children, lockLink, plain, ...rest }: { k: string; to: string; as?: any; fallback?: string; className?: string; before?: ReactNode; children?: ReactNode; lockLink?: boolean; /** A text link: no button look offered. */ plain?: boolean; [x: string]: unknown }) {
+  const { text, get, editMode, lang } = useContentSoft();
+  const value = text(k) || fallback || "";
+  const st = parseStyle(get(k + ".style"));
+  const goes = (lockLink ? "" : safeLink(text(k + ".to"))) || to;
+  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [seen, setSeen] = useState<SeenStyle | null>(null);
+  const store = useKeySave(k);
+  const outer = As === Link && /^(https?:|mailto:|tel:)/i.test(goes);
+  const Tag = outer ? "a" : As;
+  const target = outer ? { href: goes } : { to: goes };
+  const words = <>{before}<ButtonWords st={st}>{value || ui(lang, "empty")}</ButtonWords>{children}</>;
+  const cls = cleanFor(className, st);
+  if (!editMode) return st.hide ? null : <Tag {...target} {...rest} className={cls} style={buttonStyle(st)}>{words}</Tag>;
+  return (
+    <>
+      <Tag
+        {...target}
+        {...rest}
+        data-usin-text={k}
+        className={(cls ?? "") + " " + outline + (st.hide ? " opacity-40" : "")}
+        style={buttonStyle(st)}
+        onClick={(e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            setSeen(seenOf(e.currentTarget));
+          } catch {
+            setSeen(null);
+          }
+          setAnchor(e.currentTarget);
+        }}
+      >
+        {words}
+      </Tag>
+      <TextSheet open={Boolean(anchor)} onClose={() => setAnchor(null)} text={value} style={st} seen={seen} anchor={anchor} button={!plain} noAlign link={lockLink ? undefined : goes} canHide className={anchor?.className.replace(outline, "").replace("opacity-40", "")} as="span" onSave={(v) => store(v, { text: value, style: st, link: goes })} />
+    </>
   );
 }
 
@@ -1237,7 +1450,11 @@ export function SectionBackground({ k }: { k: string }) {
  * A section of a page. block: the brick it corresponds to (type and its current content), so the manager can give it
  * another layout, background or dates; its own design stays the « D'origine » layout until they choose another one.
  */
-export type PageSection = { id: string; label: string; node: ReactNode; fixed?: boolean; block?: { type: string; [k: string]: unknown } };
+export type PageSection = {
+  id: string; label: string; node: ReactNode; fixed?: boolean; block?: { type: string; [k: string]: unknown };
+  /** The keys of the texts the section shows, by field of its brick ({ title: "home.intro.title", text: "home.intro.body", label: "home.intro.cta" }): their words, look and link follow when it takes another layout or kind, and « Changer » changes them on the page. */
+  keys?: Partial<Record<"kicker" | "title" | "text" | "note" | "label" | "label2" | "image", string>>;
+};
 
 // The bricks (./blocks): loaded only when a page has added sections or the manager edits (no weight for the others).
 const BlockView = lazy(() => import("./blocks").then((m) => ({ default: m.BlockView })));
@@ -1248,7 +1465,7 @@ const SOURCE: Record<string, string> = { services: "Offers", categories: "Offers
 const GO: Record<string, string> = { Offers: "?p=offers", Agenda: "?p=agenda", Reviews: "?p=clients&s=reviews", Posts: "?p=site&s=posts", Infos: "?p=site&s=content" };
 type SavedBlock = { id: string; type: string; layout: string; title?: string; [k: string]: unknown };
 type When = { from?: string; to?: string };
-type Plan = { order?: string[]; hidden?: string[]; removed?: string[]; custom?: Record<string, SavedBlock>; when?: Record<string, When> };
+type Plan = { order?: string[]; hidden?: string[]; removed?: string[]; custom?: Record<string, SavedBlock>; when?: Record<string, When>; /** Names given by the manager (seen by them only). */ names?: Record<string, string> };
 const today = () => new Date().toLocaleDateString("en-CA");
 const activeOn = (w?: When) => !w || ((!w.from || today() >= w.from) && (!w.to || today() <= w.to));
 
@@ -1260,7 +1477,8 @@ const activeOn = (w?: When) => !w || ((!w.from || today() >= w.from) && (!w.to |
  * code added later appears at its place. <Sections k="home.sections" items={[{ id: "hero", label: "Haut de page", node: <Hero />, fixed: true }, …]} />
  */
 export function Sections({ k, items }: { k: string; items: PageSection[] }) {
-  const { get, save, editMode, setEditMode, lang } = useContent();
+  const { get, save, remove, editMode, setEditMode, lang } = useContent();
+  const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [studio, setStudio] = useState<{ id: string | null; at?: number } | null>(null);
   const [datesOf, setDatesOf] = useState<string | null>(null);
@@ -1281,7 +1499,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
       const before = movable[movable.indexOf(item) - 1];
       known.splice(before && known.includes(before) ? known.indexOf(before) + 1 : custom[item.id] ? known.length : 0, 0, item);
     }
-    return { list: [...fixed, ...known], hidden: new Set(o.hidden ?? []), removed: new Set(o.removed ?? []), custom, when: { ...(o.when ?? {}) } };
+    return { list: [...fixed, ...known], hidden: new Set(o.hidden ?? []), removed: new Set(o.removed ?? []), custom, when: { ...(o.when ?? {}) }, names: { ...(o.names ?? {}) } };
   };
   const current = plan(saved);
   const [draft, setDraft] = useState(current);
@@ -1289,8 +1507,8 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     if (open) setDraft(plan(saved));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const persist = (d: typeof draft) => save(k, { order: d.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...d.hidden], removed: [...d.removed], custom: d.custom, when: d.when }, { translated: false });
-  const flat = (d: typeof draft) => JSON.stringify([d.list.map((x) => x.id), [...d.hidden].sort(), [...d.removed].sort(), d.custom, d.when]);
+  const persist = (d: typeof draft) => save(k, { order: d.list.filter((i) => !i.fixed).map((i) => i.id), hidden: [...d.hidden], removed: [...d.removed], custom: d.custom, when: d.when, ...(Object.keys(d.names).length ? { names: d.names } : {}) }, { translated: false });
+  const flat = (d: typeof draft) => JSON.stringify([d.list.map((x) => x.id), [...d.hidden].sort(), [...d.removed].sort(), d.custom, d.when, d.names]);
   const orderChanged = open && flat(draft) !== flat(current);
   useUnsaved(orderChanged);
   const closeOrder = async () => {
@@ -1309,9 +1527,13 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     else hidden.add(id);
     setDraft({ ...draft, hidden });
   };
+  // Its name in the space: the one the manager gave, else the title the visitors read, else what the section is.
   const label = (i: PageSection) => {
-    const c = (open ? draft : current).custom[i.id];
-    return c && !items.some((x) => x.id === i.id) ? String(c.title || i.label || c.type) : i.label;
+    const d = open ? draft : current;
+    const c = d.custom[i.id];
+    const own = !items.some((x) => x.id === i.id);
+    const title = c && (own || c.layout !== "original") ? c.title : i.fixed ? "" : i.block?.title;
+    return d.names[i.id] || String(title || "").trim() || i.label || String(c?.type ?? "");
   };
   const status = (id: string, w = draft.when[id]) => (!w || activeOn(w) ? null : w.from && today() < w.from ? ui(lang, "soonS") : ui(lang, "pastS"));
   const ghost = "rounded-full border border-black/10 px-2.5 py-1 text-sm disabled:opacity-30 dark:border-white/15";
@@ -1361,10 +1583,50 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     }
     return { ...d, removed: new Set([...d.removed, id]) };
   };
-  // The brick of an original section, filled with its current content, shown first with its own design.
-  const brickOf = (id: string) => {
+  // The brick of an original section, filled with its current content (words, look, links), shown first with its own design.
+  const brickOf = (id: string): SavedBlock | null => {
     const it = items.find((x) => x.id === id);
-    return it?.block ? { space: "m", ...it.block, id, layout: "original", title: it.block.title ?? it.label } : null;
+    if (!it?.block) return null;
+    const st: Record<string, TextStyle> = {};
+    const links: Record<string, string> = {};
+    for (const [f, key] of Object.entries(it.keys ?? {})) {
+      const look = f === "image" ? {} : (({ hide: _h, ...rest }) => rest)(parseStyle(get(key + ".style")));
+      if (Object.keys(look).length) st[f] = look;
+      const to = f === "label" || f === "label2" ? String(get(key + ".to") ?? "") : "";
+      if (to) links[f === "label" ? "to" : "to2"] = to;
+    }
+    return { space: "m", ...it.block, ...links, ...(Object.keys(st).length ? { st } : {}), id, layout: "original", title: String(it.block.title ?? it.label) };
+  };
+  // « Changer » in its own design: always what the page shows now; in another layout: the brick saved.
+  const blockOf = (d: typeof current, id: string) => {
+    const c = d.custom[id];
+    const own = !c || c.layout === "original" ? brickOf(id) : null;
+    return own ? { ...own, ...(c?.was ? { was: c.was } : {}) } : (c ?? null);
+  };
+  /** Saved in its own design: the texts, looks and links go to the page's own texts. */
+  const toPage = async (id: string, b: SavedBlock) => {
+    const keys = items.find((x) => x.id === id)?.keys ?? {};
+    const was = brickOf(id);
+    if (!was) return;
+    const tr = (x: SavedBlock, f: string) => (lang === languages[0] ? x[f] : ((x.i18n as Record<string, Record<string, unknown>> | undefined)?.[lang]?.[f] ?? x[f])) as string | undefined;
+    for (const [f, key] of Object.entries(keys)) {
+      const v = tr(b, f);
+      if (v !== undefined && v !== tr(was, f)) await save(key, v, f === "image" ? { translated: false } : {});
+      if (f === "image") continue;
+      const look = (b.st as Record<string, TextStyle> | undefined)?.[f] ?? {};
+      if (JSON.stringify(look) !== JSON.stringify((was.st as Record<string, TextStyle> | undefined)?.[f] ?? {})) {
+        const hidden = parseStyle(get(key + ".style")).hide ? { hide: true } : {};
+        if (Object.keys({ ...look, ...hidden }).length) await save(key + ".style", { ...look, ...hidden }, { translated: false });
+        else await remove(key + ".style");
+      }
+      const to = f === "label" ? "to" : f === "label2" ? "to2" : "";
+      if (to && b[to] !== undefined && b[to] !== was[to]) await save(key + ".to", b[to], { translated: false });
+    }
+  };
+  // Filled by the offers, the calendar, the reviews or a form of the page: its kind stays (it can be hidden, or another one added).
+  const lockedType = (id: string) => {
+    const it = items.find((x) => x.id === id);
+    return Boolean(it && (it.fixed || !it.block || SOURCE[it.block.type] || it.block.type === "newsletter"));
   };
   return (
     <>
@@ -1373,7 +1635,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
         const isBrick = Boolean(c && c.layout !== "original");
         const body = isBrick ? (
           <Suspense fallback={null}>
-            <BlockView block={c as never} />
+            <BlockView block={c as never} onChange={editMode ? (b: unknown) => act((d) => ({ ...d, custom: { ...d.custom, [i.id]: b as SavedBlock } })) : undefined} />
           </Suspense>
         ) : (
           i.node
@@ -1392,6 +1654,8 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
             className="relative mb-14 outline-dashed outline-2 -outline-offset-2 outline-[var(--brand,#111)]/35"
             onClickCapture={(e) => {
               const el = e.target as HTMLElement;
+              // A text, a button or a photo of the section: its own window.
+              if (el.closest("[data-usin-text]")) return;
               if (el.closest("[data-usin-tools],input,textarea,select,label,summary,video,audio,[contenteditable],[role=dialog]") || !e.currentTarget.contains(el)) return;
               // A service or a product shown here: its own sheet, without leaving the page.
               const href = el.closest("a[href]")?.getAttribute("href") ?? "";
@@ -1413,7 +1677,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
             <div data-usin-tools="" className="relative z-20 flex items-center gap-2 border-b border-[var(--brand,#111)]/15 bg-[color-mix(in_srgb,var(--brand,#111)_9%,white)] py-1.5 pl-4 pr-2 text-left font-sans text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{label(i)}</span>
-                <span className="line-clamp-2 text-xs opacity-70">{ui(lang, "from" + from)}</span>
+                <span className="line-clamp-2 text-xs opacity-70">{ui(lang, "from" + (from === "Own" ? "Page" : from))}</span>
               </span>
               {editable && <button type="button" className="min-h-10 shrink-0 rounded-full bg-[var(--brand,#111)] px-4 text-sm font-semibold text-white transition active:scale-95" onClick={change}>{ui(lang, "change")}</button>}
               {!i.fixed && (
@@ -1453,6 +1717,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
                 <>
                   <button type="button" className={line} disabled={pos <= 0 || current.list[pos - 1]?.fixed} onClick={go(() => void act((d) => swap(d, pos, -1)))}>{ui(lang, "up")}</button>
                   <button type="button" className={line} disabled={pos >= current.list.length - 1} onClick={go(() => void act((d) => swap(d, pos, 1)))}>{ui(lang, "down")}</button>
+                  <button type="button" className={line} onClick={go(() => setNaming({ id: it.id, name: current.names[it.id] ?? "" }))}>{ui(lang, "nameS")}</button>
                   {mine && <button type="button" className={line} onClick={go(() => void act((d) => duplicate(d, it.id)))}>{ui(lang, "dupS")}</button>}
                   <button type="button" className={line} onClick={go(() => void act((d) => ({ ...d, hidden: new Set([...d.hidden, it.id]) })))}>{ui(lang, "hideS")}</button>
                   <button type="button" className={line} onClick={go(() => { setDatesOf(it.id); setOpen(true); })}>{ui(lang, "datesS")}</button>
@@ -1465,6 +1730,26 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
               );
             })()}
           </div>
+        </Sheet>
+      )}
+      {editMode && naming && (
+        <Sheet open onClose={() => setNaming(null)} title={ui(lang, "nameS")}>
+          <form className="space-y-3 pb-2" onSubmit={(e) => {
+            e.preventDefault();
+            const { id, name } = naming;
+            setNaming(null);
+            void act((d) => {
+              const { [id]: _old, ...names } = d.names;
+              return { ...d, names: name.trim() ? { ...names, [id]: name.trim() } : names };
+            });
+          }}>
+            <p className="text-sm opacity-70">{ui(lang, "nameHint")}</p>
+            <input className={field} autoFocus maxLength={60} aria-label={ui(lang, "nameS")} placeholder={label(current.list.find((x) => x.id === naming.id) ?? { id: "", label: "", node: null })} value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} />
+            <div className="flex justify-end gap-2">
+              <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={() => setNaming(null)}>{ui(lang, "cancel")}</button>
+              <button type="submit" className="rounded-xl bg-[var(--brand,#111)] px-4 py-2 text-sm font-medium text-white">{ui(lang, "save")}</button>
+            </div>
+          </form>
         </Sheet>
       )}
       {editMode && ask && (
@@ -1582,7 +1867,9 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
         <Suspense fallback={null}>
           <BlockStudio
             open
-            block={studio.id ? ((studioBase.custom[studio.id] ?? brickOf(studio.id)) as never) : null}
+            block={studio.id ? (blockOf(studioBase, studio.id) as never) : null}
+            own={Object.keys(items.find((x) => x.id === studio.id)?.keys ?? {})}
+            typeLocked={Boolean(studio.id && lockedType(studio.id))}
             original={Boolean(studio.id && items.find((x) => x.id === studio.id && x.node))}
             when={studio.id ? studioBase.when[studio.id] : undefined}
             onClose={() => setStudio(null)}
@@ -1596,6 +1883,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
               setStudio(null);
             }}
             onSave={async (b, w) => {
+              if (b.layout === "original") await toPage(b.id, b as unknown as SavedBlock);
               const base = studioBase;
               const isNew = !base.custom[b.id] && !items.some((x) => x.id === b.id);
               const when = { ...base.when };
@@ -1617,13 +1905,16 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
 }
 
 /** A list of short texts (bullet points, tags…), edited in a sheet by an admin: <EditableList k="home.benefits" render={(items) => …} />. */
-export function EditableList({ k, render }: { k: string; render: (items: string[]) => ReactNode }) {
+export function EditableList({ k, render, styled }: { k: string; /** The items are drawn inside <KeyStyle k={k}>: their look can be changed too. */ styled?: boolean; render: (items: string[]) => ReactNode }) {
   const { get, save, editMode, lang } = useContent();
   const raw = get(k);
   const items: string[] = Array.isArray(raw) ? (raw as string[]) : [];
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>(items);
   const [busy, setBusy] = useState(false);
+  const st = parseStyle(get(k + ".style"));
+  const [look, setLook] = useState<TextStyle>(st);
+  const store = useKeySave(k);
   if (!editMode) return <>{render(items)}</>;
   const move = (i: number, d: number) => {
     const next = [...draft];
@@ -1633,12 +1924,23 @@ export function EditableList({ k, render }: { k: string; render: (items: string[
     setDraft(next);
   };
   return (
-    <div className={"rounded-2xl " + outline}>
+    <div
+      data-usin-text={k}
+      className={"cursor-pointer rounded-2xl " + outline}
+      onClick={(e) => {
+        // Touching any item opens the list (the window itself is drawn elsewhere).
+        if (!e.currentTarget.contains(e.target as Node)) return;
+        setDraft(items);
+        setLook(st);
+        setOpen(true);
+      }}
+    >
       <button
         type="button"
         className={ghost + " mb-2"}
         onClick={() => {
           setDraft(items);
+          setLook(st);
           setOpen(true);
         }}
       >
@@ -1664,6 +1966,7 @@ export function EditableList({ k, render }: { k: string; render: (items: string[
           <button type="button" className={ghost} onClick={() => setDraft([...draft, ""])}>
             + {ui(lang, "add")}
           </button>
+          {styled && <details className="rounded-xl border border-black/10 p-3 dark:border-white/15"><summary className="cursor-pointer text-sm font-semibold">{su(lang, "style")}</summary><div className="mt-3"><StyleEditor value={look} onChange={setLook} lang={lang} anchor={null} noAlign /></div></details>}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className={ghost} onClick={() => setOpen(false)}>
               {ui(lang, "cancel")}
@@ -1680,6 +1983,7 @@ export function EditableList({ k, render }: { k: string; render: (items: string[
                     draft.map((s) => s.trim()).filter(Boolean),
                     { translated: false },
                   );
+                  await store({ text: "", style: look }, { text: "", style: st });
                   setOpen(false);
                 } finally {
                   setBusy(false);

@@ -141,7 +141,7 @@ export function Footer() {
     ),
     social: (
         <>
-          <p className="font-semibold text-neutral-900 dark:text-neutral-100">{t("footer.follow")}</p>
+          <Editable settingKey="footer.follow.title" as="p" fallback={t("footer.follow")} className="font-semibold text-neutral-900 dark:text-neutral-100" />
           <div className="flex flex-col items-start gap-2">
             {social.data.map((s: any) => (
               <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 min-h-11 rounded-full border border-white/80 dark:border-neutral-800 bg-white/70 dark:bg-neutral-900 px-4 text-sm text-neutral-800 dark:text-neutral-200 hover:border-[var(--brand)] transition-colors">

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { useI18n } from "../lib/i18n";
 import { joinWaitlist, WaitlistButton } from "../lib/engage";
 import { supabase, isConfigured } from "../lib/supabase";
-import { useApp, money, fmtDate, offerPath, imgProps } from "../lib/data";
+import { useApp, money, fmtDate, offerPath, imgProps, Editable } from "../lib/data";
 import type { Offering } from "../lib/defaults";
 import { Badge, Button, ButtonLink, Card, Input } from "./ui";
 import { FacebookIcon, WhatsAppIcon, MessengerIcon } from "./SocialIcons";
@@ -118,6 +118,5 @@ export function OfferWaitlist({ offeringId }: { offeringId: string }) {
 }
 
 export function HealthNote() {
-  const { get } = useApp();
-  return <p className="rounded-xl bg-[var(--brand-accent)]/40 text-neutral-900 dark:text-neutral-100 text-sm p-4">{get("health.warning")}</p>;
+  return <Editable settingKey="health.warning" as="p" className="rounded-xl bg-[var(--brand-accent)]/40 text-neutral-900 dark:text-neutral-100 text-sm p-4" />;
 }

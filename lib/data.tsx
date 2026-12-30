@@ -4,7 +4,7 @@ import { supabase, isConfigured } from "./supabase";
 import { brand } from "./brand";
 import { DEFAULT_SETTINGS, DEFAULT_OFFERINGS, DEFAULT_SESSIONS, type Offering } from "./defaults";
 import { useI18n } from "./i18n";
-import { useContent, useData, Paragraphs, Editable as CEditable, EditableImage as CEditableImage, EditableList as CEditableList } from "./content";
+import { useContent, useData, Paragraphs, Editable as CEditable, EditableLink, KeyStyle, EditableImage as CEditableImage, EditableList as CEditableList } from "./content";
 import { Button, Input } from "../components/ui";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -37,11 +37,11 @@ export function useApp() {
   return { ...c, settings: c.settings as Record<string, any>, get, flag: (k: string) => String(get(k)) === "true", demo: !c.supabase, setDemo: (_b: boolean) => {} };
 }
 
-export { Paragraphs };
+export { Paragraphs, EditableLink, KeyStyle };
 
 /** Texte du site modifiable au crayon (moteur Usin). */
-export function Editable({ settingKey, as, className, multiline }: { settingKey: string; as?: any; className?: string; multiline?: boolean }) {
-  return <CEditable k={settingKey} as={as} className={className} multiline={multiline} />;
+export function Editable({ settingKey, as, className, multiline, fallback, before, after }: { settingKey: string; as?: any; className?: string; multiline?: boolean; fallback?: string; before?: React.ReactNode; after?: React.ReactNode }) {
+  return <CEditable k={settingKey} as={as} className={className} multiline={multiline} fallback={fallback} before={before} after={after} />;
 }
 
 /** Image du site modifiable au crayon (moteur Usin). */
@@ -51,7 +51,7 @@ export function EditableImage({ settingKey, alt, aspect = 4 / 3, className, eage
 
 /** Liste de textes modifiable au crayon (moteur Usin). */
 export function EditableList({ settingKey, render }: { settingKey: string; render: (items: string[]) => React.ReactNode }) {
-  return <CEditableList k={settingKey} render={render} />;
+  return <CEditableList k={settingKey} render={render} styled />;
 }
 
 export function ListEditor({ items, onChange }: { items: string[]; onChange: (v: string[]) => void }) {

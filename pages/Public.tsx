@@ -10,7 +10,7 @@ import { Reviews, useReviews } from "../lib/engage";
 import { notify } from "../lib/notify";
 import { startCheckout } from "../lib/payments";
 import { supabase, isConfigured } from "../lib/supabase";
-import { useApp, Editable, EditableImage, EditableList, Paragraphs, useOfferings, useSessions, useQuery, money, fmtDate, offerPath, isDemoId } from "../lib/data";
+import { useApp, Editable, EditableLink, EditableImage, EditableList, Paragraphs, useOfferings, useSessions, useQuery, money, fmtDate, offerPath, isDemoId } from "../lib/data";
 import { useLocalized, Sections } from "../lib/content";
 import { ShowcaseList } from "../lib/blocks";
 import { ProductList, ProductPage, CartButton } from "../lib/shop";
@@ -179,12 +179,12 @@ export function AboutPage() {
     <Sections
       k="about.sections"
       items={[
-        { id: "main", label: "Portrait et présentation", block: { type: "text", layout: "organic", title: get("about.title"), text: get("about.body"), image: get("about.image") }, node: <Container className="py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
+        { id: "main", label: "Portrait et présentation", block: { type: "text", layout: "organic", title: get("about.title"), text: get("about.body"), image: get("about.image") }, keys: { title: "about.title", text: "about.body", image: "about.image" }, node: <Container className="py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
       <div className="lg:col-span-2"><EditableImage settingKey="about.image" alt="Portrait d'Anne Kételair" aspect={1} eager className="rounded-full mx-auto" /></div>
       <div className="lg:col-span-3 space-y-5">
         <Editable settingKey="about.title" as={H1} className={h1} />
         <Editable settingKey="about.body" multiline className="text-neutral-700 dark:text-neutral-300 leading-relaxed text-[17px]" />
-        <div className="flex flex-wrap gap-3"><ButtonLink to="/rendez-vous">{t("nav.book")}</ButtonLink><ButtonLink to="/formations" variant="outline">{t("nav.trainings")}</ButtonLink></div>
+        <div className="flex flex-wrap gap-3"><EditableLink k="about.cta" as={ButtonLink} to="/rendez-vous" fallback={t("nav.book")} /><EditableLink k="about.cta2" as={ButtonLink} to="/formations" variant="outline" fallback={t("nav.trainings")} /></div>
       </div>
     </Container> },
       ]}
@@ -458,7 +458,7 @@ export function ContactPage() {
             {app.get("biz.hours") && <p className="whitespace-pre-line text-sm">{t("footer.hours")} : {app.get("biz.hours")}</p>}
             <div className="flex flex-wrap gap-2 pt-2">{social.data.map((s) => <ButtonLink key={s.id} to={s.url} size="sm" variant="outline" target="_blank" rel="noopener noreferrer">{s.network}</ButtonLink>)}</div>
           </Card>
-          <ButtonLink to={phoneHref(app.get("biz.phone"))} size="lg" className="w-full"><Phone className="h-5 w-5" />{t("nav.call")}</ButtonLink>
+          <EditableLink k="contact.call" lockLink as={ButtonLink} to={phoneHref(app.get("biz.phone"))} size="lg" className="w-full" fallback={t("nav.call")} before={<Phone className="h-5 w-5" />} />
         </div>
         <Card className="min-w-0 lg:col-span-3 p-6 space-y-4">
           <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">{t("contact.write")}</h2>

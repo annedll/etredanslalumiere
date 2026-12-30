@@ -403,7 +403,7 @@ export function UiRoot() {
   useEffect(() => {
     pushToast = (t) => {
       const id = Date.now() + Math.random();
-      setToasts((list) => [...list, { ...t, id }]);
+      setToasts((list) => [...list.filter((x) => x.text !== t.text), { ...t, id }]);
       setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), t.action ? 5500 : 3200);
     };
     confirmImpl = (text, danger) => new Promise((resolve) => setAsk({ text, danger, resolve }));
