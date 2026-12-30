@@ -1024,6 +1024,16 @@ export function CrudTable({
     for (const c of columns) if (!c.readOnly) payload[c.key] = fromInput(c, editing[c.key]);
     // A new row: a field left empty keeps the database's default (e.g. the order), never a null it refuses.
     if (!editing.id) for (const k of Object.keys(payload)) if (payload[k] === null || payload[k] === undefined) delete payload[k];
+    // Records born elsewhere (bookings, orders, gift cards): only what was really changed is written, so a payment that
+    // arrives while the window is open is never overwritten by the older status shown in it.
+    if (noCreate && editing.id) {
+      const was = JSON.parse(opened.current || "{}") as Row;
+      for (const c of columns) if (!c.readOnly && JSON.stringify(editing[c.key]) === JSON.stringify(was[c.key])) delete payload[c.key];
+      if (!Object.keys(payload).length && !afterSave) {
+        setEditing(null);
+        return onClosed?.();
+      }
+    }
     setBusy(true);
     const q = editing.id ? supabase.from(table).update(payload).eq("id", editing.id) : supabase.from(table).insert({ ...defaults, ...where, ...payload });
     const res = afterSave ? await q.select().single() : await q;
@@ -1033,7 +1043,7 @@ export function CrudTable({
     if (err) return toast(err, "error");
     const before = editing.id ? (data ?? []).find((r) => r.id === editing.id) : undefined;
     // What was there before is kept a moment: « Annuler » puts it back.
-    const back = before && (!afterSave || undoSave) && Object.keys(payload).every((k) => k in before)
+    const back = before && !noCreate && (!afterSave || undoSave) && Object.keys(payload).every((k) => k in before)
       ? async () => {
           const { error: e } = await supabase.from(table).update(Object.fromEntries(Object.keys(payload).map((k) => [k, before[k]]))).eq("id", before.id);
           const e2 = !e && undoSave ? await undoSave(before) : null;
