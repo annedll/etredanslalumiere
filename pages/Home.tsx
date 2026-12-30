@@ -59,7 +59,7 @@ export function HomeModern() {
             <Badge tone="brand" className="!px-4 !py-1.5 !text-sm"><Sparkles className="h-4 w-4" /><Editable settingKey="home.hero.kicker" fallback={kicker} /></Badge>
             <Editable settingKey="home.hero.title" as={H1} className="font-script text-5xl sm:text-6xl lg:text-7xl leading-[1.05] text-[var(--brand)] dark:text-neutral-100" />
             <Editable settingKey="home.hero.subtitle" as="p" className="text-lg sm:text-xl leading-relaxed text-neutral-700 dark:text-neutral-300 max-w-2xl mx-auto lg:mx-0" />
-            <Editable settingKey="home.hero.slogan" fallback={g("biz.slogan")} as="p" before="« " after=" »" className="font-script text-2xl text-neutral-600 dark:text-neutral-400" />
+            <Editable settingKey="home.hero.slogan" fallback={g("biz.slogan")} as="p" quoted className="font-script text-2xl text-neutral-600 dark:text-neutral-400" />
             <div className="flex flex-col sm:flex-row flex-wrap gap-3 justify-center lg:justify-start pt-2">
               <EditableLink k="home.hero.cta" as={ButtonLink} to="/rendez-vous" size="lg" fallback={t("nav.book")}><ArrowRight className="h-4 w-4" /></EditableLink>
               <EditableLink k="home.hero.cta2" as={ButtonLink} to="/soins" size="lg" variant="outline" fallback={t("home.offers")} />

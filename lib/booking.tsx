@@ -19,6 +19,7 @@ import { ProductExtrasButton, ProductList, ProductPage, useProducts } from "./sh
 
 const T: Record<string, Record<string, string>> = {
   fr: {
+    levelsHint: "Une date par niveau. Votre place est gardée à chaque date choisie, en un seul paiement.", later: "À fixer plus tard", noLevelDate: "Pas encore de date : à fixer plus tard.", includes: "Comprend", save: "vous économisez", nextDate: "prochaine date", noDate: "pas encore de date", pickOne: "Choisissez au moins une date.", toFix: "Date à fixer", setDate: "Choisir cette date", dateSet: "C'est noté : votre place est gardée.", bookPack: "Réserver",
     service: "Prestation", price: "Formule", mode: "Comment", place: "Où", slot: "Quand", you: "Vos coordonnées", pay: "Paiement",
     onsite: "Sur place", online: "En ligne (visio)", home: "À domicile", distance: "À distance", tabSlot: "Choisir un créneau", tabCallback: "Être rappelé(e)", callbackHint: "Laissez vos coordonnées : nous vous rappelons pour fixer le moment ensemble.", callbackSend: "Demander à être rappelé(e)", callbackDone: "Demande envoyée : nous vous rappelons très vite.", more: "En savoir plus", nextDates: "Prochaines dates", noDates: "Pas de date prévue pour le moment.", notifyDates: "Me prévenir des prochaines dates", prices: "Tarifs", with: "avec", min: "min", from: "à partir de",
     firstName: "Prénom", lastName: "Nom", email: "Email", phone: "Téléphone", message: "Message (facultatif)",
@@ -36,6 +37,7 @@ const T: Record<string, Record<string, string>> = {
     giftPaid: "Payé avec la carte cadeau", giftRefused: "Cette carte cadeau ne peut pas être utilisée (déjà utilisée ou expirée).", payGift: "Payer avec une carte cadeau", useGift: "Utiliser sur cette réservation",
   },
   en: {
+    levelsHint: "One date per level. Your place is kept on each date you choose, with a single payment.", later: "To be set later", noLevelDate: "No date yet: to be set later.", includes: "Includes", save: "you save", nextDate: "next date", noDate: "no date yet", pickOne: "Choose at least one date.", toFix: "Date to be set", setDate: "Choose this date", dateSet: "Done: your place is kept.", bookPack: "Book",
     service: "Service", price: "Option", mode: "How", place: "Where", slot: "When", you: "Your details", pay: "Payment",
     onsite: "In person", online: "Online (video)", home: "At home", distance: "Remote", tabSlot: "Choose a slot", tabCallback: "Call me back", callbackHint: "Leave your details: we call you back to set a time together.", callbackSend: "Ask to be called back", callbackDone: "Request sent: we will call you back very soon.", more: "Learn more", nextDates: "Next dates", noDates: "No date planned yet.", notifyDates: "Tell me about the next dates", prices: "Prices", with: "with", min: "min", from: "from",
     firstName: "First name", lastName: "Last name", email: "Email", phone: "Phone", message: "Message (optional)",
@@ -53,6 +55,7 @@ const T: Record<string, Record<string, string>> = {
     giftPaid: "Paid with the gift card", giftRefused: "This gift card cannot be used (already used or expired).", payGift: "Pay with a gift card", useGift: "Use it on this booking",
   },
   nl: {
+    levelsHint: "Eén datum per niveau. Uw plaats wordt bij elke gekozen datum bewaard, met één betaling.", later: "Later te bepalen", noLevelDate: "Nog geen datum: later te bepalen.", includes: "Omvat", save: "u bespaart", nextDate: "volgende datum", noDate: "nog geen datum", pickOne: "Kies minstens één datum.", toFix: "Datum te bepalen", setDate: "Deze datum kiezen", dateSet: "Genoteerd: uw plaats is bewaard.", bookPack: "Reserveren",
     service: "Dienst", price: "Formule", mode: "Hoe", place: "Waar", slot: "Wanneer", you: "Uw gegevens", pay: "Betaling",
     onsite: "Ter plaatse", online: "Online (video)", home: "Aan huis", distance: "Op afstand", tabSlot: "Kies een tijdstip", tabCallback: "Bel me terug", callbackHint: "Laat uw gegevens achter: we bellen u terug om samen een moment te kiezen.", callbackSend: "Vraag om teruggebeld te worden", callbackDone: "Aanvraag verzonden: we bellen u snel terug.", more: "Meer weten", nextDates: "Volgende data", noDates: "Nog geen datum gepland.", notifyDates: "Verwittig me bij nieuwe data", prices: "Tarieven", with: "met", min: "min", from: "vanaf",
     firstName: "Voornaam", lastName: "Naam", email: "E-mail", phone: "Telefoon", message: "Bericht (optioneel)",
@@ -77,7 +80,7 @@ function useT() {
 
 // ------------------------------------------------------------------ types and helpers
 
-export type BookingPrice = { id: string; service_id: string; label: string; amount_cents: number; deposit_cents: number | null; installments: number; sort_order: number };
+export type BookingPrice = { id: string; service_id: string; label: string; amount_cents: number; deposit_cents: number | null; installments: number; sort_order: number; /** Groups these other prices of the same service (a full course): one date each, one payment. */ includes?: string[] };
 export type BookingService = {
   id: string; title: string; slug: string | null; summary: string | null; image_url: string | null; duration_min: number;
   kind: "appointment" | "session"; modes: string[]; places: string[]; deposit_cents: number | null; is_published: boolean; sort_order: number;
@@ -86,6 +89,8 @@ export type BookingService = {
   /** How it is paid: onsite, online or both (empty = the setting booking.payment). */
   payment?: "onsite" | "online" | "both" | null;
   prices: BookingPrice[];
+  /** Former addresses, and the service it was brought into (« Réunir »). */
+  old_slugs?: string[]; merged_into?: string | null;
 };
 export type OpenSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; places_left: number; co_host?: string | null };
 type PlanItem = { date: string; amount_cents: number };
@@ -103,9 +108,52 @@ export function useServices() {
   return useData<BookingService[]>("booking:services", async () => {
     if (!supabase) return { data: [], error: null };
     const { data, error } = await supabase.from("usin_services").select("*, prices:usin_service_prices(*)").order("sort_order").order("created_at");
-    const list = ((data ?? []) as BookingService[]).map((s) => ({ ...s, prices: [...(s.prices ?? [])].sort((a, b) => a.sort_order - b.sort_order || a.amount_cents - b.amount_cents) }));
+    // A service brought into another one is no longer shown on its own (its address leads there: useServiceAt).
+    const list = ((data ?? []) as BookingService[]).filter((s) => !s.merged_into).map((s) => ({ ...s, prices: [...(s.prices ?? [])].sort((a, b) => a.sort_order - b.sort_order || a.amount_cents - b.amount_cents) }));
     return { data: list, error };
   });
+}
+
+/** A price that groups others: what it includes, and what it saves (null for an ordinary price). */
+export function packOf(prices: BookingPrice[], p?: BookingPrice | null): { levels: BookingPrice[]; saving: number } | null {
+  const levels = p?.includes?.length ? prices.filter((x) => x.id !== p.id && p.includes!.includes(x.id)) : [];
+  return p && levels.length ? { levels, saving: Math.max(0, levels.reduce((t, x) => t + x.amount_cents, 0) - p.amount_cents) } : null;
+}
+/** « Comprend : Niveau 1, Niveau 2 · vous économisez 85 € » under the name of a pack. */
+export function PackLine({ prices, price, className }: { prices: BookingPrice[]; price: BookingPrice; className?: string }) {
+  const t = useT();
+  const { lang } = useContent();
+  const pack = packOf(prices, price);
+  if (!pack) return null;
+  return (
+    <span className={cn("block text-sm font-normal text-neutral-600 dark:text-neutral-400", className)}>
+      {t("includes")} : {pack.levels.map((x) => x.label).join(", ")}
+      {pack.saving > 0 && <span className="font-semibold text-green-700 dark:text-green-400"> · {t("save")} {money(pack.saving, lang)}</span>}
+    </span>
+  );
+}
+/** Name of a booked price: « Reiki Usui – Cursus complet » (never the same words twice). */
+const fullName = (title: string, label?: string | null) => (label && label !== title ? `${title} – ${label}` : title);
+
+/**
+ * The service of an address, even a former one: address changed, or service brought into another (then price = the one
+ * it became). moved: the page should lead to the current address (serviceUrl).
+ */
+export function useServiceAt(slug: string): { service?: BookingService; price?: string; moved: boolean; loading: boolean } {
+  const { supabase } = useContent();
+  const services = useServices();
+  const all = services.data ?? [];
+  const direct = all.find((x) => x.slug === slug || x.id === slug);
+  const renamed = direct ? undefined : all.find((x) => x.old_slugs?.includes(slug));
+  const search = Boolean(slug && supabase && services.data && !direct && !renamed);
+  const q = useData<{ id: string; slug: string | null; old_slugs?: string[]; merged_into: string | null; merged?: { prices?: { id: string }[] } | null }[]>(search ? "booking:moves" : null, async () => {
+    const { data, error } = await supabase!.from("usin_services").select("id, slug, old_slugs, merged_into, merged").not("merged_into", "is", null).limit(500);
+    return { data: error ? [] : data ?? [], error: null };
+  });
+  if (direct || renamed || !slug) return { service: direct ?? renamed, moved: Boolean(renamed), loading: services.loading };
+  const from = (q.data ?? []).find((x) => x.slug === slug || x.id === slug || x.old_slugs?.includes(slug));
+  const service = from && all.find((x) => x.id === from.merged_into);
+  return { service, price: service?.prices.find((p) => p.id === from?.merged?.prices?.[0]?.id)?.id, moved: Boolean(service), loading: services.loading || (search && q.loading) };
 }
 
 export type BookingCategory = {
@@ -240,6 +288,42 @@ function useGiftsOn() {
   );
 }
 
+/** One date per level of a pack, in order (level 2 after level 1), or « à fixer plus tard ». */
+function LevelDates({ levels, slots, value, onChange }: { levels: BookingPrice[]; slots: OpenSlot[]; value: Record<string, OpenSlot | null>; onChange: (v: Record<string, OpenSlot | null>) => void }) {
+  const t = useT();
+  const { lang } = useContent();
+  return (
+    <div className="space-y-5">
+      <p className="rounded-2xl bg-[var(--brand)]/10 p-3 text-sm text-neutral-800 dark:text-neutral-200">{t("levelsHint")}</p>
+      {levels.map((l, i) => {
+        const before = levels.slice(0, i).map((x) => value[x.id]?.starts_at ?? "").sort().pop() ?? "";
+        const list = slots.filter((s) => (!s.price_id || s.price_id === l.id) && s.starts_at > before && !levels.some((x) => x.id !== l.id && value[x.id]?.id === s.id));
+        const pick = (s: OpenSlot | null) => {
+          const next = { ...value, [l.id]: s };
+          // The following levels come after this one.
+          if (s) for (const x of levels.slice(i + 1)) if (next[x.id] && next[x.id]!.starts_at <= s.starts_at) next[x.id] = null;
+          onChange(next);
+        };
+        return (
+          <fieldset key={l.id} className="space-y-2">
+            <legend className="mb-1 font-semibold text-neutral-900 dark:text-neutral-100">{l.label}</legend>
+            {list.length ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {list.slice(0, 12).map((s) => (
+                  <Choice key={s.id} on={value[l.id]?.id === s.id} onClick={() => pick(s)} title={<span className="first-letter:uppercase">{fmtDateTime(s.starts_at, lang)}</span>} sub={[s.is_online ? t("online") : s.location, s.capacity > 1 ? t("placesLeft").replace("{n}", String(s.places_left)) : ""].filter(Boolean).join(" · ")} />
+                ))}
+                <Choice on={!value[l.id]} onClick={() => pick(null)} title={t("later")} />
+              </div>
+            ) : (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("noLevelDate")}</p>
+            )}
+          </fieldset>
+        );
+      })}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ public booking page
 
 /**
@@ -269,8 +353,12 @@ export function BookingPage({
   const list = (services.data ?? []).filter((s) => s.is_published && (!cats || cats.includes(s.category ?? "")));
   const [tab, setTab] = useState<"slot" | "callback">("slot");
   const [serviceId, setServiceId] = useState("");
-  const service = list.find((s) => s.id === serviceId) ?? list.find((s) => s.slug === sp.get("prestation")) ?? list[0];
+  // ?prestation= also takes a former address (service renamed, or brought into another one: its price is then chosen).
+  const asked = useServiceAt(sp.get("prestation") ?? "");
+  const service = list.find((s) => s.id === serviceId) ?? list.find((s) => s.id === asked.service?.id) ?? list[0];
   const [priceId, setPriceId] = useState("");
+  // A pack: the date chosen for each of its prices ("" = to be set later).
+  const [levels, setLevels] = useState<Record<string, OpenSlot | null>>({});
   const [mode, setMode] = useState("");
   const [place, setPlace] = useState("");
   const [slot, setSlot] = useState<OpenSlot | null>(null);
@@ -279,7 +367,7 @@ export function BookingPage({
   const [pay, setPay] = useState<"onsite" | "full" | "split">("onsite");
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ slot: OpenSlot | null; title: string; onsite: boolean; gift: number; callback?: boolean } | null>(null);
+  const [done, setDone] = useState<{ dates?: { label: string; slot: OpenSlot | null }[]; slot: OpenSlot | null; title: string; onsite: boolean; gift: number; callback?: boolean } | null>(null);
   const giftsOn = useGiftsOn();
   const [gift, setGift] = useState({ code: "", balance: 0 });
 
@@ -294,11 +382,18 @@ export function BookingPage({
   const slots = useData<OpenSlot[]>(`booking:slots:${service?.id ?? ""}`, async () => {
     if (!supabase || !service) return { data: [], error: null };
     const from = new Date();
-    const to = new Date(Date.now() + 120 * 86400e3);
+    // Groups (courses, workshops) are planned long ahead.
+    const to = new Date(Date.now() + (service.kind === "session" ? 400 : 120) * 86400e3);
     return supabase.rpc("usin_open_slots", { p_from: from.toISOString(), p_to: to.toISOString(), p_service: service.id });
   });
   const home = contact.address;
-  const shown = (slots.data ?? []).filter((s) => s.places_left > 0 && (!chosenPlace || (s.location || home) === chosenPlace));
+  const open = (slots.data ?? []).filter((s) => s.places_left > 0 && (!chosenPlace || (s.location || home) === chosenPlace));
+  const prices = service?.prices ?? [];
+  const datesOf = (p: BookingPrice) => open.filter((s) => !s.price_id || s.price_id === p.id);
+  // The price asked for, else the first one that has a date.
+  const price = prices.find((p) => p.id === priceId) ?? prices.find((p) => p.id === slot?.price_id) ?? prices.find((p) => p.id === (sp.get("tarif") || asked.price)) ?? prices.find((p) => !packOf(prices, p) && datesOf(p).length) ?? prices[0];
+  const pack = packOf(prices, price);
+  const shown = price && !pack ? datesOf(price) : pack ? [] : open;
   const days = useMemo(() => [...new Set(shown.map((s) => dayIso(new Date(s.starts_at))))], [shown]);
   const currentDay = days.includes(day) ? day : days[0] ?? "";
 
@@ -309,17 +404,27 @@ export function BookingPage({
     if (s) {
       setSlot(s);
       setDay(dayIso(new Date(s.starts_at)));
+      if (s.price_id) setLevels({ [s.price_id]: s });
     }
   }, [slots.data]);
 
-  const price = (slot?.price_id && service?.prices.find((p) => p.id === slot.price_id)) || service?.prices.find((p) => p.id === priceId) || service?.prices[0];
   const total = price?.amount_cents ?? 0;
   const payment = String(service?.payment || get("booking.payment") || "onsite");
   const canOnline = (payment === "online" || payment === "both") && total > 0;
   const canOnsite = payment !== "online" || total === 0;
   const pct = Math.min(100, Math.max(0, Number(get("booking.deposit_percent")) || 0));
   const deposit = price?.deposit_cents ?? service?.deposit_cents ?? Math.round((total * pct) / 100);
-  const plan = slot && canOnline ? computePlan(total, deposit, price?.installments ?? 1, slot.starts_at, Number(orDefault(get("booking.balance_days"), "7"))) : null;
+  const balance = Number(orDefault(get("booking.balance_days"), "7"));
+  // A pack is one payment for everything: its instalments are monthly, not tied to the date of each level.
+  const packEnd = () => {
+    const n = Math.max(1, Math.min(3, price?.installments ?? 1));
+    const d = new Date();
+    const month = d.getMonth() + Math.max(1, deposit > 0 && deposit < total ? n : n - 1);
+    // The 31st, two months later: the last day of that month (as the database counts).
+    const end = new Date(d.getFullYear(), month, Math.min(d.getDate(), new Date(d.getFullYear(), month + 1, 0).getDate()), 12);
+    return new Date(end.getFullYear(), end.getMonth(), end.getDate() + balance, 12).toISOString();
+  };
+  const plan = (slot || pack) && canOnline ? computePlan(total, deposit, price?.installments ?? 1, pack ? packEnd() : slot!.starts_at, balance) : null;
   const payMode = !canOnline ? "onsite" : !canOnsite && pay === "onsite" ? "full" : pay === "split" && !plan ? "full" : pay;
   // What the card pays first (on the whole price), then what is left to pay now online.
   const giftUse = gift.code ? Math.min(gift.balance, total) : 0;
@@ -336,9 +441,22 @@ export function BookingPage({
         <h2 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{t("done")}</h2>
         <p className="text-neutral-700 dark:text-neutral-300">
           {done.title}
-          {done.slot ? ` · ${fmtDateTime(done.slot.starts_at, lang)}` : ""}
+          {done.slot && !done.dates ? ` · ${fmtDateTime(done.slot.starts_at, lang)}` : ""}
         </p>
-        {done.slot && (
+        {done.dates && (
+          <ul className="space-y-2 text-left">
+            {done.dates.map((d, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+                <span className="min-w-0">
+                  <span className="block font-semibold">{d.label}</span>
+                  <span className="block text-neutral-600 dark:text-neutral-400">{d.slot ? fmtDateTime(d.slot.starts_at, lang) : t("toFix")}</span>
+                </span>
+                {d.slot && <AddToCalendar title={d.label} start={new Date(d.slot.starts_at)} end={new Date(d.slot.ends_at)} location={d.slot.location || home || undefined} />}
+              </li>
+            ))}
+          </ul>
+        )}
+        {done.slot && !done.dates && (
           <div className="flex justify-center">
             <AddToCalendar title={done.title} start={new Date(done.slot.starts_at)} end={new Date(done.slot.ends_at)} location={done.slot.location || home || undefined} />
           </div>
@@ -363,7 +481,8 @@ export function BookingPage({
     if (!f.first_name.trim()) e.first_name = t("required");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = t("badEmail");
     if (isCallback && f.phone.trim().length < 6) e.phone = t("required");
-    if (!slot && !isCallback) e.slot = t("pickSlot");
+    const chosen = pack ? (pack.levels.map((l) => levels[l.id]).filter(Boolean) as OpenSlot[]).sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
+    if (!isCallback && (pack ? !chosen.length : !slot)) e.slot = t(pack ? "pickOne" : "pickSlot");
     setErrs(e);
     if (Object.keys(e).length || !service || !supabase) return;
     if (isCallback) {
@@ -382,9 +501,12 @@ export function BookingPage({
     setErrs(e);
     if (Object.keys(e).length || !service || !supabase) return;
     setBusy(true);
-    const where = currentMode === "onsite" ? chosenPlace || slot?.location || home : "";
+    // Everything that follows is about the first date.
+    const first = pack ? chosen[0] : slot!;
+    const where = currentMode === "onsite" ? chosenPlace || first.location || home : "";
     const { data, error } = await supabase.rpc("usin_book", {
-      p_slot: slot!.id, p_service: service.id, p_price: price?.id ?? null, p_first_name: f.first_name, p_last_name: f.last_name, p_email: f.email,
+      ...(pack ? { p_slots: Object.fromEntries(pack.levels.map((l) => [l.id, levels[l.id]?.id ?? null])) } : {}),
+      p_slot: pack ? null : first.id, p_service: service.id, p_price: price?.id ?? null, p_first_name: f.first_name, p_last_name: f.last_name, p_email: f.email,
       p_phone: f.phone, p_message: f.message, p_mode: currentMode, p_location: where, p_pay: payMode, p_gift: gift.code || null,
     });
     if (error) {
@@ -397,23 +519,31 @@ export function BookingPage({
       setErrs({ slot: /taken|not found/i.test(error.message) ? t("taken") : t("error") });
       invalidate("booking:slots");
       setSlot(null);
+      setLevels({});
       return;
     }
     const res = data as { id: string; payment_id?: string; amount_cents?: number; label?: string; status: string; gift_cents?: number };
-    const title = service.title + (price && service.prices.length > 1 ? ` – ${price.label}` : "");
+    const title = service.prices.length > 1 ? fullName(service.title, price?.label) : service.title;
+    const planned = pack?.levels.map((l) => ({ label: l.label, slot: levels[l.id] ?? null }));
     const base = { name: `${f.first_name} ${f.last_name}`.trim(), email: f.email, phone: f.phone, service: title, reference: res.id, url: "/compte" };
     // Paid online: the booking is announced by Usin once Stripe confirms the payment (never for an abandoned payment).
     const paysOnline = res.status === "pending" && !!res.payment_id && !!res.amount_cents;
-    if (!paysOnline) notify("booking.new", { ...base, date: slot!.starts_at, message: [where || (slot!.is_online ? t("online") : ""), f.message].filter(Boolean).join("\n") }, supabase);
-    scheduleReminder(slot!.starts_at, base, supabase);
-    scheduleReviewRequest(slot!.ends_at, base, supabase);
+    if (!paysOnline) notify("booking.new", { ...base, date: first.starts_at, message: [where || (first.is_online ? t("online") : ""), ...(planned ?? []).map((d) => `${d.label} : ${d.slot ? fmtDateTime(d.slot.starts_at, lang) : t("toFix")}`), f.message].filter(Boolean).join("\n") }, supabase);
+    if (planned) {
+      // A reminder before each date; the review is asked once everything is over.
+      for (const d of planned) if (d.slot) scheduleReminder(d.slot.starts_at, { ...base, service: d.label, date: d.slot.starts_at }, supabase);
+      if (planned.every((d) => d.slot)) scheduleReviewRequest(chosen[chosen.length - 1].ends_at, base, supabase);
+    } else {
+      scheduleReminder(first.starts_at, base, supabase);
+      scheduleReviewRequest(first.ends_at, base, supabase);
+    }
     invalidate("booking:");
     if (res.status === "pending" && res.payment_id && res.amount_cents) {
       try {
         rememberGuest(f.email);
         await startCheckout({
           amount: res.amount_cents / 100,
-          description: `${title} – ${fmtShort(slot!.starts_at, "fr")} – ${res.label}`,
+          description: pack ? `${title} – ${res.label}` : `${title} – ${fmtShort(first.starts_at, "fr")} – ${res.label}`,
           reference: "bkp:" + res.payment_id,
           email: f.email,
           accessToken: session?.access_token,
@@ -426,7 +556,7 @@ export function BookingPage({
       }
     }
     setBusy(false);
-    setDone({ slot, title, onsite: payMode === "onsite" && total - (res.gift_cents ?? 0) > 0, gift: res.gift_cents ?? 0 });
+    setDone({ slot: first, dates: planned, title, onsite: payMode === "onsite" && total - (res.gift_cents ?? 0) > 0, gift: res.gift_cents ?? 0 });
   };
 
   let n = 0;
@@ -446,6 +576,7 @@ export function BookingPage({
                       setServiceId(s.id);
                       setSlot(null);
                       setPriceId("");
+                      setLevels({});
                     }}
                     icon={s.kind === "session" ? <Users className="size-5" /> : <Sparkles className="size-5" />}
                     title={s.title}
@@ -457,11 +588,28 @@ export function BookingPage({
             {service?.summary && <p className="text-sm text-neutral-600 dark:text-neutral-400">{service.summary}</p>}
           </Step>
         )}
-        {service && service.prices.length > 1 && !slot?.price_id && (
+        {service && service.prices.length > 1 && (
           <Step n={++n} title={t("price")}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {service.prices.map((p) => (
-                <Choice key={p.id} on={p.id === price?.id} onClick={() => setPriceId(p.id)} title={p.label || service.title} sub={money(p.amount_cents, lang)} />
+                <Choice
+                  key={p.id}
+                  on={p.id === price?.id}
+                  onClick={() => {
+                    setPriceId(p.id);
+                    // The date chosen stays only if it is one of this price.
+                    if (slot && (packOf(prices, p) || (slot.price_id && slot.price_id !== p.id))) setSlot(null);
+                    if (slot?.price_id && packOf(prices, p)?.levels.some((l) => l.id === slot.price_id)) setLevels((x) => ({ [slot.price_id!]: slot, ...x }));
+                  }}
+                  title={p.label || service.title}
+                  sub={
+                    <>
+                      <span className="font-semibold">{money(p.amount_cents, lang)}</span>
+                      {service.kind === "session" && !packOf(prices, p) && open.some((x) => x.price_id) && ` · ${datesOf(p)[0] ? `${t("nextDate")} : ${fmtShort(datesOf(p)[0].starts_at, lang)}` : t("noDate")}`}
+                      <PackLine prices={prices} price={p} />
+                    </>
+                  }
+                />
               ))}
             </div>
           </Step>
@@ -508,6 +656,8 @@ export function BookingPage({
         <Step n={++n} title={t("slot")}>
           {slots.loading ? (
             <Skeleton className="h-32" />
+          ) : pack ? (
+            <LevelDates levels={pack.levels} slots={open} value={levels} onChange={setLevels} />
           ) : !shown.length ? (
             <EmptyState title={t("noSlot")} action={<ButtonLink to={contactPath} variant="secondary">{t("contact")}</ButtonLink>} />
           ) : (
@@ -609,13 +759,21 @@ export function BookingPage({
               <Clock className="size-4 shrink-0" />
               {service.duration_label || `${service.duration_min} ${t("min")}`}
             </p>
-            {slot && (
+            {service.prices.length > 1 && price?.label && price.label !== service.title && <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{price.label}</p>}
+            {pack
+              ? pack.levels.map((l) => (
+                  <p key={l.id} className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+                    <CalendarDays className="mt-0.5 size-4 shrink-0" />
+                    <span className="min-w-0">{l.label} : {levels[l.id] ? fmtDateTime(levels[l.id]!.starts_at, lang) : t("later").toLowerCase()}</span>
+                  </p>
+                ))
+              : slot && (
               <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
                 <CalendarDays className="size-4 shrink-0" />
                 {fmtDateTime(slot.starts_at, lang)}
               </p>
             )}
-            {(chosenPlace || slot?.location) && currentMode === "onsite" && (
+            {!pack && (chosenPlace || slot?.location) && currentMode === "onsite" && (
               <p className="flex items-start gap-2 break-words text-sm text-neutral-600 dark:text-neutral-400">
                 <MapPin className="mt-0.5 size-4 shrink-0" />
                 {chosenPlace || slot?.location}
@@ -683,16 +841,18 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
   const slug = given ?? params.slug ?? "";
   const services = useServices();
   const categories = useCategories();
-  const s = (services.data ?? []).find((x) => x.slug === slug || x.id === slug);
+  const at = useServiceAt(slug);
+  const s = at.service;
   useSeo({ title: s?.title, description: (s?.summary || s?.body || "").replace(/\s+/g, " ").slice(0, 160) || undefined });
   const dates = useData<OpenSlot[]>(`booking:dates:${s?.id ?? ""}`, async () => {
     if (!supabase || !s || s.kind !== "session") return { data: [], error: null };
     return supabase.rpc("usin_open_slots", { p_from: new Date().toISOString(), p_to: new Date(Date.now() + 365 * 86400e3).toISOString(), p_service: s.id });
   });
-  if (services.loading || categories.loading) return <Skeleton className="h-96" />;
+  if (at.loading || categories.loading) return <Skeleton className="h-96" />;
   if (!s || !s.is_published) return <EmptyState title={t("noSlot")} action={<ButtonLink to={bookPath}>{t("book")}</ButtonLink>} />;
   // A service moved to another category, or a category given a new address: the old address leads to the right page.
   const right = serviceUrl(s, categories.data ?? [], base);
+  if (at.moved) return <Navigate to={params.category !== undefined || !given ? right : `${base}/${s.slug || s.id}`} replace />;
   if (params.category !== undefined && typeof window !== "undefined" && window.location.pathname !== right) return <Navigate to={right} replace />;
   const book = `${bookPath}?prestation=${encodeURIComponent(s.slug || s.id)}`;
   const upcoming = (dates.data ?? []).filter((d) => d.service_id === s.id);
@@ -741,10 +901,14 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
             <div className="space-y-1.5">
               <p className="text-sm font-semibold">{t("prices")}</p>
               {s.prices.map((p) => (
-                <p key={p.id} className="flex justify-between gap-3 text-sm">
-                  <span className="min-w-0">{p.label || s.title}</span>
+                <div key={p.id} className="flex justify-between gap-3 text-sm">
+                  <div className="min-w-0 space-y-1.5">
+                    <span>{p.label || s.title}</span>
+                    <PackLine prices={s.prices} price={p} />
+                    {s.kind === "session" && packOf(s.prices, p) && <ButtonLink size="sm" to={`${book}&tarif=${p.id}`}>{t("bookPack")}</ButtonLink>}
+                  </div>
                   <span className="shrink-0 font-semibold">{money(p.amount_cents, lang)}</span>
-                </p>
+                </div>
               ))}
             </div>
           )}
@@ -759,6 +923,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
               upcoming.map((d) => (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
                   <span className="min-w-0 text-sm capitalize">
+                    {s.prices.length > 1 && s.prices.find((p) => p.id === d.price_id)?.label && <span className="block font-semibold normal-case">{s.prices.find((p) => p.id === d.price_id)!.label}</span>}
                     {fmtDateTime(d.starts_at, lang)}
                     {d.location && <span className="block truncate text-xs opacity-70">{d.location}</span>}
                   </span>
@@ -850,9 +1015,9 @@ function CategoryItems({ category, base }: { category: string; base: string }) {
 
 /** /<page>/<item> of a page created from the site: the service with that address, or else the product. */
 export function ItemPage({ slug, base, bookPath }: { slug: string; base: string; bookPath: string }) {
-  const services = useServices();
-  if (services.loading) return <Skeleton className="h-96" />;
-  return (services.data ?? []).some((x) => x.slug === slug) ? <ServicePage slug={slug} base={base} bookPath={bookPath} /> : <ProductPage slug={slug} base={base} />;
+  const at = useServiceAt(slug);
+  if (at.loading) return <Skeleton className="h-96" />;
+  return at.service ? <ServicePage slug={slug} base={base} bookPath={bookPath} /> : <ProductPage slug={slug} base={base} />;
 }
 
 /** Upcoming group sessions (workshops, classes) with the places left and a « Réserver » button. */
@@ -875,7 +1040,7 @@ export function SessionList({ bookPath = "/reserver", limit = 12 }: { bookPath?:
         const price = sv.prices.find((p) => p.id === s.price_id) ?? sv.prices[0];
         return (
           <Card key={s.id} className="flex min-w-0 flex-col gap-3 p-5">
-            <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{sv.title}</p>
+            <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{sv.prices.length > 1 && s.price_id ? fullName(sv.title, price?.label) : sv.title}</p>
             <p className="flex items-center gap-2 text-sm capitalize text-neutral-700 dark:text-neutral-300">
               <CalendarDays className="size-4 shrink-0" />
               {fmtDateTime(s.starts_at, lang)}
@@ -905,12 +1070,98 @@ export function SessionList({ bookPath = "/reserver", limit = 12 }: { bookPath?:
 
 type BookingRow = {
   id: string; status: string; total_cents: number; paid_cents: number; plan: PlanItem[]; first_name: string; last_name: string; email: string; phone: string | null;
-  message: string | null; location: string | null; mode: string | null; created_at: string; slot_id: string | null;
+  message: string | null; location: string | null; mode: string | null; created_at: string; slot_id: string | null; service_id?: string | null;
   service: { title: string; kind: string } | null; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean } | null;
   payments?: { id: string; amount_cents: number; label: string | null; method: string; status: string; paid_at: string | null }[];
 };
 
 const STATUS_TONE: Record<string, "brand" | "neutral" | "success" | "warning" | "danger"> = { pending: "warning", confirmed: "brand", partial: "warning", paid: "success", done: "neutral", cancelled: "danger" };
+
+type PackDate = { id: string; booking_id: string; price_id: string | null; slot_id: string | null; label: string; sort_order: number; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean } | null };
+/** The dates of the packs the person can see (theirs, or all of them for the manager). */
+export function usePackDates() {
+  const { supabase, session } = useContent();
+  const q = useData<PackDate[]>(session ? `booking:packs:${session.user.id}` : null, async () => {
+    if (!supabase) return { data: [], error: null };
+    const { data, error } = await supabase.from("usin_booking_dates").select("*, slot:usin_slots(starts_at, ends_at, location, is_online)").order("sort_order").limit(2000);
+    return { data: error ? [] : ((data ?? []) as PackDate[]), error: null };
+  });
+  const map = useMemo(() => {
+    const m = new Map<string, PackDate[]>();
+    for (const d of q.data ?? []) m.set(d.booking_id, [...(m.get(d.booking_id) ?? []), d]);
+    return m;
+  }, [q.data]);
+  return { of: (id: string) => map.get(id) ?? [] };
+}
+/** The levels of a pack with their dates; the customer chooses the ones still to be set, the manager can change any. */
+export function PackDates({ booking, dates, admin }: { booking: { id: string; status: string; service_id?: string | null; first_name: string; last_name: string; email: string; phone?: string | null }; dates: PackDate[]; admin?: boolean }) {
+  const t = useT();
+  const { supabase, lang } = useContent();
+  const services = useServices();
+  const sv = services.data?.find((x) => x.id === booking.service_id);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [pick, setPick] = useState("");
+  const [busy, setBusy] = useState(false);
+  const active = ["confirmed", "partial", "paid"].includes(booking.status);
+  const missing = active && dates.some((d) => !d.slot);
+  const slots = useData<OpenSlot[]>(booking.service_id && active && (missing || admin) ? `booking:levels:${booking.service_id}` : null, async () => supabase!.rpc("usin_open_slots", { p_from: new Date().toISOString(), p_to: new Date(Date.now() + 400 * 86400e3).toISOString(), p_service: booking.service_id }));
+  const optionsOf = (d: PackDate) => (slots.data ?? []).filter((s) => s.places_left > 0 && (!s.price_id || s.price_id === d.price_id) && !dates.some((x) => x.slot_id === s.id));
+  const save = async (d: PackDate) => {
+    const s = (slots.data ?? []).find((x) => x.id === pick) ?? null;
+    if (!supabase || (!s && !admin)) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("usin_booking_set_date", { p_date: d.id, p_slot: s?.id ?? null });
+    setBusy(false);
+    if (error) {
+      invalidate("booking:levels");
+      return toast(/taken|not found/.test(error.message) ? t("taken") : t("error"), "error");
+    }
+    toast(admin ? "Date enregistrée ✓" : t("dateSet"));
+    if (s) {
+      const data = { name: `${booking.first_name} ${booking.last_name}`.trim(), email: booking.email, phone: booking.phone ?? undefined, service: fullName(sv?.title ?? "", d.label), reference: booking.id, url: "/compte", date: s.starts_at };
+      notify("booking.new", { ...data, message: s.is_online ? t("online") : s.location ?? "" }, supabase);
+      scheduleReminder(s.starts_at, data, supabase);
+      const all = dates.map((x) => (x.id === d.id ? s : x.slot));
+      if (!d.slot && all.every(Boolean)) scheduleReviewRequest(all.map((x) => x!.ends_at).sort().pop()!, { ...data, service: sv?.title }, supabase);
+    }
+    setEdit(null);
+    setPick("");
+    invalidate("booking:");
+    invalidate("admin:usin_bookings");
+  };
+  return (
+    <ul className="divide-y divide-neutral-200 rounded-2xl border border-neutral-200 text-sm dark:divide-neutral-800 dark:border-neutral-800">
+      {dates.map((d) => {
+        const open = active && (edit === d.id || (!admin && !d.slot));
+        const list = open ? optionsOf(d) : [];
+        return (
+          <li key={d.id} className="space-y-2 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0">
+                <span className="block font-medium text-neutral-900 dark:text-neutral-100">{d.label}</span>
+                <span className={cn("block", d.slot ? "text-neutral-600 dark:text-neutral-400" : "text-amber-700 dark:text-amber-300")}>
+                  {d.slot ? `${fmtDateTime(d.slot.starts_at, lang)}${d.slot.is_online ? " · " + t("online") : d.slot.location ? " · " + d.slot.location : ""}` : t("toFix")}
+                </span>
+              </span>
+              {admin && active && edit !== d.id && <Button size="sm" variant="ghost" onClick={() => { setEdit(d.id); setPick(""); }}>{d.slot ? "Changer" : "Fixer la date"}</Button>}
+              {!admin && d.slot && +new Date(d.slot.starts_at) > Date.now() && active && <AddToCalendar title={d.label} start={new Date(d.slot.starts_at)} end={new Date(d.slot.ends_at)} location={d.slot.location || undefined} />}
+            </div>
+            {open && (list.length || (admin && d.slot) ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Select aria-label={d.label} className="min-w-0 flex-1" value={pick && list.some((s) => s.id === pick) ? pick : ""} onChange={(e) => setPick(e.target.value)}>
+                  <option value="">{admin && d.slot ? "Retirer la date (à fixer)" : t("nextDates")}</option>
+                  {list.map((s) => <option key={s.id} value={s.id}>{fmtDateTime(s.starts_at, lang)}</option>)}
+                </Select>
+                <Button size="sm" loading={busy} disabled={!list.some((s) => s.id === pick) && !(admin && d.slot)} onClick={() => save(d)}>{admin ? "Enregistrer" : t("setDate")}</Button>
+                {admin && <Button size="sm" variant="ghost" onClick={() => setEdit(null)}>Annuler</Button>}
+              </div>
+            ) : admin ? <p className="text-neutral-600 dark:text-neutral-400">Aucune date libre pour ce niveau : ajoutez-la dans l'agenda.</p> : null)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** The customer's bookings (« Mon compte »): upcoming / past, payments in several times, cancel, add to calendar. */
 function PayWithGift({ booking, due }: { booking: string; due: number }) {
@@ -951,12 +1202,13 @@ export function MyBookings() {
     if (!supabase || !session) return { data: [], error: null };
     return supabase.from("usin_bookings").select("*, service:usin_services(title, kind), slot:usin_slots(starts_at, ends_at, location, is_online), payments:usin_booking_payments(*)").order("created_at", { ascending: false }).limit(200);
   });
+  const packs = usePackDates();
   if (!session) return null;
   if (q.loading) return <Skeleton className="h-40" />;
   const rows = (q.data ?? []).filter((r) => r.status !== "pending" || r.paid_cents > 0);
   if (!rows.length) return <EmptyState title={t("none")} action={<ButtonLink to="/reserver">{t("book")}</ButtonLink>} />;
   const now = Date.now();
-  const upcoming = rows.filter((r) => r.status !== "cancelled" && (!r.slot || +new Date(r.slot.starts_at) > now)).sort((a, b) => +new Date(a.slot?.starts_at ?? 0) - +new Date(b.slot?.starts_at ?? 0));
+  const upcoming = rows.filter((r) => r.status !== "cancelled" && (!r.slot || +new Date(r.slot.starts_at) > now || packs.of(r.id).some((d) => !d.slot || +new Date(d.slot.starts_at) > now))).sort((a, b) => +new Date(a.slot?.starts_at ?? 0) - +new Date(b.slot?.starts_at ?? 0));
   const past = rows.filter((r) => !upcoming.includes(r));
 
   const payNext = async (r: BookingRow, all: boolean) => {
@@ -996,11 +1248,12 @@ export function MyBookings() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-semibold text-neutral-900 dark:text-neutral-100">{r.service?.title ?? "—"}</p>
-            {r.slot && <p className="text-sm capitalize text-neutral-700 dark:text-neutral-300">{fmtDateTime(r.slot.starts_at, lang)}</p>}
-            {(r.location || r.slot?.is_online) && <p className="break-words text-sm text-neutral-600 dark:text-neutral-400">{r.slot?.is_online ? t("online") : r.location}</p>}
+            {r.slot && !packs.of(r.id).length && <p className="text-sm capitalize text-neutral-700 dark:text-neutral-300">{fmtDateTime(r.slot.starts_at, lang)}</p>}
+            {!packs.of(r.id).length && (r.location || r.slot?.is_online) && <p className="break-words text-sm text-neutral-600 dark:text-neutral-400">{r.slot?.is_online ? t("online") : r.location}</p>}
           </div>
           <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{t("s_" + r.status)}</Badge>
         </div>
+        {packs.of(r.id).length > 0 && <PackDates booking={r} dates={packs.of(r.id)} />}
         {r.total_cents > 0 && r.paid_cents > 0 && (
           <div className="space-y-1.5">
             <div className="flex flex-wrap justify-between gap-x-3 text-sm">
@@ -1080,6 +1333,8 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
   const save = async () => {
     const start = new Date(`${day}T${time}`);
     if (Number.isNaN(+start)) return;
+    const chosen = sv?.prices.find((p) => p.id === priceId);
+    if (sv && sv.prices.some((p) => packOf(sv.prices, p)) && (!chosen || packOf(sv.prices, chosen))) return toast("Choisissez le niveau de cette date.", "error");
     setBusy(true);
     const row = { service_id: serviceId || null, price_id: priceId || null, starts_at: start.toISOString(), ends_at: new Date(+start + duration * 60e3).toISOString(), location: location.trim() || null, is_online: online, capacity: Math.max(1, capacity), co_host: coHost.trim() || null };
     const { error } = editing ? await supabase!.from("usin_slots").update(row).eq("id", initial.id!) : await supabase!.from("usin_slots").insert(row);
@@ -1087,7 +1342,7 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
     if (error) return toast(error.message, "error");
     toast("Enregistré ✓");
     // A new date of a service: the people waiting for « the next dates » are told at once.
-    if (!editing && sv) void releaseWaitlist("service:" + sv.id, { service: sv.title, date: start.toISOString(), url: "/reserver?prestation=" + encodeURIComponent(sv.slug || sv.id) }, supabase!);
+    if (!editing && sv) void releaseWaitlist("service:" + sv.id, { service: fullName(sv.title, sv.prices.length > 1 ? sv.prices.find((p) => p.id === priceId)?.label : null), date: start.toISOString(), url: "/reserver?prestation=" + encodeURIComponent(sv.slug || sv.id) }, supabase!);
     invalidate("booking:");
     onSaved();
     onClose();
@@ -1128,10 +1383,10 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
             </Select>
           </Field>
           {sv && sv.prices.length > 1 ? (
-            <Field label="Tarif de cette date" hint="Vide = au choix du client">
-              <Select value={priceId} onChange={(e) => setPriceId(e.target.value)}>
-                <option value="">Au choix du client</option>
-                {sv.prices.map((p) => (
+            <Field label={sv.prices.some((p) => packOf(sv.prices, p)) ? "Niveau de cette date" : "Tarif de cette date"} hint={sv.prices.some((p) => packOf(sv.prices, p)) ? "Le pack utilise les dates de ses niveaux" : "Vide = au choix du client"}>
+              <Select value={packOf(sv.prices, sv.prices.find((p) => p.id === priceId)) ? "" : priceId} onChange={(e) => setPriceId(e.target.value)}>
+                <option value="">{sv.prices.some((p) => packOf(sv.prices, p)) ? "Choisir le niveau…" : "Au choix du client"}</option>
+                {sv.prices.filter((p) => !packOf(sv.prices, p)).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label} · {money(p.amount_cents)}
                   </option>
@@ -1230,6 +1485,10 @@ export function BookingAgenda() {
   const [plannerPlace, setPlannerPlace] = useState("");
   const reload = () => setTick((x) => x + 1);
   const list = services.data ?? [];
+  const servicesRef = useRef(list);
+  servicesRef.current = list;
+  // The names of the levels are known a moment later: drawn again then.
+  useEffect(() => { if (list.length) setTick((x) => x + 1); }, [list.length]);
   const slotsRef = useMemo(() => ({ current: new Map<string, AdminSlot>() }), []);
   const specialRef = useMemo(() => ({ current: new Map<string, { id: string; label: string; closed: boolean }>() }), []);
 
@@ -1240,13 +1499,24 @@ export function BookingAgenda() {
       supabase.from("usin_special_days").select("*").gte("day", dayIso(from)).lt("day", dayIso(to)),
     ]);
     slotsRef.current = new Map(((slots.data ?? []) as AdminSlot[]).map((s) => [s.id, s]));
+    // People who come with a pack are on each of its dates.
+    const ids = [...slotsRef.current.keys()];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data } = await supabase.from("usin_booking_dates").select("slot_id, booking:usin_bookings(id, first_name, last_name, status, price:usin_service_prices(label))").in("slot_id", ids.slice(i, i + 100));
+      for (const d of (data ?? []) as unknown as { slot_id: string; booking: (AdminSlot["bookings"][number] & { price: { label: string } | null }) | null }[]) {
+        const s = slotsRef.current.get(d.slot_id);
+        if (!s || !d.booking) continue;
+        s.bookings = [...(s.bookings ?? []).filter((b) => b.id !== d.booking!.id), { ...d.booking, last_name: `${d.booking.last_name}${d.booking.price?.label ? ` (${d.booking.price.label})` : ""}` }];
+      }
+    }
     specialRef.current = new Map(((special.data ?? []) as { id: string; day: string; label: string; closed: boolean }[]).map((d) => [d.day, d]));
     const out: CalendarEvent[] = [];
     for (const d of specialRef.current.entries()) out.push({ id: "sd-" + d[1].id, start: d[0], allDay: true, title: d[1].label || (d[1].closed ? "Fermé" : "Événement"), tone: d[1].closed ? "closed" : "special" });
     for (const s of slotsRef.current.values()) {
       const active = (s.bookings ?? []).filter((b) => ACTIVE.includes(b.status));
       const names = active.map((b) => `${b.first_name} ${b.last_name}`.trim()).join(", ");
-      const title = s.service?.title ?? "Rendez-vous";
+      const levels = servicesRef.current.find((x) => x.id === s.service_id)?.prices ?? [];
+      const title = fullName(s.service?.title ?? "Rendez-vous", levels.length > 1 ? levels.find((p) => p.id === s.price_id)?.label : null) + (packOf(levels, levels.find((p) => p.id === s.price_id)) ? " (niveau à choisir)" : "");
       const tone = s.status === "cancelled" ? "cancelled" : s.status === "blocked" ? "blocked" : s.capacity > 1 ? "session" : active.length ? "booked" : "free";
       out.push({
         id: s.id,
@@ -1340,6 +1610,7 @@ export function BookingAgenda() {
       <WeeklyPlanner
         onCreate={async (slots) => {
           const sv = list.find((s) => s.id === plannerService);
+          if (sv && sv.prices.some((p) => packOf(sv.prices, p))) throw new Error("Cette prestation a plusieurs niveaux : ajoutez ses dates avec « Nouveau créneau », en choisissant le niveau.");
           const { error } = await supabase!.from("usin_slots").insert(
             slots.map((s) => ({ ...(sv ? { ends_at: new Date(+new Date(s.start) + sv.duration_min * 60e3).toISOString() } : { ends_at: s.end }), starts_at: s.start, service_id: sv?.id ?? null, capacity: sv?.kind === "session" ? 10 : 1, location: plannerPlace.trim() || null })),
           );
@@ -1524,6 +1795,14 @@ export function PlacesAdmin({ onRename }: { onRename?: (was: string, now: string
 export function BookingList() {
   const { lang } = useContent();
   const [paying, setPaying] = useState<BookingRow | null>(null);
+  const packs = usePackDates();
+  const services = useServices();
+  const [planning, setPlanning] = useState<BookingRow | null>(null);
+  const priceOf = (r: { service_id?: string | null; price_id?: string | null }) => {
+    const list = services.data?.find((x) => x.prices.some((p) => p.id === r.price_id))?.prices ?? [];
+    return list.length > 1 ? list.find((p) => p.id === r.price_id)?.label : null;
+  };
+  const missing = (id: string) => packs.of(id).filter((d) => !d.slot_id).length;
   return (
     <>
       <CrudTable
@@ -1537,7 +1816,7 @@ export function BookingList() {
         label={(r) => (
           <span className="block min-w-0">
             <span className="block font-medium">
-              {r.first_name} {r.last_name} · {r.service?.title ?? "—"}
+              {r.first_name} {r.last_name} · {fullName(r.service?.title ?? "—", priceOf(r as never))}
             </span>
             <span className="block text-sm capitalize text-neutral-600 dark:text-neutral-400">{r.kind === "callback" ? `À rappeler · ${r.phone ?? ""}` : r.slot ? fmtDateTime(r.slot.starts_at, lang) : ""}</span>
           </span>
@@ -1559,14 +1838,29 @@ export function BookingList() {
           { key: "location", label: "Lieu" },
           { key: "message", label: "Message", type: "textarea" },
         ]}
-        actions={(r) =>
-          r.status !== "cancelled" && r.total_cents > r.paid_cents ? (
-            <Button size="sm" variant="secondary" onClick={() => setPaying(r as BookingRow)}>
-              Encaisser
-            </Button>
-          ) : null
-        }
+        actions={(r) => (
+          <>
+            {packs.of(r.id).length > 0 && r.status !== "cancelled" && (
+              <Button size="sm" variant="secondary" onClick={() => setPlanning(r as BookingRow)}>
+                Dates{missing(r.id) ? ` (${missing(r.id)} à fixer)` : ""}
+              </Button>
+            )}
+            {r.status !== "cancelled" && r.total_cents > r.paid_cents && (
+              <Button size="sm" variant="secondary" onClick={() => setPaying(r as BookingRow)}>
+                Encaisser
+              </Button>
+            )}
+          </>
+        )}
       />
+      {planning && (
+        <Dialog open onClose={() => setPlanning(null)} title={`Dates de ${planning.first_name} ${planning.last_name}`.trim()} wide>
+          <div className="space-y-3">
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">Une place est gardée à chaque date. Le client est prévenu par email quand vous en fixez une.</p>
+            <PackDates admin booking={planning} dates={packs.of(planning.id)} />
+          </div>
+        </Dialog>
+      )}
       <PaymentDialog booking={paying} onClose={() => setPaying(null)} />
     </>
   );
@@ -1628,7 +1922,8 @@ export function BookingServices({ categories: given }: { categories?: { value: s
 }
 
 
-type PriceDraft = { id?: string; label: string; amount: string; deposit: string; installments: string; open?: boolean };
+type PriceDraft = { id?: string; /** Chosen here for a new price, so that a pack can already include it. */ nid?: string; includes?: string[]; label: string; amount: string; deposit: string; installments: string; open?: boolean };
+const blankPrice = (): PriceDraft => ({ nid: crypto.randomUUID(), label: "", amount: "", deposit: "", installments: "1" });
 const toEuros = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(/\.00$/, "").replace(".", ","));
 const toCents = (v: string) => { const n = Number(v.replace(/\s|€/g, "").replace(",", ".")); return v.trim() === "" || !isFinite(n) ? null : Math.round(n * 100); };
 
@@ -1638,15 +1933,15 @@ const toCents = (v: string) => { const n = Number(v.replace(/\s|€/g, "").repla
  */
 function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current: { list: PriceDraft[]; original: string[]; first?: PriceDraft[] } } }) {
   const { supabase } = useContent();
-  const [list, setList] = useState<PriceDraft[] | null>(serviceId ? null : [{ label: "", amount: "", deposit: "", installments: "1" }]);
+  const [list, setList] = useState<PriceDraft[] | null>(serviceId ? null : [blankPrice()]);
   useEffect(() => {
     // Fresh memory for each window: never the prices of the service edited before.
     into.current = { list: serviceId ? [] : list ?? [], original: [] };
     if (!serviceId || !supabase) return;
-    supabase.from("usin_service_prices").select("id, label, amount_cents, deposit_cents, installments, sort_order").eq("service_id", serviceId).order("sort_order").then(({ data }) => {
-      const rows = (data ?? []).map((r: any) => ({ id: r.id, label: r.label ?? "", amount: toEuros(r.amount_cents), deposit: toEuros(r.deposit_cents), installments: String(r.installments ?? 1) }));
+    supabase.from("usin_service_prices").select("*").eq("service_id", serviceId).order("sort_order").then(({ data }) => {
+      const rows = (data ?? []).map((r: any) => ({ id: r.id, label: r.label ?? "", amount: toEuros(r.amount_cents), deposit: toEuros(r.deposit_cents), installments: String(r.installments ?? 1), includes: r.includes ?? undefined }));
       into.current = { list: rows, original: rows.map((r) => r.id!), first: rows.map((r) => ({ ...r })) };
-      setList(rows.length ? rows : [{ label: "", amount: "", deposit: "", installments: "1" }]);
+      setList(rows.length ? rows : [blankPrice()]);
     });
   }, [serviceId]);
   useEffect(() => { if (list) into.current = { ...into.current, list }; }, [list]);
@@ -1663,6 +1958,32 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
             {list.length > 1 && <Button size="sm" variant="ghost" aria-label="Retirer ce tarif" onClick={() => setList(list.filter((_, k) => k !== i))}>✕</Button>}
           </div>
           <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => set(i, { open: !p.open })}>{p.open ? "Masquer les options de paiement" : "Options de paiement" + (p.deposit || p.installments !== "1" ? " (réglées)" : "")}</button>
+          {list.length > 1 && (() => {
+            const key = p.id ?? p.nid!;
+            // A pack includes ordinary prices, never another pack; a price already included is not a pack.
+            const others = list.filter((x) => x !== p && !x.includes?.length);
+            const inPack = list.some((x) => x !== p && x.includes?.includes(key));
+            const on = p.includes ?? [];
+            if (inPack || (!others.length && !on.length)) return null;
+            const saving = others.filter((x) => on.includes(x.id ?? x.nid!)).reduce((t, x) => t + (toCents(x.amount) ?? 0), 0) - (toCents(p.amount) ?? 0);
+            return (
+              <details className="rounded-xl bg-black/[0.03] px-3 py-2 dark:bg-white/5" open={on.length > 0}>
+                <summary className="cursor-pointer text-sm font-medium">Ce tarif comprend d'autres tarifs (pack, cursus)</summary>
+                <div className="mt-2 space-y-1">
+                  {others.map((x, k) => {
+                    const id = x.id ?? x.nid!;
+                    return (
+                      <label key={id} className="flex min-h-9 items-center gap-2 text-sm">
+                        <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={on.includes(id)} onChange={(e) => set(i, { includes: e.target.checked ? [...on, id] : on.filter((v) => v !== id) })} />
+                        {x.label || `Tarif ${k + 1}`}{x.amount ? ` · ${x.amount} €` : ""}
+                      </label>
+                    );
+                  })}
+                  <p className="text-xs text-neutral-500">Le client choisit une date pour chacun et paie une seule fois.{on.length > 0 && saving > 0 ? ` Il économise ${toEuros(saving)} €.` : ""}</p>
+                </div>
+              </details>
+            );
+          })()}
           {p.open && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Acompte en ligne (€)" hint="Vide = celui de la prestation ou des réglages"><Input value={p.deposit} inputMode="decimal" onChange={(e) => set(i, { deposit: e.target.value })} /></Field>
@@ -1671,7 +1992,7 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
           )}
         </div>
       ))}
-      <Button size="sm" variant="secondary" onClick={() => setList([...list, { label: "", amount: "", deposit: "", installments: "1", open: false }])}>+ Ajouter un tarif</Button>
+      <Button size="sm" variant="secondary" onClick={() => setList([...list, blankPrice()])}>+ Ajouter un tarif</Button>
     </div>
   );
 }
@@ -1680,9 +2001,10 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
 async function savePrices(supabase: any, serviceId: string, draft: { list: PriceDraft[]; original: string[] }): Promise<string | null> {
   const rows = draft.list.filter((p) => p.id || toCents(p.amount) !== null);
   for (const p of rows) if (toCents(p.amount) === null) return "Indiquez le prix de chaque tarif.";
+  const known = new Set(rows.map((p) => p.id ?? p.nid));
   for (const [i, p] of rows.entries()) {
-    const v = { service_id: serviceId, label: p.label.trim() || null, amount_cents: toCents(p.amount), deposit_cents: toCents(p.deposit), installments: Number(p.installments) || 1, sort_order: i };
-    const res = p.id ? await supabase.from("usin_service_prices").update(v).eq("id", p.id) : await supabase.from("usin_service_prices").insert(v);
+    const v = { ...(p.includes ? { includes: p.includes.filter((x) => known.has(x)) } : {}), service_id: serviceId, label: p.label.trim(), amount_cents: toCents(p.amount), deposit_cents: toCents(p.deposit), installments: Number(p.installments) || 1, sort_order: i };
+    const res = p.id ? await supabase.from("usin_service_prices").update(v).eq("id", p.id) : await supabase.from("usin_service_prices").insert({ ...(p.nid ? { id: p.nid } : {}), ...v });
     if (res.error) return res.error.message;
   }
   const kept = new Set(rows.map((p) => p.id).filter(Boolean));
@@ -1715,7 +2037,7 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
     if (!supabase || !first) return null;
     const { data } = await supabase.from("usin_service_prices").select("id").eq("service_id", row.id);
     const now = ((data ?? []) as { id: string }[]).map((x) => x.id);
-    return savePrices(supabase, row.id, { list: first.map((p) => (p.id && now.includes(p.id) ? p : { ...p, id: undefined })), original: now });
+    return savePrices(supabase, row.id, { list: first.map((p) => (p.id && now.includes(p.id) ? p : { ...p, id: undefined, nid: p.id })), original: now });
   };
   const shop = useData<{ category: string | null }[] | null>("catalogue:shop", async () => {
     if (!supabase) return { data: null, error: null };
@@ -1771,18 +2093,26 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
     return min === null ? "Sans tarif" : (p.length > 1 ? "à partir de " : "") + money(min);
   };
   const where = current ? " · " + current.label : "";
+  // Services brought into another one are listed apart (« Prestations réunies »). A database not updated yet has none.
+  const knowsMerge = (services.data ?? []).some((x) => "merged_into" in x);
   const servicesTable = (
     <CrudTable
-      key={"svc-" + sel}
+      key={"svc-" + sel + (knowsMerge ? "-m" : "")}
       table="usin_services"
       title={"Prestations" + where}
       hint="Ce qu'on réserve : un soin, une consultation, un atelier, une formation. Les tarifs se règlent dans la fiche."
       addLabel="Nouvelle prestation"
       onChange={refreshAll}
       nouns={{ add: "Nouvelle prestation", edit: "Modifier la prestation" }}
+      canDelete={async (r) => {
+        if (!supabase || !knowsMerge) return null;
+        const { data } = await supabase.from("usin_services").select("title").eq("merged_into", r.id);
+        return data?.length ? `Cette fiche contient ${data.map((x: { title: string }) => `« ${x.title} »`).join(", ")} : séparez-les d'abord (« Prestations réunies »), ou masquez la fiche.` : null;
+      }}
       orderBy="sort_order"
       ascending
       where={sel ? { category: sel } : undefined}
+      filter={knowsMerge ? (q) => q.is("merged_into", null) : undefined}
       defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
       label={(r) => <span>{r.title}<span className="block text-sm font-normal text-neutral-500">{from(r.id)}</span></span>}
       extra={{ before: "Réservation", node: (r) => <PricesEditor key={r.id ?? "new"} serviceId={r.id} into={prices} /> }}
@@ -1927,6 +2257,7 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
           </details>
         )}
         {shown === "prd" ? productsTable : servicesTable}
+        {shown === "svc" && <MergeServices services={(services.data ?? []).filter((x) => !sel || x.category === sel)} onDone={refreshAll} />}
         {extrasFor && <ProductExtrasButton row={extrasFor} autoOpen onClosed={() => setExtrasFor(null)} />}
         {shown === "svc" && <div>
           <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => setAllPrices(!allPrices)}>{allPrices ? "Masquer la vue d'ensemble des tarifs" : "Voir tous les tarifs d'un coup d'œil"}</button>
@@ -1956,6 +2287,112 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
         </div>}
       </div>
     </div>
+    </div>
+  );
+}
+
+/** « Réunir des prestations » : several (level 1, 2, 3…) become the prices of one; and « Séparer » to go back. */
+function MergeServices({ services, onDone }: { services: BookingService[]; onDone: () => void }) {
+  const { supabase } = useContent();
+  const all = useServices().data ?? [];
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [main, setMain] = useState("");
+  const [isPack, setIsPack] = useState(true);
+  const [apart, setApart] = useState<string[]>([]);
+  const [texts, setTexts] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const gone = useData<{ id: string; title: string; merged_into: string }[]>("booking:merged", async () => {
+    if (!supabase) return { data: [], error: null };
+    const { data, error } = await supabase.from("usin_services").select("id, title, merged_into").not("merged_into", "is", null).order("title");
+    return { data: error ? [] : data ?? [], error: null };
+  });
+  const list = services.filter((s) => picked.includes(s.id));
+  const target = list.find((s) => s.id === main);
+  const sources = list.filter((s) => s !== target);
+  const packPrice = target?.prices.find((p) => p.includes?.length) ?? target?.prices[0];
+  const inside = sources.filter((s) => !apart.includes(s.id));
+  const noPrice = sources.find((s) => !s.prices.length);
+  const refresh = () => { invalidate("booking:"); invalidate("admin:usin_services"); invalidate("admin:usin_service_prices"); onDone(); };
+  const toggle = (s: BookingService) => {
+    const next = picked.includes(s.id) ? picked.filter((x) => x !== s.id) : [...picked, s.id];
+    setPicked(next);
+    // The main one: the full course when there is one, else the first.
+    const guess = services.filter((x) => next.includes(x.id)).find((x) => /cursus|pack|forfait|complet|parcours/i.test(x.title));
+    if (!next.includes(main) || guess) setMain(guess?.id ?? next[0] ?? "");
+    setIsPack(Boolean(guess) || isPack);
+  };
+  const run = async () => {
+    if (!supabase || !target || !sources.length) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("usin_services_merge", { p_target: target.id, p_sources: sources.map((s) => s.id), p_pack: isPack && inside.length ? packPrice?.id ?? null : null, p_texts: texts, p_included: inside.map((s) => s.id) });
+    setBusy(false);
+    if (error) return toast(error.message, "error");
+    toast("Prestations réunies ✓");
+    setOpen(false);
+    setPicked([]);
+    refresh();
+  };
+  const split = async (x: { id: string; title: string }) => {
+    if (!supabase || !(await confirmAction(`Remettre « ${x.title} » à part, avec sa page, ses tarifs et ses dates ?`))) return;
+    const { error } = await supabase.rpc("usin_service_split", { p_service: x.id });
+    if (error) return toast(error.message, "error");
+    toast("Prestation séparée ✓");
+    refresh();
+  };
+  const merged = (gone.data ?? []).filter((x) => all.some((s) => s.id === x.merged_into));
+  return (
+    <div className="space-y-3">
+      {services.length > 1 && <Button variant="secondary" onClick={() => { setPicked([]); setMain(""); setOpen(true); }}>Réunir des prestations</Button>}
+      {merged.length > 0 && (
+        <details className="rounded-2xl border border-black/10 p-4 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-medium">Prestations réunies ({merged.length})</summary>
+          <ul className="mt-2 divide-y divide-black/5 dark:divide-white/10">
+            {merged.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span className="min-w-0">{x.title}<span className="block text-neutral-500">dans « {all.find((s) => s.id === x.merged_into)?.title} »</span></span>
+                <Button size="sm" variant="ghost" onClick={() => void split(x)}>Séparer</Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Dialog open={open} onClose={() => setOpen(false)} wide title="Réunir des prestations" footer={<Button loading={busy} disabled={!target || !sources.length || Boolean(noPrice)} onClick={run}>Réunir</Button>}>
+        <div className="space-y-5">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Pour des prestations liées, comme les niveaux d'une même formation : une seule page, et chacune devient un tarif.</p>
+          <div className="space-y-2">
+            <p className="font-semibold">1. Lesquelles réunir ?</p>
+            <div className="grid gap-2 sm:grid-cols-2">{services.map((s) => <Choice key={s.id} on={picked.includes(s.id)} onClick={() => toggle(s)} title={s.title} sub={s.prices.map((p) => money(p.amount_cents)).join(", ") || "Sans tarif"} />)}</div>
+          </div>
+          {list.length > 1 && (
+            <>
+              <Field label="2. Quelle page garder ?" hint="Son nom, sa photo et son adresse restent. Les adresses des autres y mènent automatiquement.">
+                <Select value={main} onChange={(e) => setMain(e.target.value)}>{list.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</Select>
+              </Field>
+              {target && packPrice && <Switch checked={isPack} onChange={setIsPack} label={`« ${target.title} » est un pack (${money(packPrice.amount_cents)})`} />}
+              {target && packPrice && isPack && (
+                <div className="space-y-1 rounded-2xl border border-black/10 p-4 dark:border-white/10">
+                  <p className="text-sm font-medium">Ce que le pack comprend</p>
+                  {sources.map((s) => (
+                    <label key={s.id} className="flex min-h-10 items-center gap-2 text-sm">
+                      <input type="checkbox" className="size-5 accent-[var(--brand)]" checked={!apart.includes(s.id)} onChange={(e) => setApart(e.target.checked ? apart.filter((x) => x !== s.id) : [...apart, s.id])} />
+                      {s.title}
+                    </label>
+                  ))}
+                  <p className="text-xs text-neutral-500">Décochez ce qui se réserve seulement à part (par exemple le niveau 4). Vous pourrez changer plus tard dans la fiche.</p>
+                </div>
+              )}
+              <Switch checked={texts} onChange={setTexts} label="Reprendre les textes des autres à la suite de sa page" />
+              {noPrice && <p className="rounded-xl bg-amber-500/15 p-3 text-sm">Donnez d'abord un tarif à « {noPrice.title} ».</p>}
+              <div className="space-y-1 rounded-2xl bg-[var(--brand)]/10 p-4 text-sm">
+                <p className="font-semibold">Ce qui va se passer</p>
+                <p>« {target?.title} » proposera : {[...sources.map((s) => s.title), ...(isPack && packPrice ? ["le pack complet"] : [])].join(", ")}.</p>
+                <p>Les dates de chaque niveau suivent.{isPack ? ` Une date écrite pour « ${target?.title} » entier ne sera plus proposée : donnez-lui un niveau dans l'agenda.` : ""} Les réservations et les paiements existants ne changent pas. Vous pourrez séparer à tout moment.</p>
+              </div>
+            </>
+          )}
+        </div>
+      </Dialog>
     </div>
   );
 }

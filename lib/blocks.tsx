@@ -423,9 +423,9 @@ function touch(edit: (t: Touch) => void, f: string, kind: Touch["kind"], x?: Blo
   };
 }
 /** A text of the section, with its own style. */
-function Tx({ f, children }: { f: "kicker" | "title" | "text" | "note"; children?: ReactNode }) {
+function Tx({ f, quoted, children }: { f: "kicker" | "title" | "text" | "note"; /** « » around it in this layout (can be taken away). */ quoted?: boolean; children?: ReactNode }) {
   const here = useContext(Here);
-  const out = <StyledText st={here?.b.st?.[f]}>{children}</StyledText>;
+  const out = <StyledText st={here?.b.st?.[f]} quoted={quoted}>{children}</StyledText>;
   return here?.edit ? <span data-usin-text={f} className={touchable + " inline-block max-w-full"} onClick={touch(here.edit, f, "text")}>{out}</span> : out;
 }
 /** A text of a list of the section (step, question, name…): the style is the same for the whole list. */
@@ -603,7 +603,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
         <div className={cx("grid items-center gap-10 md:grid-cols-2", b.flip && "md:[&>*:first-child]:order-2")}>
           <Pic className="mx-auto aspect-[4/5] w-full max-w-md rounded-t-full rounded-b-[2rem] shadow-xl" sizes="(min-width: 768px) 45vw, 100vw" />
           <div className="space-y-5">
-            {b.title && <p className="text-4xl leading-snug text-[var(--brand)] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}>« <Tx f="title">{b.title}</Tx> »</p>}
+            {b.title && <p className="text-4xl leading-snug text-[var(--brand)] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title" quoted>{b.title}</Tx></p>}
             {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
             <Btn b={b} dark={dark} />
           </div>
@@ -2244,6 +2244,7 @@ export function BlockView({ block, onEdit, onChange, preview }: { block: Block; 
           open={Boolean(on && on.kind !== "image")}
           onClose={() => setOn(null)}
           text={now}
+          quoted={b.type === "text" && b.layout === "organic" && on?.f === "title" && !on.x}
           multiline={["text", "a", "features"].includes(on?.f ?? "") || (on?.f === "note" && b.type === "contact")}
           style={b.st?.[key] ?? {}}
           seen={on?.seen}

@@ -119,7 +119,7 @@ export function Footer() {
     brand: (
         <>
           <Logo />
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 italic">« <Editable settingKey="biz.slogan" /> »</p>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 italic"><Editable settingKey="biz.slogan" quoted /></p>
           <p className="text-sm text-neutral-700 dark:text-neutral-300">{app.get("biz.practitioner")} · {app.get("biz.titles")}</p>
         </>
     ),

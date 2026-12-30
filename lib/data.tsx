@@ -40,8 +40,8 @@ export function useApp() {
 export { Paragraphs, EditableLink, KeyStyle };
 
 /** Texte du site modifiable au crayon (moteur Usin). */
-export function Editable({ settingKey, as, className, multiline, fallback, before, after }: { settingKey: string; as?: any; className?: string; multiline?: boolean; fallback?: string; before?: React.ReactNode; after?: React.ReactNode }) {
-  return <CEditable k={settingKey} as={as} className={className} multiline={multiline} fallback={fallback} before={before} after={after} />;
+export function Editable({ settingKey, as, className, multiline, fallback, before, after, quoted }: { settingKey: string; as?: any; className?: string; multiline?: boolean; fallback?: string; before?: React.ReactNode; after?: React.ReactNode; quoted?: boolean }) {
+  return <CEditable k={settingKey} as={as} className={className} multiline={multiline} fallback={fallback} before={before} after={after} quoted={quoted} />;
 }
 
 /** Image du site modifiable au crayon (moteur Usin). */
@@ -102,7 +102,7 @@ export function useSessions() {
       const [rows, open] = await Promise.all([
         supabase
           .from("usin_slots")
-          .select("*, offering:usin_services(id,title,slug,category,kind,deposit_cents,i18n,duration_min,modes,cat:usin_service_categories(path,slug),prices:usin_service_prices(id,label,amount_cents,i18n,sort_order,deposit_cents,installments)), price:usin_service_prices(id,label,amount_cents,i18n,deposit_cents,installments)")
+          .select("*, offering:usin_services(id,title,slug,category,kind,deposit_cents,i18n,duration_min,modes,cat:usin_service_categories(path,slug),prices:usin_service_prices(id,label,amount_cents,i18n,sort_order,deposit_cents,installments)), price:usin_service_prices(*)")
           .not("service_id", "is", null)
           .gte("starts_at", now)
           .neq("status", "cancelled")
@@ -111,7 +111,8 @@ export function useSessions() {
       ]);
       if (rows.error) return { data: null, error: rows.error };
       const left = new Map(((open.data as any[]) || []).map((o) => [o.id, o.places_left]));
-      const data = ((rows.data as any[]) || []).map((r) => {
+      // Une date écrite pour un pack entier attend son niveau : elle n'est pas proposée.
+      const data = ((rows.data as any[]) || []).filter((r) => !r.price?.includes?.length).map((r) => {
         const placesLeft = left.has(r.id) ? Number(left.get(r.id)) : 0;
         return { ...r, offering_id: r.service_id, offering: toOffering(r.offering), seats_taken: Math.max(0, r.capacity - placesLeft), status: r.status === "open" && placesLeft <= 0 ? "full" : r.status };
       });

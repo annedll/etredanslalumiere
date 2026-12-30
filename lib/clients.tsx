@@ -10,7 +10,7 @@ export type ClientLine = { id: string; first_name: string; last_name: string; em
 type Client = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; note: string | null; user_id: string | null; created_at: string };
 type ClientFile = {
   client: Client;
-  bookings?: { id: string; status: string; total_cents: number; paid_cents: number; message: string | null; created_at: string; starts_at: string | null; location: string | null; title: string | null }[];
+  bookings?: { id: string; status: string; total_cents: number; paid_cents: number; message: string | null; created_at: string; starts_at: string | null; location: string | null; title: string | null; /** A pack: the date of each level (empty = to be set). */ dates?: { label: string; starts_at: string | null }[] | null }[];
   orders?: { id: string; number: number; status: string; total_cents: number; items: { title: string; qty: number }[]; created_at: string }[];
   gifts?: (GiftRow & { source: string })[];
   waiting?: { id: string; created_at: string; notified_at: string | null; title?: string | null; starts_at?: string | null }[];
@@ -216,7 +216,7 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
         <Part title="Rendez-vous" n={bookings.length} action={due > 0 ? <Badge tone="warning">Reste à payer : {money(due, lang)}</Badge> : undefined}>
           <More list={bookings} empty="Aucun rendez-vous." row={(b) => (
             <div key={b.id} className="flex items-start justify-between gap-3 text-sm">
-              <span className="min-w-0"><span className="block font-medium">{b.title ?? "Rendez-vous"}</span><span className="block text-neutral-600 dark:text-neutral-400">{b.starts_at ? new Date(b.starts_at).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : (b.status === "confirmed" ? "À rappeler · " : "Demande du ") + dayOf(b.created_at, lang)}{b.total_cents ? " · " + money(b.total_cents, lang) : ""}</span></span>
+              <span className="min-w-0"><span className="block font-medium">{b.title ?? "Rendez-vous"}</span><span className="block text-neutral-600 dark:text-neutral-400">{b.starts_at ? new Date(b.starts_at).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : (b.status === "confirmed" ? "À rappeler · " : "Demande du ") + dayOf(b.created_at, lang)}{b.total_cents ? " · " + money(b.total_cents, lang) : ""}</span>{(b.dates ?? []).map((d, i) => <span key={i} className={"block " + (d.starts_at ? "text-neutral-600 dark:text-neutral-400" : "text-amber-700 dark:text-amber-300")}>{d.label} : {d.starts_at ? new Date(d.starts_at).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric" }) : "date à fixer"}</span>)}</span>
               <Badge tone={BOOKING[b.status]?.[1] ?? "neutral"}>{BOOKING[b.status]?.[0] ?? b.status}</Badge>
             </div>
           )} />

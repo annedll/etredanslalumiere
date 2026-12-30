@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, Navigate, useParams, useNavigate } from "react-router-dom";
 import { Phone, Mail, MapPin, Sparkles, Heart, ArrowRight, CalendarPlus, Sun, Leaf, Download, BookOpen, Quote } from "lucide-react";
 import { z } from "zod";
 import { useSeo } from "../lib/seo";
@@ -12,6 +12,7 @@ import { startCheckout } from "../lib/payments";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, Editable, EditableLink, EditableImage, EditableList, Paragraphs, useOfferings, useSessions, useQuery, money, fmtDate, offerPath, isDemoId } from "../lib/data";
 import { useLocalized, Sections } from "../lib/content";
+import { PackLine, packOf, useServiceAt } from "../lib/booking";
 import { ShowcaseList } from "../lib/blocks";
 import { ProductList, ProductPage, CartButton } from "../lib/shop";
 import { DEFAULT_POSTS, DEFAULT_EBOOKS } from "../lib/defaults";
@@ -233,7 +234,11 @@ export function OfferDetailPage() {
   useSeo(current ? { title: `${current.title} à Bailleul (Estaimpuis)`, description: String(current.summary || current.body || "").replace(/\s+/g, " ").slice(0, 160) } : { title: "Soin, formation ou atelier à Bailleul (Estaimpuis)", description: "Détail, durée, tarifs, modalités et prochaines dates de ce soin énergétique, de cette initiation ou de cet atelier à Bailleul (Estaimpuis)." });
   const [busy, setBusy] = useState("");
   const o = offers.data.find((x) => x.slug === slug);
-  if (offers.loading) return <Container className="py-14"><Skeleton className="h-96" /></Container>;
+  // Ancien lien (adresse changée, ou formation réunie avec une autre) : il mène toujours à la bonne page.
+  const moved = useServiceAt(slug || "");
+  const now = !o && moved.service ? offers.data.find((x) => x.id === moved.service!.id) : undefined;
+  if (now && now.slug !== slug) return <Navigate to={offerPath(now)} replace />;
+  if (offers.loading || (!o && moved.loading)) return <Container className="py-14"><Skeleton className="h-96" /></Container>;
   if (!o) return <Container className="py-14"><EmptyState title={t("reg.notFound")} action={<ButtonLink to="/soins">{t("common.back")}</ButtonLink>} /></Container>;
   const dated = ["formation", "atelier", "meditation"].includes(o.kind);
   const next = sessions.data.filter((s) => s.offering_id === o.id || s.offering?.slug === o.slug);
@@ -279,9 +284,10 @@ export function OfferDetailPage() {
           <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">{t("offer.prices")}</h2>
           {o.prices.length ? <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{o.prices.map((p) => (
             <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-neutral-700 dark:text-neutral-300 min-w-0">{p.label}</span>
+              <div className="text-neutral-700 dark:text-neutral-300 min-w-0 flex-1">{p.label}<PackLine prices={o.prices as any} price={p as any} /></div>
               <span className="font-semibold text-[var(--brand)]">{money(p.amount_cents, lang)}</span>
               {o.kind !== "meditation" && !dated && /séances|thème|mantra/i.test(p.label + o.kind) && p.amount_cents > 0 && !isDemoId(p.id) && <Button size="sm" variant="secondary" className="w-full" loading={busy === p.id} onClick={() => payPack(p)}>{t("offer.payOnline")}</Button>}
+              {dated && packOf(o.prices as any, p as any) && <ButtonLink size="sm" to={`/rendez-vous?prestation=${encodeURIComponent(o.slug)}&tarif=${p.id}`} className="w-full">{t("session.register")}</ButtonLink>}
             </li>
           ))}</ul> : <p className="text-neutral-600 dark:text-neutral-400">{t("common.onRequest")}</p>}
           {o.kind !== "meditation" && !dated && o.prices.some((p) => /séances|thème|mantra/i.test(p.label + o.kind) && p.amount_cents > 0 && !isDemoId(p.id)) && <GiftCodeField value={gift} onChange={(code) => setGift(code)} />}

@@ -775,15 +775,17 @@ export type TextStyle = {
   font?: string; size?: string; color?: string; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right";
   /** Buttons only: their corners, their look and their color. */
   shape?: "pill" | "round" | "square"; fill?: "full" | "line" | "none"; bg?: string;
+  /** « » around the text: added (true) or taken away (false); unset: as the design has them. */
+  quotes?: boolean;
   /** No longer shown to the visitors (kept, in edit mode, to be shown again). */
   hide?: boolean;
 };
 const SIZES: [string, number][] = [["xs", 0.75], ["sm", 0.875], ["md", 1], ["lg", 1.25], ["xl", 1.5], ["2xl", 1.875]];
 const COLORS: [string, string][] = [["brand", "var(--brand)"], ["accent", "var(--brand-accent, var(--brand))"], ["ink", "#171717"], ["muted", "#525252"], ["white", "#ffffff"]];
 const SU: Record<string, Record<string, string>> = {
-  fr: { title: "Modifier ce texte", titleB: "Modifier ce bouton", words: "Texte", wordsB: "Texte du bouton", goes: "Où mène ce bouton", goesL: "Où mène ce lien", otherUrl: "Une autre adresse", hide: "Ne plus afficher", showAgain: "Afficher de nouveau", hidden: "Masqué pour les visiteurs", shape: "Forme", sh_pill: "Rond", sh_round: "Arrondi", sh_square: "Droit", fill: "Aspect", f_full: "Plein", f_line: "Contour", f_none: "Texte seul", bgB: "Couleur du bouton", colorT: "Couleur du texte", corners: "Forme des cadres et des photos", co_design: "Comme prévu", co_soft: "Peu arrondi", co_square: "Droit", now: "Actuellement", px: "px", style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
-  en: { title: "Edit this text", titleB: "Edit this button", words: "Text", wordsB: "Button text", goes: "Where this button leads", goesL: "Where this link leads", otherUrl: "Another address", hide: "Stop showing it", showAgain: "Show it again", hidden: "Hidden from visitors", shape: "Shape", sh_pill: "Pill", sh_round: "Rounded", sh_square: "Straight", fill: "Look", f_full: "Filled", f_line: "Outline", f_none: "Text only", bgB: "Button color", colorT: "Text color", corners: "Shape of frames and photos", co_design: "As designed", co_soft: "Slightly rounded", co_square: "Straight", now: "Currently", px: "px", style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
-  nl: { title: "Deze tekst wijzigen", titleB: "Deze knop wijzigen", words: "Tekst", wordsB: "Tekst van de knop", goes: "Waar deze knop naartoe gaat", goesL: "Waar deze link naartoe gaat", otherUrl: "Een ander adres", hide: "Niet meer tonen", showAgain: "Opnieuw tonen", hidden: "Verborgen voor bezoekers", shape: "Vorm", sh_pill: "Rond", sh_round: "Afgerond", sh_square: "Recht", fill: "Uiterlijk", f_full: "Vol", f_line: "Omtrek", f_none: "Alleen tekst", bgB: "Kleur van de knop", colorT: "Tekstkleur", corners: "Vorm van kaders en foto's", co_design: "Zoals voorzien", co_soft: "Licht afgerond", co_square: "Recht", now: "Nu", px: "px", style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
+  fr: { quotes: "Guillemets « » autour du texte", title: "Modifier ce texte", titleB: "Modifier ce bouton", words: "Texte", wordsB: "Texte du bouton", goes: "Où mène ce bouton", goesL: "Où mène ce lien", otherUrl: "Une autre adresse", hide: "Ne plus afficher", showAgain: "Afficher de nouveau", hidden: "Masqué pour les visiteurs", shape: "Forme", sh_pill: "Rond", sh_round: "Arrondi", sh_square: "Droit", fill: "Aspect", f_full: "Plein", f_line: "Contour", f_none: "Texte seul", bgB: "Couleur du bouton", colorT: "Couleur du texte", corners: "Forme des cadres et des photos", co_design: "Comme prévu", co_soft: "Peu arrondi", co_square: "Droit", now: "Actuellement", px: "px", style: "Style de ce texte", font: "Police", fTitle: "Titres", fText: "Texte", size: "Taille", color: "Couleur", bold: "Gras", italic: "Italique", align: "Alignement", left: "Gauche", center: "Centre", right: "Droite", original: "Style d'origine", preview: "Aperçu", c_brand: "Marque", c_accent: "Accent", c_ink: "Foncé", c_muted: "Gris", c_white: "Blanc", c_custom: "Autre couleur", low: "Cette couleur se lit mal sur ce fond.", fix: "Prendre une couleur lisible", s_xs: "Très petit", s_sm: "Petit", s_md: "Normal", s_lg: "Grand", s_xl: "Très grand", s_2xl: "Énorme", siteSize: "Taille du texte de tout le site", siteSizeHint: "Agrandit tout le site d'un coup, proportions gardées (pratique pour les personnes qui lisent mal les petits textes).", sizeNormal: "Normal", sizeBig: "Grand", sizeBigger: "Très grand", resetTexts: "Retirer le style de tous les textes", resetTextsAsk: "Remettre {n} texte(s) dans leur style d'origine ? Les textes eux-mêmes ne changent pas." },
+  en: { quotes: "« » quotation marks around the text", title: "Edit this text", titleB: "Edit this button", words: "Text", wordsB: "Button text", goes: "Where this button leads", goesL: "Where this link leads", otherUrl: "Another address", hide: "Stop showing it", showAgain: "Show it again", hidden: "Hidden from visitors", shape: "Shape", sh_pill: "Pill", sh_round: "Rounded", sh_square: "Straight", fill: "Look", f_full: "Filled", f_line: "Outline", f_none: "Text only", bgB: "Button color", colorT: "Text color", corners: "Shape of frames and photos", co_design: "As designed", co_soft: "Slightly rounded", co_square: "Straight", now: "Currently", px: "px", style: "Style of this text", font: "Font", fTitle: "Titles", fText: "Text", size: "Size", color: "Color", bold: "Bold", italic: "Italic", align: "Alignment", left: "Left", center: "Center", right: "Right", original: "Original style", preview: "Preview", c_brand: "Brand", c_accent: "Accent", c_ink: "Dark", c_muted: "Grey", c_white: "White", c_custom: "Other color", low: "This color is hard to read on this background.", fix: "Use a readable color", s_xs: "Very small", s_sm: "Small", s_md: "Normal", s_lg: "Large", s_xl: "Very large", s_2xl: "Huge", siteSize: "Text size of the whole site", siteSizeHint: "Enlarges the whole site at once, proportions kept (handy for people who struggle with small text).", sizeNormal: "Normal", sizeBig: "Large", sizeBigger: "Very large", resetTexts: "Remove the style of every text", resetTextsAsk: "Put {n} text(s) back to their original style? The texts themselves do not change." },
+  nl: { quotes: "Aanhalingstekens « » rond de tekst", title: "Deze tekst wijzigen", titleB: "Deze knop wijzigen", words: "Tekst", wordsB: "Tekst van de knop", goes: "Waar deze knop naartoe gaat", goesL: "Waar deze link naartoe gaat", otherUrl: "Een ander adres", hide: "Niet meer tonen", showAgain: "Opnieuw tonen", hidden: "Verborgen voor bezoekers", shape: "Vorm", sh_pill: "Rond", sh_round: "Afgerond", sh_square: "Recht", fill: "Uiterlijk", f_full: "Vol", f_line: "Omtrek", f_none: "Alleen tekst", bgB: "Kleur van de knop", colorT: "Tekstkleur", corners: "Vorm van kaders en foto's", co_design: "Zoals voorzien", co_soft: "Licht afgerond", co_square: "Recht", now: "Nu", px: "px", style: "Stijl van deze tekst", font: "Lettertype", fTitle: "Titels", fText: "Tekst", size: "Grootte", color: "Kleur", bold: "Vet", italic: "Cursief", align: "Uitlijning", left: "Links", center: "Midden", right: "Rechts", original: "Oorspronkelijke stijl", preview: "Voorbeeld", c_brand: "Merk", c_accent: "Accent", c_ink: "Donker", c_muted: "Grijs", c_white: "Wit", c_custom: "Andere kleur", low: "Deze kleur is slecht leesbaar op deze achtergrond.", fix: "Leesbare kleur nemen", s_xs: "Heel klein", s_sm: "Klein", s_md: "Normaal", s_lg: "Groot", s_xl: "Heel groot", s_2xl: "Enorm", siteSize: "Tekstgrootte van de hele site", siteSizeHint: "Vergroot de hele site in één keer, met behoud van verhoudingen.", sizeNormal: "Normaal", sizeBig: "Groot", sizeBigger: "Heel groot", resetTexts: "Stijl van alle teksten verwijderen", resetTextsAsk: "{n} tekst(en) terugzetten naar hun oorspronkelijke stijl? De teksten zelf veranderen niet." },
 };
 const su = (lang: string, key: string) => (SU[lang] ?? SU.en)[key] ?? SU.en[key] ?? key;
 
@@ -888,7 +890,8 @@ function Styled({ st, children }: { st: TextStyle; children: ReactNode }) {
 }
 
 /** A text given its own style, alignment included; nothing around it when it has none (the design stays as it is). */
-export function StyledText({ st, children }: { st?: TextStyle | null; children: ReactNode }) {
+export function StyledText({ st, quoted, children: raw }: { st?: TextStyle | null; /** The design puts « » around it. */ quoted?: boolean; children: ReactNode }) {
+  const children = st?.quotes ?? quoted ? <>« {raw} »</> : raw;
   if (!st || !Object.keys(st).length) return <>{children}</>;
   const out = <Styled st={st}>{children}</Styled>;
   return st.align ? <span style={{ display: "block", textAlign: st.align }}>{out}</span> : out;
@@ -1030,8 +1033,8 @@ export function StyleEditor({ value, onChange, lang, anchor, seen, button, noAli
           </div>
         </>
       )}
-      {Object.keys(value).some((x) => x !== "hide") && (
-        <button type="button" className={ghost} onClick={() => onChange(value.hide ? { hide: true } : {})}>
+      {Object.keys(value).some((x) => x !== "hide" && x !== "quotes") && (
+        <button type="button" className={ghost} onClick={() => onChange({ ...(value.hide ? { hide: true } : {}), ...(value.quotes !== undefined ? { quotes: value.quotes } : {}) })}>
           {su(lang, "original")}
         </button>
       )}
@@ -1054,9 +1057,9 @@ function sitePages(): [string, string][] {
  * The one window that changes a text or a button of the site, wherever it is (page, section, button): its words, its
  * link, its look, with a live preview on the real background.
  */
-export function TextSheet({ open, onClose, text, multiline, style, seen, anchor, button, link, linkOnly, canHide, noAlign, className, as: Tag = "p", onSave }: {
+export function TextSheet({ open, onClose, text, multiline, style, seen, anchor, button, link, linkOnly, canHide, noAlign, quoted, className, as: Tag = "p", onSave }: {
   open: boolean; onClose: () => void; text: string; multiline?: boolean; style: TextStyle; seen?: SeenStyle | null; anchor: Element | null; button?: boolean;
-  /** Address of the button (undefined: not changeable here, a phone number for example). */ link?: string; linkOnly?: boolean; canHide?: boolean; noAlign?: boolean; className?: string; as?: any;
+  /** Address of the button (undefined: not changeable here, a phone number for example). */ link?: string; linkOnly?: boolean; canHide?: boolean; noAlign?: boolean; quoted?: boolean; className?: string; as?: any;
   onSave: (v: { text: string; style: TextStyle; link?: string }) => Promise<unknown>;
 }) {
   const { lang } = useContentSoft();
@@ -1095,13 +1098,19 @@ export function TextSheet({ open, onClose, text, multiline, style, seen, anchor,
             {button ? (
               <span className={cleanFor(className, st)} style={buttonStyle(st)}><ButtonWords st={st}>{draft}</ButtonWords></span>
             ) : (
-              <Tag className={className} style={st.align ? { textAlign: st.align } : undefined}><Styled st={st}>{multiline ? <Paragraphs text={draft} /> : draft}</Styled></Tag>
+              <Tag className={className} style={st.align ? { textAlign: st.align } : undefined}><StyledText st={{ ...st, align: undefined }} quoted={quoted}>{multiline ? <Paragraphs text={draft} /> : draft}</StyledText></Tag>
             )}
           </div>
           {!linkOnly && (
             <label className="block space-y-1.5">
               <span className={h}>{su(lang, button ? "wordsB" : "words")}</span>
               {multiline ? <textarea className={field + " min-h-32"} value={draft} onChange={(e) => setDraft(e.target.value)} /> : <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+            </label>
+          )}
+          {!button && !multiline && (
+            <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+              <input type="checkbox" className="size-5 accent-[var(--brand,#111)]" checked={st.quotes ?? Boolean(quoted)} onChange={(e) => setSt(e.target.checked === Boolean(quoted) ? (({ quotes: _q, ...rest }) => rest)(st) : { ...st, quotes: e.target.checked })} />
+              {su(lang, "quotes")}
             </label>
           )}
           {link !== undefined && (
@@ -1179,7 +1188,7 @@ function useKeySave(k: string) {
 }
 
 /** A text of the site, changed in one tap by an admin in edit mode: its words, font, size, color, alignment, or hidden. */
-export function Editable({ k, as = "span", className, multiline, fallback, before, after }: { k: string; as?: any; className?: string; multiline?: boolean; /** Text shown until the admin writes their own. */ fallback?: string; /** Fixed around the text (quotes, an icon…). */ before?: ReactNode; after?: ReactNode }) {
+export function Editable({ k, as = "span", className, multiline, fallback, before, after, quoted }: { k: string; as?: any; className?: string; multiline?: boolean; /** Text shown until the admin writes their own. */ fallback?: string; /** Fixed around the text (quotes, an icon…). */ before?: ReactNode; after?: ReactNode; /** The design puts « » around it (the manager can take them away). */ quoted?: boolean }) {
   const { text, get, editMode, lang } = useContentSoft();
   const value = text(k) || fallback || "";
   const st = parseStyle(get(k + ".style"));
@@ -1188,7 +1197,8 @@ export function Editable({ k, as = "span", className, multiline, fallback, befor
   const store = useKeySave(k);
   // Several paragraphs: a block (the dashed frame then surrounds the whole text).
   const Tag = multiline && as === "span" ? "div" : as;
-  const content = multiline ? <Paragraphs text={value} /> : value;
+  const words = multiline ? <Paragraphs text={value} /> : value;
+  const content = (st.quotes ?? quoted) && value ? <>« {words} »</> : words;
   const align = st.align ? { textAlign: st.align } : undefined;
   const has = Object.keys(st).length > 0;
   if (!editMode) return st.hide ? null : <Tag className={className} style={align}>{has ? <Styled st={st}>{before}{content}{after}</Styled> : <>{before}{content}{after}</>}</Tag>;
@@ -1211,7 +1221,7 @@ export function Editable({ k, as = "span", className, multiline, fallback, befor
       >
         {has ? <Styled st={st}>{before}{content || ui(lang, "empty")}{after}</Styled> : <>{before}{content || ui(lang, "empty")}{after}</>}
       </Tag>
-      <TextSheet open={Boolean(anchor)} onClose={() => setAnchor(null)} text={value} multiline={multiline} style={st} seen={seen} anchor={anchor} canHide className={className} as={typeof Tag === "string" && Tag !== "li" ? Tag : "p"} onSave={(v) => store(v, { text: value, style: st })} />
+      <TextSheet open={Boolean(anchor)} onClose={() => setAnchor(null)} text={value} multiline={multiline} style={st} seen={seen} anchor={anchor} canHide quoted={quoted} className={className} as={typeof Tag === "string" && Tag !== "li" ? Tag : "p"} onSave={(v) => store(v, { text: value, style: st })} />
     </>
   );
 }
