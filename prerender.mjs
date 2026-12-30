@@ -10,7 +10,8 @@ try {
   const shell = html.replace(/\s*<link rel="canonical"[^>]*>/, "").replace(/\s*<meta property="og:url"[^>]*>/, "");
   writeFileSync("dist/app-shell.html", shell);
   for (const r of routes) {
-    const url = base ? base + (r.path === "/" ? "/" : r.path) : "";
+    const own = r.canonical || r.path;
+    const url = base ? base + (own === "/" ? "/" : own) : "";
     let h = html.replace(/<title>[\s\S]*?<\/title>/, "<title>" + esc(r.title) + "</title>");
     h = put(h, /<meta name="description"[^>]*>/, '<meta name="description" content="' + esc(r.description) + '" />');
     h = put(h, /<meta property="og:title"[^>]*>/, '<meta property="og:title" content="' + esc(r.title) + '" />');
