@@ -74,9 +74,32 @@
       "source": "/pages/Public.tsx#SoinsPage"
     },
     {
+      "path": "/formations/reiki-usui-niveau-3",
+      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
+      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers ",
+      "canonical": "/formations/cursus-maitrise-reiki-usui-2027"
+    },
+    {
+      "path": "/formations/reiki-usui",
+      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
+      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers ",
+      "canonical": "/formations/cursus-maitrise-reiki-usui-2027"
+    },
+    {
+      "path": "/formations/reiki-usui-niveau-2",
+      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
+      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers ",
+      "canonical": "/formations/cursus-maitrise-reiki-usui-2027"
+    },
+    {
       "path": "/prestations/videos",
       "title": "Vidéos · Être dans la lumière",
       "description": "Vidéos"
+    },
+    {
+      "path": "/formations/triangle-dore-isis",
+      "title": "Triangle Doré d'Isis · Être dans la lumière",
+      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
     },
     {
       "path": "/formations/lahochi-13e-octave",
@@ -94,16 +117,6 @@
       "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers "
     },
     {
-      "path": "/formations/reiki-usui-niveau-3",
-      "title": "Reiki Usui Niveau 3 · Être dans la lumière",
-      "description": "Cette initiation vous permettra d'utiliser le symbole du Maître, plus de puissance et une pratique qui permet de travailler sur les couches plus élevées dans le"
-    },
-    {
-      "path": "/formations/triangle-dore-isis",
-      "title": "Triangle Doré d'Isis · Être dans la lumière",
-      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
-    },
-    {
       "path": "/ateliers/pendule-radiesthesie",
       "title": "Initiation au pendule / Radiesthésie niveau 1 · Être dans la lumière",
       "description": "Entrer dans l'univers de la radiesthésie par la pratique du pendule. Nous pratiquerons ensemble et recevrez toute la théorie, les protocoles, la protection... V"
@@ -117,16 +130,6 @@
       "path": "/soins/soin-energetique",
       "title": "Soin énergétique seul · Être dans la lumière",
       "description": "Un temps de soin pour prendre soin de vous, vous retrouver, vous apaiser et vous régénérer...Egalement pour votre en animal de compagnie. Recevez un soin de vot"
-    },
-    {
-      "path": "/formations/reiki-usui",
-      "title": "Reiki Usui Niveau 1 · Être dans la lumière",
-      "description": "Initiation en 1er degré de Reiki Usui, pouvoir se connecter à l'énergie universelle, s'auto-traiter et faire des soins aux autres et au Vivant. Préceptes du Rei"
-    },
-    {
-      "path": "/formations/reiki-usui-niveau-2",
-      "title": "Reiki Usui Niveau 2 · Être dans la lumière",
-      "description": "Après avoir été initié(e) au Reiki 1, ce niveau é vous amène 4 symboles et des nouvelles techniques de soin vous apportant plus de puissance et d'agir plus préc"
     },
     {
       "path": "/soins/numerologie-metamorphose",
