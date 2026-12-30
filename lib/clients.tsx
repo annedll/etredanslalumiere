@@ -6,13 +6,14 @@ import { SectionTitle } from "./admin";
 import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Skeleton, Textarea, cn, confirmAction, toast, useUnsaved } from "./ui";
 import { GiftManage, GiftMaker, giftState, type GiftRow } from "./gift";
 
-export type ClientLine = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; created_at: string; last_at: string; account: boolean; noted: boolean; bookings: number; orders: number; gifts: number };
+export type ClientLine = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; created_at: string; last_at: string; account: boolean; noted: boolean; bookings: number; orders: number; gifts: number; waiting?: number; messages?: number };
 type Client = { id: string; first_name: string; last_name: string; emails: string[]; phone: string | null; note: string | null; user_id: string | null; created_at: string };
 type ClientFile = {
   client: Client;
   bookings?: { id: string; status: string; total_cents: number; paid_cents: number; message: string | null; created_at: string; starts_at: string | null; location: string | null; title: string | null }[];
   orders?: { id: string; number: number; status: string; total_cents: number; items: { title: string; qty: number }[]; created_at: string }[];
   gifts?: (GiftRow & { source: string })[];
+  waiting?: { id: string; created_at: string; notified_at: string | null; title?: string | null; starts_at?: string | null }[];
   messages?: { id: string; subject: string | null; message: string; created_at: string; handled: boolean }[];
 };
 const nameOf = (c: Pick<Client, "first_name" | "last_name" | "emails" | "phone">) => [c.first_name, c.last_name].filter(Boolean).join(" ") || c.emails[0] || c.phone || "Sans nom";
@@ -201,7 +202,7 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
           <div translate="no" className="min-w-0 space-y-0.5 text-sm">
             {c.emails.map((m) => <p key={m} className="break-all">{m}</p>)}
             {c.phone && <p>{c.phone}</p>}
-            <p translate="yes" className="text-neutral-600 dark:text-neutral-400">Client depuis le {dayOf(c.created_at, lang)}</p>
+            <p translate="yes" className="text-neutral-600 dark:text-neutral-400">Fiche ouverte depuis le {dayOf(c.created_at, lang)}</p>
           </div>
           <Badge tone={c.user_id ? "success" : "neutral"}>{c.user_id ? "A un compte" : "Sans compte"}</Badge>
         </div>
@@ -217,6 +218,16 @@ function ClientSheet({ id, onClose }: { id: string; onClose: () => void }) {
             <div key={b.id} className="flex items-start justify-between gap-3 text-sm">
               <span className="min-w-0"><span className="block font-medium">{b.title ?? "Rendez-vous"}</span><span className="block text-neutral-600 dark:text-neutral-400">{b.starts_at ? new Date(b.starts_at).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : (b.status === "confirmed" ? "À rappeler · " : "Demande du ") + dayOf(b.created_at, lang)}{b.total_cents ? " · " + money(b.total_cents, lang) : ""}</span></span>
               <Badge tone={BOOKING[b.status]?.[1] ?? "neutral"}>{BOOKING[b.status]?.[0] ?? b.status}</Badge>
+            </div>
+          )} />
+        </Part>
+      )}
+      {data.waiting && data.waiting.length > 0 && (
+        <Part title="Attend une place ou des dates" n={data.waiting.length}>
+          <More list={data.waiting} empty="" row={(x) => (
+            <div key={x.id} className="text-sm">
+              <p className="font-medium">{x.title ?? "Prestation retirée"}{x.starts_at ? " · " + dayOf(x.starts_at, lang) + " (complet)" : " · prochaines dates"}</p>
+              <p className="text-neutral-600 dark:text-neutral-400">Demandé le {dayOf(x.created_at, lang)}{x.notified_at ? ` · prévenu(e) le ${dayOf(x.notified_at, lang)}` : " · sera prévenu(e) par email"}</p>
             </div>
           )} />
         </Part>
@@ -299,7 +310,7 @@ export function ClientsAdmin() {
   const some = (n: number, one: string, many: string) => (n ? `${n} ${n > 1 ? many : one}` : "");
   return (
     <div>
-      <SectionTitle title={`Clients${data ? ` (${data.length})` : ""}`} hint="Une fiche s'ouvre toute seule dès que quelqu'un réserve, achète ou vous écrit, avec ou sans compte.">
+      <SectionTitle title={`Clients${data ? ` (${data.length})` : ""}`} hint="Une fiche s'ouvre toute seule dès que quelqu'un réserve, achète, vous écrit ou demande à être prévenu, avec ou sans compte.">
         <Button onClick={() => setAdding(true)}>+ Nouveau client</Button>
         <Button variant="outline" disabled={!data?.length} onClick={exportCsv}>Exporter</Button>
       </SectionTitle>
@@ -311,8 +322,8 @@ export function ClientsAdmin() {
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--brand)]/12 font-semibold text-[var(--brand)] dark:text-white">{nameOf(c).slice(0, 1).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
                 <span translate="no" className="block truncate font-medium text-neutral-900 dark:text-neutral-100">{nameOf(c)}</span>
-                <span translate="no" className="block truncate text-sm text-neutral-600 dark:text-neutral-400">{[c.emails[0], c.phone].filter(Boolean).join(" · ")}</span>
-                <span className="block text-sm text-neutral-600 dark:text-neutral-400">{[some(c.bookings, "rendez-vous", "rendez-vous"), some(c.orders, "commande", "commandes"), some(c.gifts, "carte cadeau", "cartes cadeaux")].filter(Boolean).join(" · ") || "Pas encore de rendez-vous ni d'achat"}</span>
+                <span translate="no" className="block truncate text-sm text-neutral-600 dark:text-neutral-400">{[c.first_name || c.last_name ? c.emails[0] : "", c.phone].filter(Boolean).join(" · ") || "Sans nom"}</span>
+                <span className="block text-sm text-neutral-600 dark:text-neutral-400">{[some(c.bookings, "rendez-vous", "rendez-vous"), some(c.orders, "commande", "commandes"), some(c.gifts, "carte cadeau", "cartes cadeaux"), c.waiting ? "En attente de dates" : "", some(c.messages ?? 0, "message", "messages")].filter(Boolean).join(" · ") || (c.account ? "A créé un compte" : "Ajouté à la main")}</span>
               </span>
               <span className={cn("hidden shrink-0 text-right text-sm text-neutral-500 sm:block")}>{c.account && <Badge tone="success">Compte</Badge>}<span className="mt-1 block">{dayOf(c.last_at, lang)}</span></span>
             </Card>
