@@ -330,11 +330,34 @@ export function confirmAction(text: string, danger = true): Promise<boolean> {
   return confirmImpl ? confirmImpl(text, danger) : Promise.resolve(window.confirm(text));
 }
 
-type Toast = { id: number; text: string; tone: "success" | "error" };
+type ToastAction = { label: string; run: () => void };
+type Toast = { id: number; text: string; tone: "success" | "error"; action?: ToastAction };
 let pushToast: ((t: Omit<Toast, "id">) => void) | null = null;
-/** Short confirmation at the bottom of the screen: toast("Enregistré ✓") or toast("…", "error"). */
-export function toast(text: string, tone: Toast["tone"] = "success") {
-  pushToast?.({ text, tone });
+/** Short confirmation at the bottom of the screen: toast("Enregistré ✓") or toast("…", "error"); with a button: toast("…", "success", { label: "Annuler", run }). */
+export function toast(text: string, tone: Toast["tone"] = "success", action?: ToastAction) {
+  pushToast?.({ text, tone, action });
+}
+
+const unsaved = new Set<object>();
+/** Something typed and not saved yet: useUnsaved(changed). Closing the tab, or leaving through the manager's menu, asks first. */
+export function useUnsaved(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const me = {};
+    unsaved.add(me);
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      unsaved.delete(me);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [on]);
+}
+/** true when nothing would be lost, or when the person accepts to lose it. */
+export async function canLeave(): Promise<boolean> {
+  if (!unsaved.size) return true;
+  const lang = document.documentElement.lang.slice(0, 2);
+  return confirmAction(lang === "en" ? "Your changes are not saved. Leave without saving?" : lang === "nl" ? "Uw wijzigingen zijn niet opgeslagen. Verlaten zonder opslaan?" : "Vos changements ne sont pas enregistrés. Quitter sans enregistrer ?");
 }
 
 /** Place once in the app (in /App.tsx): shows the toasts and the confirmations. */
@@ -381,7 +404,7 @@ export function UiRoot() {
     pushToast = (t) => {
       const id = Date.now() + Math.random();
       setToasts((list) => [...list, { ...t, id }]);
-      setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), 3200);
+      setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), t.action ? 5500 : 3200);
     };
     confirmImpl = (text, danger) => new Promise((resolve) => setAsk({ text, danger, resolve }));
     return () => {
@@ -401,6 +424,11 @@ export function UiRoot() {
         {toasts.map((t) => (
           <div key={t.id} className={cn("pointer-events-auto rounded-full px-5 py-3 text-sm font-medium text-white shadow-lg", t.tone === "error" ? "bg-red-600" : "bg-neutral-900 dark:bg-neutral-100 dark:text-neutral-900")}>
             {t.text}
+            {t.action && (
+              <button type="button" className="ml-4 min-h-8 font-semibold underline underline-offset-4" onClick={() => { setToasts((list) => list.filter((x) => x.id !== t.id)); t.action!.run(); }}>
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

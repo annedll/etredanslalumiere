@@ -1,6 +1,6 @@
 // Injected by Usin (content engine: texts, images and lists editable with the pencil, data cache, visits). Do not edit.
 import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
 import { brand } from "./brand";
@@ -8,9 +8,12 @@ import { useI18n, t as translate, languages } from "./i18n";
 import { ImageEditor, uploadImage, imageSizeClass, imageFrameRadius, setStockSearch, type StockPhoto } from "./image-editor";
 export { imageFrameRadius } from "./image-editor";
 import { Sheet } from "./mobile";
+import { toast, useUnsaved } from "./ui";
 import { env } from "./env";
 
 type Settings = Record<string, unknown>;
+/** The manager's space of this app (« /gestion » once <SiteShell workspace> is used): the sections link to the right place. */
+export const manager = { path: "" };
 export type ViewAs = "admin" | "client" | "visitor";
 
 const SETTINGS_CACHE = "usin:settings";
@@ -20,9 +23,9 @@ const VIEW_AS = "usin:view-as";
 const TIMEOUT = 8000;
 
 const UI: Record<string, Record<string, string>> = {
-  fr: { save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", ambiance: "Ambiance du site", ambianceHint: "Change d'un coup les polices et l'en-tête ; les sections recommandées suivent l'ambiance. Vos couleurs restent.", headerStyle: "En-tête", header_floating: "Flottant", header_bar: "Barre pleine", header_clean: "Épuré", sections: "Sections de la page", allSections: "Toutes les sections", addHere: "Section ici", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
-  en: { save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", ambiance: "Site mood", ambianceHint: "Changes the fonts and header at once; recommended sections follow the mood. Your colors stay.", headerStyle: "Header", header_floating: "Floating", header_bar: "Full bar", header_clean: "Clean", sections: "Page sections", allSections: "All sections", addHere: "Section here", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
-  nl: { save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", ambiance: "Sfeer van de site", ambianceHint: "Verandert in één keer de lettertypes en de kop; aanbevolen secties volgen de sfeer. Uw kleuren blijven.", headerStyle: "Kop", header_floating: "Zwevend", header_bar: "Volle balk", header_clean: "Sober", sections: "Secties van de pagina", allSections: "Alle secties", addHere: "Sectie hier", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
+  fr: { live: "C'est en ligne", undoLive: "Annuler", change: "Changer", more: "Plus d'actions", hideS: "Masquer", moveS: "Déplacer", fromOwn: "Vous écrivez ce que vous voulez", fromOffers: "Se remplit seule avec vos offres", fromAgenda: "Se remplit seule avec votre agenda", fromReviews: "Se remplit seule avec vos avis", fromPosts: "Se remplit seule avec votre blog", fromInfos: "Reprend vos coordonnées", fromPage: "Touchez un texte ou une image pour le changer", ask: "Que voulez-vous changer ?", goOffers: "Modifier mes offres", goAgenda: "Modifier mon agenda", goReviews: "Voir mes avis", goPosts: "Modifier mes articles", goInfos: "Modifier mes coordonnées", goLook: "Changer la présentation", goLookHint: "La disposition, le titre, les couleurs", goDataHint: "Ce qui est affiché : le même partout sur le site", thisOffer: "Modifier « {x} »", thisOfferHint: "Prix, texte, photo, réservation", openOffer: "Ouvrir sa page", order: "Ordre et sections masquées", save: "Enregistrer", cancel: "Annuler", image: "Changer l'image", list: "Modifier la liste", add: "Ajouter", remove: "Retirer", up: "Monter", down: "Descendre", empty: "Texte à écrire", bg: "Fond de la section", bgPick: "Choisir une image", bgStrength: "Intensité", bgNone: "Retirer le fond", bgHint: "Plus l'intensité est basse, plus l'image est pâle et le texte reste lisible.", ambiance: "Ambiance du site", ambianceHint: "Change d'un coup les polices et l'en-tête ; les sections recommandées suivent l'ambiance. Vos couleurs restent.", headerStyle: "En-tête", header_floating: "Flottant", header_bar: "Barre pleine", header_clean: "Épuré", sections: "Sections de la page", allSections: "Toutes les sections", addHere: "Section ici", editSection: "Modifier cette section", shown: "Affichée", hiddenS: "Masquée", fixedS: "Toujours en haut", sectionsHint: "Changez l'ordre, masquez, programmez des dates, supprimez ou ajoutez vos propres sections.", delOrigAsk: "Supprimer la section « {x} » du site ? Vous pourrez la remettre plus tard depuis « Sections retirées ».", removedS: "Sections retirées", restoreS: "Remettre", addS: "Ajouter une section", editS: "Modifier", dupS: "Dupliquer", delS: "Supprimer", delAsk: "Supprimer la section « {x} » ? Elle ne pourra pas être récupérée. (Pour la retirer un temps, masquez-la ou programmez des dates.)", datesS: "Dates d'affichage", alwaysS: "Toujours", fromS: "Du", toS: "Au", soonS: "Programmée", pastS: "Terminée", mineS: "Ajoutée", style: "Style du site", colorMain: "Couleur principale", colorAccent: "Couleur d'accent", fontTitle: "Police des titres décoratifs", fontText: "Police du texte", reset: "Revenir au style d'origine" },
+  en: { live: "It's online", undoLive: "Undo", change: "Change", more: "More actions", hideS: "Hide", moveS: "Move", fromOwn: "You write what you like", fromOffers: "Fills itself with your offers", fromAgenda: "Fills itself with your calendar", fromReviews: "Fills itself with your reviews", fromPosts: "Fills itself with your blog", fromInfos: "Uses your contact details", fromPage: "Tap a text or an image to change it", ask: "What do you want to change?", goOffers: "Edit my offers", goAgenda: "Edit my calendar", goReviews: "See my reviews", goPosts: "Edit my articles", goInfos: "Edit my contact details", goLook: "Change the layout", goLookHint: "Layout, title, colours", goDataHint: "What is shown: the same everywhere on the site", thisOffer: "Edit « {x} »", thisOfferHint: "Price, text, photo, booking", openOffer: "Open its page", order: "Order and hidden sections", save: "Save", cancel: "Cancel", image: "Change image", list: "Edit list", add: "Add", remove: "Remove", up: "Move up", down: "Move down", empty: "Text to write", bg: "Section background", bgPick: "Choose an image", bgStrength: "Intensity", bgNone: "Remove the background", bgHint: "The lower the intensity, the paler the image and the easier the text is to read.", ambiance: "Site mood", ambianceHint: "Changes the fonts and header at once; recommended sections follow the mood. Your colors stay.", headerStyle: "Header", header_floating: "Floating", header_bar: "Full bar", header_clean: "Clean", sections: "Page sections", allSections: "All sections", addHere: "Section here", editSection: "Edit this section", shown: "Shown", hiddenS: "Hidden", fixedS: "Always on top", sectionsHint: "Hide a section or change the order: nothing is deleted, everything can be shown again.", addS: "Add a section", delOrigAsk: "Remove the section « {x} » from the site? You can put it back later from « Removed sections ».", removedS: "Removed sections", restoreS: "Put back", editS: "Edit", dupS: "Duplicate", delS: "Delete", delAsk: "Delete the section « {x} »? It cannot be recovered. (To remove it for a while, hide it or set dates.)", datesS: "Dates", alwaysS: "Always", fromS: "From", toS: "To", soonS: "Scheduled", pastS: "Ended", mineS: "Added", style: "Site style", colorMain: "Main color", colorAccent: "Accent color", fontTitle: "Decorative titles font", fontText: "Text font", reset: "Back to the original style" },
+  nl: { live: "Het staat online", undoLive: "Ongedaan maken", change: "Wijzigen", more: "Meer acties", hideS: "Verbergen", moveS: "Verplaatsen", fromOwn: "U schrijft wat u wilt", fromOffers: "Vult zichzelf met uw aanbod", fromAgenda: "Vult zichzelf met uw agenda", fromReviews: "Vult zichzelf met uw reviews", fromPosts: "Vult zichzelf met uw blog", fromInfos: "Gebruikt uw contactgegevens", fromPage: "Tik op een tekst of afbeelding om te wijzigen", ask: "Wat wilt u wijzigen?", goOffers: "Mijn aanbod wijzigen", goAgenda: "Mijn agenda wijzigen", goReviews: "Mijn reviews bekijken", goPosts: "Mijn artikels wijzigen", goInfos: "Mijn gegevens wijzigen", goLook: "De opmaak wijzigen", goLookHint: "Indeling, titel, kleuren", goDataHint: "Wat getoond wordt: overal hetzelfde op de site", thisOffer: "« {x} » wijzigen", thisOfferHint: "Prijs, tekst, foto, reservatie", openOffer: "De pagina openen", order: "Volgorde en verborgen secties", save: "Opslaan", cancel: "Annuleren", image: "Afbeelding wijzigen", list: "Lijst bewerken", add: "Toevoegen", remove: "Verwijderen", up: "Omhoog", down: "Omlaag", empty: "Tekst te schrijven", bg: "Achtergrond van de sectie", bgPick: "Kies een afbeelding", bgStrength: "Intensiteit", bgNone: "Achtergrond verwijderen", bgHint: "Hoe lager de intensiteit, hoe bleker de afbeelding en hoe leesbaarder de tekst.", ambiance: "Sfeer van de site", ambianceHint: "Verandert in één keer de lettertypes en de kop; aanbevolen secties volgen de sfeer. Uw kleuren blijven.", headerStyle: "Kop", header_floating: "Zwevend", header_bar: "Volle balk", header_clean: "Sober", sections: "Secties van de pagina", allSections: "Alle secties", addHere: "Sectie hier", editSection: "Deze sectie wijzigen", shown: "Zichtbaar", hiddenS: "Verborgen", fixedS: "Altijd bovenaan", sectionsHint: "Verberg een sectie of wijzig de volgorde: niets wordt verwijderd, alles kan weer getoond worden.", addS: "Sectie toevoegen", delOrigAsk: "De sectie « {x} » van de site verwijderen? U kunt ze later terugzetten via « Verwijderde secties ».", removedS: "Verwijderde secties", restoreS: "Terugzetten", editS: "Wijzigen", dupS: "Dupliceren", delS: "Verwijderen", delAsk: "De sectie « {x} » verwijderen? Ze kan niet hersteld worden. (Om ze even weg te halen: verberg ze of kies data.)", datesS: "Data", alwaysS: "Altijd", fromS: "Van", toS: "Tot", soonS: "Gepland", pastS: "Beëindigd", mineS: "Toegevoegd", style: "Stijl van de site", colorMain: "Hoofdkleur", colorAccent: "Accentkleur", fontTitle: "Lettertype decoratieve titels", fontText: "Lettertype tekst", reset: "Terug naar de oorspronkelijke stijl" },
   de: { save: "Speichern", cancel: "Abbrechen", image: "Bild ändern", list: "Liste bearbeiten", add: "Hinzufügen", remove: "Entfernen", up: "Nach oben", down: "Nach unten", empty: "Text schreiben", bg: "Hintergrund des Abschnitts", bgPick: "Bild wählen", bgStrength: "Intensität", bgNone: "Hintergrund entfernen", bgHint: "Je geringer die Intensität, desto blasser das Bild und desto besser lesbar der Text.", sections: "Abschnitte der Seite", shown: "Sichtbar", hiddenS: "Ausgeblendet", fixedS: "Immer oben", sectionsHint: "Blenden Sie einen Abschnitt aus oder ändern Sie die Reihenfolge: nichts wird gelöscht, alles kann wieder angezeigt werden.", style: "Stil der Website", colorMain: "Hauptfarbe", colorAccent: "Akzentfarbe", fontTitle: "Schrift der Ziertitel", fontText: "Textschrift", reset: "Zurück zum ursprünglichen Stil" },
   es: { save: "Guardar", cancel: "Cancelar", image: "Cambiar imagen", list: "Editar lista", add: "Añadir", remove: "Quitar", up: "Subir", down: "Bajar", empty: "Texto por escribir", bg: "Fondo de la sección", bgPick: "Elegir una imagen", bgStrength: "Intensidad", bgNone: "Quitar el fondo", bgHint: "Cuanto más baja la intensidad, más pálida la imagen y más legible el texto.", sections: "Secciones de la página", shown: "Visible", hiddenS: "Oculta", fixedS: "Siempre arriba", sectionsHint: "Oculte una sección o cambie el orden: nada se borra, todo puede volver a mostrarse.", style: "Estilo del sitio", colorMain: "Color principal", colorAccent: "Color de acento", fontTitle: "Fuente de los títulos decorativos", fontText: "Fuente del texto", reset: "Volver al estilo original" },
 };
@@ -251,10 +254,26 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     else await rawRemove(step.key);
     if (!step.key.match(/\.[a-z]{2}$/)) autoTranslate(step.key);
   };
+  // Changed on the site itself: « C'est en ligne », with « Annuler » (texts saved together are undone together).
+  const editing = useRef(false);
+  const burst = useRef(0);
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const undoRef = useRef<() => Promise<void>>(async () => undefined);
+  const announceLive = () => {
+    if (!editing.current) return;
+    burst.current++;
+    if (burstTimer.current) clearTimeout(burstTimer.current);
+    burstTimer.current = setTimeout(() => {
+      const n = burst.current;
+      burst.current = 0;
+      toast(ui(lang, "live"), "success", { label: ui(lang, "undoLive"), run: async () => { for (let i = 0; i < n; i++) await undoRef.current(); } });
+    }, 450);
+  };
   const save = async (key: string, value: unknown, opts: { translated?: boolean } = {}) => {
     const target = opts.translated !== false && typeof value === "string" && lang !== main ? `${key}.${lang}` : key;
     record(snapshot(target));
     await rawSave(target, value);
+    announceLive();
     if (target === key) autoTranslate(key);
   };
   // A text written in the main language is translated by Usin into the other languages of the app, on its own, a moment after saving.
@@ -299,6 +318,7 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
   const remove = async (key: string) => {
     record(snapshot(key));
     await rawRemove(key);
+    announceLive();
   };
   const setViewAs = (v: ViewAs) => {
     try {
@@ -310,6 +330,8 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     if (v !== "admin") setEditModeState(false);
   };
   const isAdmin = realAdmin && viewAs === "admin";
+  editing.current = isAdmin && editMode;
+  undoRef.current = () => travel(undoStack, redoStack);
   const value: ContentCtx = {
     supabase,
     settings,
@@ -326,7 +348,7 @@ export function ContentProvider({ supabase, defaults = {}, children }: { supabas
     viewAs,
     setViewAs,
     editMode: isAdmin && editMode,
-    setEditMode: (b) => setEditModeState(b && isAdmin),
+    setEditMode: (b) => setEditModeState(b && realAdmin),
     lang,
     undo: () => travel(undoStack, redoStack),
     redo: () => travel(redoStack, undoStack),
@@ -951,6 +973,7 @@ export function Editable({ k, as = "span", className, multiline, fallback }: { k
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
+  useUnsaved(editing && draft !== value);
   // Several paragraphs: a block (the dashed frame then surrounds the whole text).
   const Tag = multiline && as === "span" ? "div" : as;
   const content = multiline ? <Paragraphs text={value} /> : value;
@@ -1219,6 +1242,10 @@ export type PageSection = { id: string; label: string; node: ReactNode; fixed?: 
 // The bricks (./blocks): loaded only when a page has added sections or the manager edits (no weight for the others).
 const BlockView = lazy(() => import("./blocks").then((m) => ({ default: m.BlockView })));
 const BlockStudio = lazy(() => import("./blocks").then((m) => ({ default: m.BlockStudio })));
+const OfferEditor = lazy(() => import("./booking").then((m) => ({ default: m.OfferEditor })));
+/** Where the content of a section comes from, and the place of the manager's space where it is changed. */
+const SOURCE: Record<string, string> = { services: "Offers", categories: "Offers", products: "Offers", dates: "Agenda", reviews: "Reviews", posts: "Posts", contact: "Infos" };
+const GO: Record<string, string> = { Offers: "?p=offers", Agenda: "?p=agenda", Reviews: "?p=clients&s=reviews", Posts: "?p=site&s=posts", Infos: "?p=site&s=content" };
 type SavedBlock = { id: string; type: string; layout: string; title?: string; [k: string]: unknown };
 type When = { from?: string; to?: string };
 type Plan = { order?: string[]; hidden?: string[]; removed?: string[]; custom?: Record<string, SavedBlock>; when?: Record<string, When> };
@@ -1233,10 +1260,14 @@ const activeOn = (w?: When) => !w || ((!w.from || today() >= w.from) && (!w.to |
  * code added later appears at its place. <Sections k="home.sections" items={[{ id: "hero", label: "Haut de page", node: <Hero />, fixed: true }, …]} />
  */
 export function Sections({ k, items }: { k: string; items: PageSection[] }) {
-  const { get, save, editMode, lang } = useContent();
+  const { get, save, editMode, setEditMode, lang } = useContent();
   const [open, setOpen] = useState(false);
   const [studio, setStudio] = useState<{ id: string | null; at?: number } | null>(null);
   const [datesOf, setDatesOf] = useState<string | null>(null);
+  const [tools, setTools] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ id: string; from: string; href?: string; slug?: string; title?: string } | null>(null);
+  const [offer, setOffer] = useState<string | null>(null);
+  const navigate = useNavigate();
   const raw = get(k) as Plan | undefined;
   const saved: Plan = raw && typeof raw === "object" ? raw : {};
   const plan = (o: Plan) => {
@@ -1284,6 +1315,19 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
     setStudio({ id });
   };
   const studioBase = open ? draft : current;
+  // « + Ajouter » of the bar: right after the section being looked at.
+  useEffect(() => {
+    if (!editMode) return;
+    const add = (e: Event) => {
+      e.preventDefault();
+      const all = Array.from(document.querySelectorAll<HTMLElement>("[data-usin-section]"));
+      const seen = all.filter((x) => x.getBoundingClientRect().top < window.innerHeight * 0.6).pop() ?? all[0];
+      const at = seen ? current.list.findIndex((x) => x.id === seen.dataset.usinSection) : -1;
+      setStudio({ id: null, at: at >= 0 ? at : undefined });
+    };
+    window.addEventListener("usin:add-section", add);
+    return () => window.removeEventListener("usin:add-section", add);
+  });
   const visible = current.list.filter((i) => i.fixed || (!current.hidden.has(i.id) && !current.removed.has(i.id) && activeOn(current.when[i.id])));
   type D = typeof current;
   // Changes made from the page itself are saved at once (Annuler brings them back).
@@ -1318,7 +1362,7 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
   };
   return (
     <>
-      {visible.map((i, idx) => {
+      {visible.map((i) => {
         const c = current.custom[i.id];
         const isBrick = Boolean(c && c.layout !== "original");
         const body = isBrick ? (
@@ -1331,42 +1375,113 @@ export function Sections({ k, items }: { k: string; items: PageSection[] }) {
         if (!editMode) return <Fragment key={i.id}>{body}</Fragment>;
         const pos = current.list.findIndex((x) => x.id === i.id);
         const editable = Boolean(c) || Boolean(i.block);
-        const tb = "grid size-8 place-items-center rounded-full transition hover:bg-white/20 disabled:opacity-30";
+        const type = String(isBrick ? c.type : (i.block?.type ?? c?.type ?? ""));
+        const from = isBrick || i.block ? SOURCE[type] ?? (isBrick ? "Own" : "Page") : "Page";
+        // « Changer »: straight to the window, or first « what is shown » / « how it looks » when it comes from elsewhere.
+        const change = () => (manager.path && GO[from] ? setAsk({ id: i.id, from }) : editBlock(i.id));
         return (
-          <div key={i.id} className="relative outline-dashed outline-1 -outline-offset-1 outline-[var(--brand,#111)]/30">
-            {body}
-            {/* The section's own toolbar, on the page itself. */}
-            <div className="absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-0.5 rounded-full bg-neutral-900/90 py-1 pl-3 pr-1 text-xs text-white shadow-lg backdrop-blur">
-              <span className="mr-1 max-w-[9rem] truncate font-medium sm:max-w-[14rem]">{label(i)}</span>
-              {!i.fixed && <button type="button" className={tb} title={ui(lang, "up")} aria-label={ui(lang, "up")} disabled={pos <= 0 || current.list[pos - 1]?.fixed} onClick={() => act((d) => swap(d, pos, -1))}>↑</button>}
-              {!i.fixed && <button type="button" className={tb} title={ui(lang, "down")} aria-label={ui(lang, "down")} disabled={pos >= current.list.length - 1} onClick={() => act((d) => swap(d, pos, 1))}>↓</button>}
-              {editable && <button type="button" className={tb + " w-auto px-2.5"} onClick={() => editBlock(i.id)}>✎ {ui(lang, "editS")}</button>}
-              {c && !i.node && <button type="button" className={tb} title={ui(lang, "dupS")} aria-label={ui(lang, "dupS")} onClick={() => act((d) => duplicate(d, i.id))}>⧉</button>}
+          <div
+            key={i.id}
+            data-usin-section={i.id}
+            className="relative mb-14 outline-dashed outline-2 -outline-offset-2 outline-[var(--brand,#111)]/35"
+            onClickCapture={(e) => {
+              const el = e.target as HTMLElement;
+              if (el.closest("[data-usin-tools],input,textarea,select,label,summary,video,audio,[contenteditable],[role=dialog]") || !e.currentTarget.contains(el)) return;
+              // A service or a product shown here: its own sheet, without leaving the page.
+              const href = el.closest("a[href]")?.getAttribute("href") ?? "";
+              const parts = href.split(/[?#]/)[0].split("/").filter(Boolean);
+              const offer = from === "Offers" && href.startsWith("/") && parts.length >= 2 && !(parts[0] === "prestations" && parts.length === 2);
+              if (manager.path && offer) {
+                e.preventDefault();
+                e.stopPropagation();
+                setAsk({ id: i.id, from, href, slug: decodeURIComponent(parts[parts.length - 1]), title: el.closest("a[href]")?.querySelector("h2,h3,h4,strong")?.textContent?.trim() || undefined });
+              } else if (isBrick) {
+                // An added section: touching it anywhere opens it.
+                e.preventDefault();
+                e.stopPropagation();
+                change();
+              }
+            }}
+          >
+            {/* What this section is, and where its content comes from. */}
+            <div data-usin-tools="" className="relative z-20 flex items-center gap-2 border-b border-[var(--brand,#111)]/15 bg-[color-mix(in_srgb,var(--brand,#111)_9%,white)] py-1.5 pl-4 pr-2 text-left font-sans text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{label(i)}</span>
+                <span className="line-clamp-2 text-xs opacity-70">{ui(lang, "from" + from)}</span>
+              </span>
+              {editable && <button type="button" className="min-h-10 shrink-0 rounded-full bg-[var(--brand,#111)] px-4 text-sm font-semibold text-white transition active:scale-95" onClick={change}>{ui(lang, "change")}</button>}
               {!i.fixed && (
-                <button type="button" className={tb} title={ui(lang, "delS")} aria-label={ui(lang, "delS")} onClick={() => {
-                  if (!window.confirm((c && !i.node ? ui(lang, "delAsk") : ui(lang, "delOrigAsk")).replace("{x}", label(i)))) return;
-                  void act((d) => drop(d, i.id));
-                }}>🗑</button>
+                <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-black/10 dark:hover:bg-white/10" aria-label={ui(lang, "more")} title={ui(lang, "more")} onClick={() => setTools(i.id)}>
+                  <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+                </button>
               )}
             </div>
+            {body}
             {/* Add a section right here. */}
-            <div className="absolute inset-x-0 -bottom-4 z-20 flex justify-center">
-              <button type="button" onClick={() => setStudio({ id: null, at: pos })} className="rounded-full bg-[var(--brand,#111)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg ring-4 ring-white transition hover:scale-105 dark:ring-neutral-900">
+            <div data-usin-tools="" className="absolute inset-x-0 -bottom-12 z-20 flex justify-center">
+              <button type="button" onClick={() => setStudio({ id: null, at: pos })} className="rounded-full bg-[var(--brand,#111)] min-h-9 px-4 text-sm font-semibold text-white shadow transition hover:scale-105">
                 + {ui(lang, "addHere")}
               </button>
             </div>
-            {idx === visible.length - 1 && null}
           </div>
         );
       })}
       {editMode && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] left-3 z-40 rounded-full bg-[var(--brand,#111)] px-4 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-6 md:left-6"
-        >
-          ☰ {ui(lang, "allSections")}
-        </button>
+        <div data-usin-tools="" className="flex justify-center px-4 pb-6 pt-10">
+          <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-full border border-[var(--brand,#111)]/40 bg-white px-5 text-sm font-medium text-[var(--brand,#111)] dark:bg-neutral-900">
+            {ui(lang, "order")}
+          </button>
+        </div>
+      )}
+      {editMode && (
+        <Sheet open={Boolean(tools)} onClose={() => setTools(null)} title={tools ? label(current.list.find((x) => x.id === tools) ?? { id: "", label: "", node: null }) : undefined}>
+          <div className="space-y-1 pb-2">
+            {(() => {
+              const pos = current.list.findIndex((x) => x.id === tools);
+              const it = current.list[pos];
+              if (!it) return null;
+              const mine = Boolean(current.custom[it.id]) && !it.node;
+              const line = "flex min-h-12 w-full items-center rounded-2xl px-4 text-left text-base font-medium transition hover:bg-black/5 disabled:opacity-35 dark:hover:bg-white/10";
+              const go = (f: () => void) => () => { setTools(null); f(); };
+              return (
+                <>
+                  <button type="button" className={line} disabled={pos <= 0 || current.list[pos - 1]?.fixed} onClick={go(() => void act((d) => swap(d, pos, -1)))}>{ui(lang, "up")}</button>
+                  <button type="button" className={line} disabled={pos >= current.list.length - 1} onClick={go(() => void act((d) => swap(d, pos, 1)))}>{ui(lang, "down")}</button>
+                  {mine && <button type="button" className={line} onClick={go(() => void act((d) => duplicate(d, it.id)))}>{ui(lang, "dupS")}</button>}
+                  <button type="button" className={line} onClick={go(() => void act((d) => ({ ...d, hidden: new Set([...d.hidden, it.id]) })))}>{ui(lang, "hideS")}</button>
+                  <button type="button" className={line} onClick={go(() => { setDatesOf(it.id); setOpen(true); })}>{ui(lang, "datesS")}</button>
+                  <button type="button" className={line} onClick={go(() => setOpen(true))}>{ui(lang, "order")}</button>
+                  <button type="button" className={line + " text-red-600"} onClick={go(() => {
+                    if (!window.confirm(ui(lang, mine ? "delAsk" : "delOrigAsk").replace("{x}", label(it)))) return;
+                    void act((d) => drop(d, it.id));
+                  })}>{ui(lang, "delS")}</button>
+                </>
+              );
+            })()}
+          </div>
+        </Sheet>
+      )}
+      {editMode && ask && (
+        <Sheet open onClose={() => setAsk(null)} title={ui(lang, "ask")}>
+          <div className="space-y-2 pb-2">
+            {([
+              ask.slug ? [ui(lang, "thisOffer").replace("{x}", ask.title ?? ask.slug.replace(/-/g, " ")), ui(lang, "thisOfferHint"), () => setOffer(ask.slug!)] : null,
+              [ui(lang, "go" + ask.from), ui(lang, "goDataHint"), () => { setEditMode(false); navigate(manager.path + GO[ask.from]); }],
+              current.custom[ask.id] || items.find((x) => x.id === ask.id)?.block ? [ui(lang, "goLook"), ui(lang, "goLookHint"), () => editBlock(ask.id)] : null,
+              ask.href ? [ui(lang, "openOffer"), "", () => navigate(ask.href!)] : null,
+            ].filter(Boolean) as [string, string, () => void][]).map(([title, hint, run]) => (
+              <button key={title} type="button" className="block w-full rounded-2xl border border-black/10 p-4 text-left transition hover:border-[var(--brand,#111)] dark:border-white/15" onClick={() => { setAsk(null); run(); }}>
+                <span className="block text-base font-semibold">{title}</span>
+                {hint && <span className="block text-sm opacity-70">{hint}</span>}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {editMode && offer && (
+        <Suspense fallback={null}>
+          <OfferEditor slug={offer} onDone={() => setOffer(null)} />
+        </Suspense>
       )}
       {editMode && (
         <Sheet open={open} onClose={() => setOpen(false)} title={ui(lang, "sections")}>

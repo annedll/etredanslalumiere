@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { useLocation, useNavigate } from "react-router-dom";
 import { useContent, useData, invalidate } from "./content";
 import { languages } from "./i18n";
-import { AddressInput, Badge, Button, Card, Container, Dialog, EmptyState, Field, Input, Select, Skeleton, Stat, Switch, Tabs, Textarea, cn, confirmAction, setBadge, toast, useBadge } from "./ui";
+import { AddressInput, Badge, Button, Card, Container, Dialog, EmptyState, Field, Input, Select, Skeleton, Stat, Switch, Tabs, Textarea, cn, confirmAction, setBadge, toast, useBadge, useUnsaved, canLeave } from "./ui";
 import { ImageEditor, uploadImage } from "./image-editor";
 import { LEGAL_PAGES, legalCountry, legalDefaultText, type LegalKind } from "./legal";
 import { useSeo } from "./seo";
@@ -29,6 +29,9 @@ const T: Record<string, Record<string, string>> = {
     search: "Rechercher…",
     export: "Exporter",
     saved: "Enregistré ✓",
+    undo: "Annuler",
+    undone: "C'est annulé",
+    leaveAsk: "Vos changements ne sont pas enregistrés. Fermer sans enregistrer ?",
     deleted: "Supprimé ✓",
     delAsk: "Supprimer cet élément ?",
     empty: "Aucun élément pour le moment",
@@ -54,6 +57,19 @@ const T: Record<string, Record<string, string>> = {
     reset: "Revenir au texte par défaut",
     legal: "Pages légales",
     menu: "Menu",
+    wHome: "Tableau de bord",
+    wAgenda: "Agenda",
+    wMessages: "Messages",
+    wClients: "Clients",
+    wOffers: "Offres",
+    wSite: "Mon site",
+    wSettings: "Réglages",
+    wPages: "Pages",
+    wFront: "Accueil",
+    wVisits14: "Visites des 14 derniers jours",
+    wVisitsSum: "{a} sur 7 jours · {b} sur 30 jours",
+    wTop: "Pages les plus vues (30 jours)",
+    wNoVisits: "Pas encore de visites mesurées.",
   },
   en: {
     seo: "Google search",
@@ -73,6 +89,9 @@ const T: Record<string, Record<string, string>> = {
     search: "Search…",
     export: "Export",
     saved: "Saved ✓",
+    undo: "Undo",
+    undone: "Undone",
+    leaveAsk: "Your changes are not saved. Close without saving?",
     deleted: "Deleted ✓",
     delAsk: "Delete this item?",
     empty: "Nothing here yet",
@@ -98,6 +117,19 @@ const T: Record<string, Record<string, string>> = {
     reset: "Back to the default text",
     legal: "Legal pages",
     menu: "Menu",
+    wHome: "Dashboard",
+    wAgenda: "Calendar",
+    wMessages: "Messages",
+    wClients: "Clients",
+    wOffers: "Offers",
+    wSite: "My site",
+    wSettings: "Settings",
+    wPages: "Pages",
+    wFront: "Home",
+    wVisits14: "Visits in the last 14 days",
+    wVisitsSum: "{a} in 7 days · {b} in 30 days",
+    wTop: "Most viewed pages (30 days)",
+    wNoVisits: "No visits measured yet.",
   },
   nl: {
     add: "Toevoegen",
@@ -108,6 +140,9 @@ const T: Record<string, Record<string, string>> = {
     search: "Zoeken…",
     export: "Exporteren",
     saved: "Opgeslagen ✓",
+    undo: "Ongedaan maken",
+    undone: "Ongedaan gemaakt",
+    leaveAsk: "Uw wijzigingen zijn niet opgeslagen. Sluiten zonder opslaan?",
     deleted: "Verwijderd ✓",
     delAsk: "Dit element verwijderen?",
     empty: "Nog niets",
@@ -133,6 +168,19 @@ const T: Record<string, Record<string, string>> = {
     reset: "Terug naar de standaardtekst",
     legal: "Juridische pagina's",
     menu: "Menu",
+    wHome: "Overzicht",
+    wAgenda: "Agenda",
+    wMessages: "Berichten",
+    wClients: "Klanten",
+    wOffers: "Aanbod",
+    wSite: "Mijn site",
+    wSettings: "Instellingen",
+    wPages: "Pagina's",
+    wFront: "Home",
+    wVisits14: "Bezoeken in de laatste 14 dagen",
+    wVisitsSum: "{a} in 7 dagen · {b} in 30 dagen",
+    wTop: "Meest bekeken pagina's (30 dagen)",
+    wNoVisits: "Nog geen bezoeken gemeten.",
   },
 };
 function useT() {
@@ -292,6 +340,159 @@ export function AdminConsole({
         <div className="min-w-0">{active?.element}</div>
       </div>
     </Container>
+  );
+}
+
+// ------------------------------------------------------------------ the manager's space (one place, five buttons)
+
+/** The places of the manager's space; « home » is the dashboard, « settings » what rarely changes. */
+export type WorkspacePlace = "home" | "agenda" | "messages" | "clients" | "offers" | "site" | "settings";
+export type WorkspaceSection = Omit<AdminSection, "group" | "wide" | "icon"> & {
+  place: WorkspacePlace;
+  /** Former ids (?s=…) that must keep opening this section: links in emails and notifications. */ aliases?: string[];
+};
+const PLACE_KEYS: Record<WorkspacePlace, string> = { home: "wHome", agenda: "wAgenda", messages: "wMessages", clients: "wClients", offers: "wOffers", site: "wSite", settings: "wSettings" };
+
+/**
+ * The manager's space, inside <SiteShell workspace={…}> (which draws the menu): the sections of the place shown, as tabs.
+ * <Workspace sections={[{ place: "home", id: "dash", label: "Tableau de bord", element: <Board /> },
+ *   { place: "agenda", id: "agenda", label: "Calendrier", element: <BookingAgenda /> }, …]} />
+ * Addresses: /gestion (dashboard), /gestion?p=clients, /gestion?p=clients&s=orders; an older ?s=orders still opens it.
+ */
+export function Workspace({ sections: own, path = "/gestion" }: { sections: WorkspaceSection[]; path?: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tr = useT();
+  const sections: WorkspaceSection[] = own.some((s) => s.id === "seo") ? own : [...own, { place: "site", id: "seo", label: "Google", element: <SeoEditor /> }];
+  const params = new URLSearchParams(location.search);
+  const p = params.get("p") as WorkspacePlace | null;
+  const s = params.get("s");
+  const asked = s ? sections.find((x) => (x.id === s && (!p || x.place === p)) || x.aliases?.includes(s)) ?? sections.find((x) => x.id === s) : undefined;
+  const place: WorkspacePlace = asked?.place ?? (p && sections.some((x) => x.place === p) ? p : "home");
+  const tabs = sections.filter((x) => x.place === place);
+  const active = asked ?? tabs[0];
+  const title = tr(PLACE_KEYS[place]);
+  useSeo({ title, noindex: true });
+  useAdminTranslation();
+  // One address per place: the menu knows where we are, a former address becomes the new one.
+  const want = place === "home" ? null : place;
+  useEffect(() => {
+    if (location.pathname === path && p === want && (!s || s === active?.id)) return;
+    const q = new URLSearchParams(location.search);
+    if (want) q.set("p", want);
+    else q.delete("p");
+    if (s && active && want) q.set("s", active.id);
+    else q.delete("s");
+    navigate(path + (q.size ? "?" + q.toString() : ""), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search]);
+  const go = async (id: string) => {
+    if (id === active?.id || !(await canLeave())) return;
+    navigate(`${path}?p=${place}&s=${id}`);
+    window.scrollTo({ top: 0 });
+  };
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bar.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [active?.id]);
+  return (
+    <Container className="py-5 sm:py-8 lg:px-8 xl:max-w-[110rem] 2xl:max-w-[128rem]">
+      <h1 className="mb-4 text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-neutral-100">{title}</h1>
+      {(tabs.length > 1 || place === "site") && (
+        <div ref={bar} role="tablist" aria-label={title} data-usin-admin-nav="" className="-mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-black/10 px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 dark:border-white/10">
+          {place === "site" && <WorkspaceTab label={tr("wPages")} on={false} onClick={() => window.dispatchEvent(new Event("usin:site"))} />}
+          {tabs.map((x) => <WorkspaceTab key={x.id} label={x.label} badge={x.badge} on={x.id === active?.id} onClick={() => void go(x.id)} />)}
+        </div>
+      )}
+      <div key={active?.id} className="min-w-0">{active?.element}</div>
+    </Container>
+  );
+}
+/** One tab of a place (the same look on the site being edited). */
+export function WorkspaceTab({ label, on, onClick, badge }: { label: string; on: boolean; onClick: () => void; badge?: number }) {
+  return (
+    <button type="button" role="tab" aria-selected={on} onClick={onClick} className={cn("-mb-px flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-[3px] px-3 text-[15px] font-medium transition", on ? "border-[var(--brand)] text-[var(--brand)] dark:text-neutral-100" : "border-transparent text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white")}>
+      {label}
+      {Boolean(badge) && <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs font-semibold leading-5 text-white">{badge}</span>}
+    </button>
+  );
+}
+
+/**
+ * The visits of the site for the dashboard: 7 and 30 days, the last 14 days as bars, the pages seen the most, reset.
+ * names: how to call a page from its address (default: the address made readable).
+ */
+export function VisitsBoard({ names }: { names?: (path: string) => string }) {
+  const tr = useT();
+  const { supabase, lang } = useContent();
+  const { data } = useData<{ path: string; created_at: string }[]>("admin:visits:rows", async () => {
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const out: { path: string; created_at: string }[] = [];
+    // The database gives at most 1000 lines at a time.
+    for (let i = 0; i < 20; i++) {
+      const r = await supabase!.from("page_views").select("path, created_at").gte("created_at", since).order("created_at", { ascending: false }).range(i * 1000, i * 1000 + 999);
+      if (r.error) return { data: out, error: i ? null : r.error };
+      out.push(...((r.data ?? []) as { path: string; created_at: string }[]));
+      if ((r.data ?? []).length < 1000) break;
+    }
+    return { data: out, error: null };
+  });
+  if (!data) return <Skeleton className="h-56" />;
+  const nameOf = names ?? ((p: string) => (p === "/" ? tr("wFront") : decodeURIComponent(p.split("/").filter(Boolean).pop() ?? p).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase())));
+  const day = (d: Date) => d.toLocaleDateString("en-CA");
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86_400_000));
+  const per = new Map<string, number>();
+  const pages = new Map<string, number>();
+  const week = Date.now() - 7 * 86_400_000;
+  let n7 = 0;
+  for (const v of data) {
+    const at = new Date(v.created_at);
+    per.set(day(at), (per.get(day(at)) ?? 0) + 1);
+    const n = nameOf(v.path);
+    pages.set(n, (pages.get(n) ?? 0) + 1);
+    if (+at >= week) n7++;
+  }
+  const top = [...pages].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const max = Math.max(1, ...days.map((d) => per.get(day(d)) ?? 0));
+  const h = "font-semibold text-neutral-900 dark:text-neutral-100";
+  return (
+    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <Card className="space-y-4 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className={h}>{tr("wVisits14")}</h2>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">{tr("wVisitsSum").replace("{a}", String(n7)).replace("{b}", String(data.length))}</p>
+        </div>
+        <div className="flex h-36 items-end gap-1.5">
+          {days.map((d) => {
+            const n = per.get(day(d)) ?? 0;
+            const text = d.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" }) + " : " + n;
+            return (
+              <div key={day(d)} title={text} aria-label={text} role="img" className="group relative flex h-full flex-1 items-end">
+                <div className="w-full rounded-t bg-[var(--brand)] transition group-hover:opacity-70" style={{ height: n ? Math.max(4, (100 * n) / max) + "%" : "2px", opacity: n ? undefined : 0.25 }} />
+                <span className="pointer-events-none absolute -top-1 left-1/2 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-neutral-900 px-2 py-1 text-xs text-white group-hover:block">{text}</span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex justify-between text-xs text-neutral-500"><span>{days[0].toLocaleDateString(lang, { day: "numeric", month: "short" })}</span><span>{days[13].toLocaleDateString(lang, { day: "numeric", month: "short" })}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+          <span className="min-w-0 flex-1 basis-60">{tr("ownVisits")}</span>
+          <Button variant="ghost" size="sm" onClick={async () => {
+            if (!supabase || !(await confirmAction(tr("resetAsk")))) return;
+            const { error } = await supabase.from("page_views").delete().gte("created_at", "1970-01-01");
+            if (error) return toast(error.message, "error");
+            invalidate("admin:visits");
+            toast(tr("saved"));
+          }}>{tr("resetStats")}</Button>
+        </div>
+      </Card>
+      <Card className="space-y-3 p-5">
+        <h2 className={h}>{tr("wTop")}</h2>
+        {top.length ? top.map(([name, n]) => (
+          <div key={name} className="flex justify-between gap-3 text-sm text-neutral-800 dark:text-neutral-200"><span className="min-w-0 truncate">{name}</span><span className="shrink-0 font-semibold">{n}</span></div>
+        )) : <p className="text-sm text-neutral-500">{tr("wNoVisits")}</p>}
+      </Card>
+    </div>
   );
 }
 
@@ -504,6 +705,8 @@ export type Column = {
   section?: string;
   /** Shown only when it makes sense, e.g. (r) => r.kind === "physical". */
   showIf?: (row: Row) => boolean;
+  /** Something under the field (e.g. « + Nouveau lieu »), able to change its value. */
+  below?: (value: any, set: (v: any) => void) => ReactNode;
 };
 
 type Row = Record<string, any>;
@@ -644,7 +847,7 @@ function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; 
             );
           return (
             <div key={c.key} className={cn("min-w-0", span)}>
-            <Field label={c.label + (c.required ? " *" : "")} hint={c.hint}>
+            <Field label={c.label + (c.required ? " *" : "")} hint={c.hint} className={c.below ? "!h-auto" : undefined}>
               {c.type === "textarea" ? (
                 <Textarea value={v ?? ""} onChange={(e) => set(e.target.value)} rows={wide ? 10 : undefined} />
               ) : c.type === "address" ? (
@@ -662,7 +865,8 @@ function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; 
                 </Select>
               ) : c.type === "multi" ? (
                 <div className="flex flex-wrap gap-2">
-                  {c.options?.map((o) => {
+                  {/* A chosen value no longer in the list stays shown, so it is never lost by surprise. */}
+                  {[...(c.options ?? []), ...(Array.isArray(v) ? v : []).filter((x: string) => !c.options?.some((o) => o.value === x)).map((x: string) => ({ value: x, label: x }))].map((o) => {
                     const list: string[] = Array.isArray(v) ? v : [];
                     const on = list.includes(o.value);
                     return (
@@ -693,6 +897,7 @@ function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; 
                 />
               )}
             </Field>
+            {c.below && <div className="mt-2">{c.below(v, set)}</div>}
             </div>
           );
   }
@@ -724,6 +929,11 @@ export function CrudTable({
   extra,
   afterSave,
   onChange,
+  openRow,
+  onClosed,
+  windowOnly,
+  undoSave,
+  canDelete,
 }: {
   table: string;
   title: string;
@@ -753,7 +963,17 @@ export function CrudTable({
   /** A block of the window that is not a column (e.g. the prices of a service), placed before a section of the form. */
   extra?: { before: string; node: (row: Row) => ReactNode };
   /** After the row is saved (its id known): saves what `extra` edits. Returns an error text, or null. */
-  afterSave?: (saved: Row, created: boolean) => Promise<string | null>;
+  afterSave?: (saved: Row, created: boolean, before?: Row) => Promise<string | null>;
+  /** Opens this row by itself once loaded, e.g. (r) => r.slug === "reiki". */
+  openRow?: (row: Row) => boolean;
+  /** The window was closed (saved or not). */
+  onClosed?: () => void;
+  /** Only the window, no list: one row edited from another page (with openRow). */
+  windowOnly?: boolean;
+  /** « Annuler » after a change: puts back what `extra` edits (the columns are put back here). */
+  undoSave?: (before: Row) => Promise<string | null>;
+  /** Why this row can't be deleted (a sentence), or null. */
+  canDelete?: (row: Row) => Promise<string | null> | string | null;
   /** After any save or deletion, e.g. to refresh counts shown elsewhere on the page. */
   onChange?: () => void;
 }) {
@@ -769,6 +989,9 @@ export function CrudTable({
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
+  const opened = useRef<string>("");
+  const changed = Boolean(editing) && JSON.stringify(editing) !== opened.current;
+  useUnsaved(changed);
   const listCols = columns.filter((c) => c.list).length ? columns.filter((c) => c.list) : columns.filter((c) => !c.readOnly).slice(0, 3);
   const thumb = listCols.find((c) => c.type === "image");
   const textCols = listCols.filter((c) => c !== thumb);
@@ -805,15 +1028,34 @@ export function CrudTable({
     const q = editing.id ? supabase.from(table).update(payload).eq("id", editing.id) : supabase.from(table).insert({ ...defaults, ...where, ...payload });
     const res = afterSave ? await q.select().single() : await q;
     if (res.error) { setBusy(false); return toast(res.error.message, "error"); }
-    const err = afterSave ? await afterSave({ ...editing, ...(res.data ?? {}) }, !editing.id) : null;
+    const err = afterSave ? await afterSave({ ...editing, ...(res.data ?? {}) }, !editing.id, (data ?? []).find((r) => r.id === editing.id)) : null;
     setBusy(false);
     if (err) return toast(err, "error");
-    toast(tr("saved"));
+    const before = editing.id ? (data ?? []).find((r) => r.id === editing.id) : undefined;
+    // What was there before is kept a moment: « Annuler » puts it back.
+    const back = before && (!afterSave || undoSave) && Object.keys(payload).every((k) => k in before)
+      ? async () => {
+          const { error: e } = await supabase.from(table).update(Object.fromEntries(Object.keys(payload).map((k) => [k, before[k]]))).eq("id", before.id);
+          const e2 = !e && undoSave ? await undoSave(before) : null;
+          if (e || e2) return toast(e?.message ?? e2!, "error");
+          refresh();
+          toast(tr("undone"));
+        }
+      : null;
+    toast(tr("saved"), "success", back ? { label: tr("undo"), run: () => void back() } : undefined);
     setEditing(null);
+    onClosed?.();
     refresh();
     translateRows(supabase, table);
   };
+  const leave = async () => {
+    if (changed && !(await confirmAction(tr("leaveAsk")))) return;
+    setEditing(null);
+    onClosed?.();
+  };
   const remove = async (row: Row) => {
+    const no = canDelete ? await canDelete(row) : null;
+    if (no) return toast(no, "error");
     if (!supabase || !(await confirmAction(tr("delAsk")))) return;
     const { error: err } = await supabase.from(table).delete().eq("id", row.id);
     if (err) return toast(err.message, "error");
@@ -834,13 +1076,23 @@ export function CrudTable({
   const open = (row?: Row) => {
     const base: Row = row ? { ...row } : { ...defaults };
     for (const c of columns) base[c.key] = toInput(c, base[c.key]);
+    opened.current = JSON.stringify(base);
     setEditing(base);
   };
+  const auto = useRef(false);
+  useEffect(() => {
+    if (!openRow || auto.current || !data) return;
+    auto.current = true;
+    const row = data.find(openRow);
+    if (row) open(row);
+    else onClosed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
 
   // Long forms (texts, several fields) get a wide window on a computer, fields side by side.
   const wideForm = columns.some((c) => !c.readOnly && LONG_FIELD(c)) || columns.filter((c) => !c.readOnly).length > 5;
-  return (
-    <div>
+  const list = windowOnly ? null : (
+    <>
       <SectionTitle title={title} hint={hint}>
         {!noCreate && <Button onClick={() => open()}>+ {addLabel ?? tr("add")}</Button>}
         <Button variant="outline" onClick={exportCsv} disabled={!rows.length}>
@@ -895,14 +1147,19 @@ export function CrudTable({
           ))}
         </div>
       )}
+    </>
+  );
+  return (
+    <div>
+      {list}
       <Dialog
         open={Boolean(editing)}
-        onClose={() => setEditing(null)}
+        onClose={() => void leave()}
         wide={wideForm}
         title={editing?.id ? nouns?.edit ?? tr("edit") : nouns?.add ?? tr("add")}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setEditing(null)}>
+            <Button variant="ghost" onClick={() => void leave()}>
               {tr("cancel")}
             </Button>
             <Button onClick={() => void save()} loading={busy}>
@@ -2548,8 +2805,167 @@ const threadKey = (s: string) => {
 };
 type ThreadItem = MailItem & { folder: string };
 
-export function Mailbox() {
+/** A message left with the site's contact form. */
+export type SiteMessage = { id: string; name: string; email: string; phone?: string | null; subject?: string | null; message: string; created_at: string; handled: boolean };
+
+/** The messages of the site not handled yet: counter of the menu (refreshed every 2 minutes). */
+export function useSiteUnread() {
   const { supabase } = useContent();
+  const n = useBadge("messages");
+  useEffect(() => {
+    if (!supabase) return;
+    const tick = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { count } = await supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("handled", false);
+      if (typeof count === "number") setBadge("messages", count);
+    };
+    void tick();
+    const t = setInterval(() => void tick(), 120_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [supabase]);
+  return n;
+}
+
+/** Paid orders waiting to be prepared: counter of « Clients » (refreshed every 2 minutes; nothing without a shop). */
+export function useOrdersToPrepare() {
+  const { supabase } = useContent();
+  const n = useBadge("clients");
+  useEffect(() => {
+    if (!supabase) return;
+    let t: ReturnType<typeof setInterval> | null = null;
+    const tick = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { count, error } = await supabase.from("usin_orders").select("id", { count: "exact", head: true }).eq("status", "paid");
+      if (error && t) clearInterval(t);
+      if (typeof count === "number") setBadge("clients", count);
+    };
+    t = setInterval(() => void tick(), 120_000);
+    void tick();
+    return () => {
+      if (t) clearInterval(t);
+    };
+  }, [supabase]);
+  return n;
+}
+
+/** The messages of the site: read, answer, call, mark as handled, correct, delete, export. */
+function useSiteMessages(on: boolean) {
+  const { supabase } = useContent();
+  const [items, setItems] = useState<SiteMessage[] | null>(on ? null : []);
+  const load = async () => {
+    if (!on || !supabase) return;
+    const { data, error } = await supabase.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(1000);
+    if (error) return setItems((x) => x ?? []);
+    setItems((data ?? []) as SiteMessage[]);
+    setBadge("messages", ((data ?? []) as SiteMessage[]).filter((m) => !m.handled).length);
+  };
+  useEffect(() => {
+    void load();
+    if (!on) return;
+    const t = setInterval(() => document.visibilityState === "visible" && void load(), 60_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, on]);
+  const update = async (id: string, patch: Partial<SiteMessage>) => {
+    const { error } = await supabase!.from("contact_messages").update(patch).eq("id", id);
+    if (error) toast(error.message, "error");
+    await load();
+    return !error;
+  };
+  const remove = async (id: string) => {
+    if (!(await confirmAction("Supprimer ce message ?"))) return false;
+    const { error } = await supabase!.from("contact_messages").delete().eq("id", id);
+    if (error) toast(error.message, "error");
+    await load();
+    return !error;
+  };
+  const exportCsv = () => {
+    const esc = (v: unknown) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+    const csv = ["Date;Nom;Email;Téléphone;Sujet;Message;Traité", ...(items ?? []).map((m) => [m.created_at, m.name, m.email, m.phone, m.subject, m.message, m.handled ? "Oui" : "Non"].map(esc).join(";"))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "messages-du-site.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return { items, load, update, remove, exportCsv };
+}
+
+function SiteMessageView({ m, onBack, box }: { m: SiteMessage; onBack?: () => void; box: ReturnType<typeof useSiteMessages> }) {
+  const [fix, setFix] = useState<{ name: string; email: string } | null>(null);
+  return (
+    <div className="space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        {onBack && <Button size="sm" variant="ghost" onClick={onBack}><MailIcon name="back" />Retour</Button>}
+        <Badge tone="brand">Message du site</Badge>
+        <Badge tone={m.handled ? "success" : "warning"}>{m.handled ? "Traité" : "À traiter"}</Badge>
+        <span className="ml-auto text-sm text-neutral-500">{new Date(m.created_at).toLocaleString(undefined, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</span>
+      </div>
+      <div translate="no">
+        <h3 className="text-xl font-semibold leading-snug text-neutral-900 dark:text-neutral-100">{m.subject || "Message de " + m.name}</h3>
+        <p className="mt-1 break-words text-sm text-neutral-600 dark:text-neutral-400">{[m.name, m.email, m.phone].filter(Boolean).join(" · ")}</p>
+      </div>
+      <p translate="no" className="whitespace-pre-line break-words text-base leading-relaxed text-neutral-800 dark:text-neutral-200">{m.message}</p>
+      <div className="flex flex-wrap gap-2 border-t border-black/5 pt-4 dark:border-white/10">
+        <ReplyButton to={m.email} subject={"Re : " + (m.subject || "votre message")} quote={m.message} onSent={() => void box.update(m.id, { handled: true })} />
+        {m.phone && <a href={"tel:" + m.phone.replace(/[^\d+]/g, "")} className="inline-flex min-h-9 items-center rounded-full bg-[var(--brand)]/10 px-4 text-sm font-medium text-[var(--brand)]">Appeler</a>}
+        <Button size="sm" variant="outline" onClick={() => void box.update(m.id, { handled: !m.handled })}>{m.handled ? "Marquer à traiter" : "Marquer traité"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setFix({ name: m.name, email: m.email })}>Corriger le nom ou l'email</Button>
+        <Button size="sm" variant="ghost" className="text-red-600" onClick={async () => { if (await box.remove(m.id)) onBack?.(); }}>Supprimer</Button>
+      </div>
+      <Dialog open={Boolean(fix)} onClose={() => setFix(null)} title="Corriger le nom ou l'email" footer={<Button onClick={async () => { if (fix && (await box.update(m.id, { name: fix.name.trim(), email: fix.email.trim() }))) setFix(null); }}>Enregistrer</Button>}>
+        <Field label="Nom"><Input value={fix?.name ?? ""} onChange={(e) => setFix((x) => x && { ...x, name: e.target.value })} /></Field>
+        <Field label="Email"><Input type="email" value={fix?.email ?? ""} onChange={(e) => setFix((x) => x && { ...x, email: e.target.value })} /></Field>
+      </Dialog>
+    </div>
+  );
+}
+function SiteMessageRow({ m, date, active, onOpen }: { m: SiteMessage; date: string; active: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" translate="no" onClick={onOpen} className={cn("flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition", active ? "bg-[var(--brand)]/10" : "hover:bg-black/[0.03] dark:hover:bg-white/5")}>
+      <span className={cn("size-2 shrink-0 rounded-full", !m.handled && "bg-[var(--brand)]")} />
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--brand)]/15 font-semibold text-[var(--brand)]">{(m.name.trim()[0] ?? "?").toUpperCase()}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className={cn("min-w-0 truncate text-sm text-neutral-900 dark:text-neutral-100", !m.handled && "font-semibold")}>{m.name}</span>
+          <span translate="yes" className="shrink-0 rounded-full bg-[var(--brand)]/10 px-2 text-[11px] font-medium leading-5 text-[var(--brand)]">Site</span>
+          <span className="ml-auto shrink-0 text-xs text-neutral-500">{date}</span>
+        </span>
+        <span className={cn("block truncate text-sm", m.handled ? "text-neutral-500" : "font-medium text-neutral-800 dark:text-neutral-200")}>{m.subject || m.message}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The mailbox. siteMessages: the messages of the contact form (table contact_messages) are in the same list as the
+ * emails, marked « Site »; without a connected mailbox they are shown alone, with the connection just under.
+ */
+export function Mailbox({ siteMessages = false }: { siteMessages?: boolean } = {}) {
+  const { supabase } = useContent();
+  const site = useSiteMessages(siteMessages);
+  const [openSite, setOpenSite] = useState<string | null>(null);
+  const [onlySite, setOnlySite] = useState(false);
+  const siteOpen = site.items?.find((m) => m.id === openSite);
+  const dayOf = (d: string) => {
+    const x = new Date(d);
+    return x.toDateString() === new Date().toDateString() ? x.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : x.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  };
+  const exportSite = <Button size="sm" variant="outline" disabled={!site.items?.length} onClick={site.exportCsv}>Exporter</Button>;
+  /** The messages of the site on their own (no mailbox, or while it loads). */
+  const siteAlone = (after: ReactNode) => (
+    <div className="space-y-6">
+      <SectionTitle title="Messages du site">{exportSite}</SectionTitle>
+      {!site.items ? <Skeleton className="h-40" /> : siteOpen ? <Card className="p-0"><SiteMessageView m={siteOpen} box={site} onBack={() => setOpenSite(null)} /></Card> : site.items.length ? (
+        <Card className="space-y-0.5 p-1.5">{site.items.map((m) => <SiteMessageRow key={m.id} m={m} date={dayOf(m.created_at)} active={false} onOpen={() => setOpenSite(m.id)} />)}</Card>
+      ) : <EmptyState title="Aucun message pour le moment" text="Les messages envoyés depuis votre site arrivent ici." />}
+      {after}
+    </div>
+  );
   const base = env.paymentsUrl ? env.paymentsUrl.replace("/api/pay/", "/api/app-notify/") : "";
   // Several mailboxes (contact@, anne@…): every call is for the one shown.
   const accountRef = useRef<number | null>(null);
@@ -2662,6 +3078,8 @@ export function Mailbox() {
       })
       .catch(() => undefined);
   const switchTo = (id: number | null, s: MailStatus | null = status) => {
+    setOnlySite(false);
+    setOpenSite(null);
     accountRef.current = id;
     setAccount(id);
     setFolder("INBOX");
@@ -2768,6 +3186,7 @@ export function Mailbox() {
   }, [status?.connected, folder, query, page]);
 
   const openMail = async (m: MailItem) => {
+    setOpenSite(null);
     openRef.current = m.uid;
     setOpenUid(m.uid);
     setThread(null);
@@ -2888,11 +3307,14 @@ export function Mailbox() {
     }
   };
 
-  if (!base) return <EmptyState title="Boîte mail" text="Disponible sur le site publié." />;
-  if (!status) return error ? <p className="text-sm text-red-600">{error}</p> : <Skeleton className="h-40" />;
+  if (!base) return siteMessages ? siteAlone(null) : <EmptyState title="Boîte mail" text="Disponible sur le site publié." />;
+  if (!status) {
+    const wait = error ? <p className="text-sm text-red-600">{error}</p> : <Skeleton className="h-40" />;
+    return siteMessages && error ? siteAlone(wait) : wait;
+  }
 
-  if (!status.connected || adding)
-    return (
+  if (!status.connected || adding) {
+    const connect = (
       <Card className="space-y-4 p-5">
         <div className="space-y-1">
           <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{status.connected ? "Ajouter une boîte mail" : "Connecter ma boîte mail pro"}</p>
@@ -3031,6 +3453,8 @@ export function Mailbox() {
         </div>
       </Card>
     );
+    return siteMessages && !adding ? siteAlone(connect) : connect;
+  }
 
   const fmt = (d: string) => {
     const date = new Date(d);
@@ -3058,6 +3482,11 @@ export function Mailbox() {
           }
           return Array.from(seen.values());
         })();
+  // The messages of the site among the emails received, by date (only as far back as the emails already loaded).
+  const words = query.trim().toLowerCase();
+  const oldest = list?.length && hasMore && !onlySite ? +new Date(list[list.length - 1].date) : 0;
+  const siteRows = !siteMessages || (role !== "inbox" && !onlySite) || !site.items ? [] : site.items.filter((m) => +new Date(m.created_at) >= oldest && (!words || [m.name, m.email, m.subject, m.message, m.phone].some((x) => String(x ?? "").toLowerCase().includes(words))));
+  const mixed: ({ at: number; mail: MailItem & { count: number } } | { at: number; msg: SiteMessage })[] = [...(onlySite ? [] : rows.map((m) => ({ at: +new Date(m.date), mail: m }))), ...siteRows.map((m) => ({ at: +new Date(m.created_at), msg: m }))].sort((a, b) => (siteRows.length ? b.at - a.at : 0));
   const outgoing = role === "sent" || role === "drafts";
   const fullOf = async (m: MailItem) =>
     cache.get(accountRef.current + ":" + folder + ":" + m.uid) ?? (openUid === m.uid && full ? full : await callAt<MailFull>(m.uid, "read", { folder, peek: true }).catch(() => null));
@@ -3114,6 +3543,8 @@ export function Mailbox() {
     setThread(null);
   };
   const choose = (path: string) => {
+    setOnlySite(false);
+    setOpenSite(null);
     setFolder(path);
     close();
     void load({ folder: path, page: 1 });
@@ -3345,8 +3776,15 @@ export function Mailbox() {
 
       {/* Folders (in « Toutes les boîtes »: the inboxes together) */}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+        {siteMessages && (
+          <button type="button" onClick={() => { close(); setOpenSite(null); setOnlySite(!onlySite); }} aria-pressed={onlySite} className={cn("order-2 inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition", onlySite ? "bg-[var(--brand)] text-white" : "bg-black/[0.04] text-neutral-700 hover:bg-black/[0.07] dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10")}>
+            <MailIcon name="threads" className="size-4" />
+            Messages du site
+            {(site.items ?? []).some((m) => !m.handled) && <span className={cn("rounded-full px-1.5 text-xs leading-5", onlySite ? "bg-white/25" : "bg-[var(--brand)] text-white")}>{(site.items ?? []).filter((m) => !m.handled).length}</span>}
+          </button>
+        )}
         {account === ALL && (
-          <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[var(--brand)] px-4 text-sm font-medium text-white shadow-sm shadow-[var(--brand)]/20">
+          <span className="order-1 inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[var(--brand)] px-4 text-sm font-medium text-white shadow-sm shadow-[var(--brand)]/20">
             <MailIcon name="inbox" className="size-4" />
             Réception de toutes les boîtes
           </span>
@@ -3356,9 +3794,10 @@ export function Mailbox() {
             key={f.path}
             type="button"
             onClick={() => choose(f.path)}
+            style={{ order: f.role === "inbox" ? 1 : 3 }}
             className={cn(
               "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition",
-              folder === f.path
+              folder === f.path && !onlySite
                 ? "bg-[var(--brand)] text-white shadow-sm shadow-[var(--brand)]/20"
                 : "bg-black/[0.04] text-neutral-700 hover:bg-black/[0.07] dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10",
             )}
@@ -3366,7 +3805,7 @@ export function Mailbox() {
             <MailIcon name={f.role} className="size-4" />
             {f.name}
             {f.unseen > 0 && f.role !== "sent" && f.role !== "trash" && (
-              <span className={cn("rounded-full px-1.5 text-xs leading-5", folder === f.path ? "bg-white/25" : "bg-[var(--brand)] text-white")}>{f.unseen}</span>
+              <span className={cn("rounded-full px-1.5 text-xs leading-5", folder === f.path && !onlySite ? "bg-white/25" : "bg-[var(--brand)] text-white")}>{f.unseen}</span>
             )}
           </button>
         ))}
@@ -3377,8 +3816,9 @@ export function Mailbox() {
 
       <div className={cn("grid gap-4", two && "grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(22rem,30rem)_minmax(0,1fr)]")}>
         {/* List */}
-        <Card className={cn("overflow-hidden p-1.5", two && "h-[calc(100dvh-16rem)] min-h-[30rem] overflow-y-auto", openUid && !two && "hidden")}>
-          {list && list.length > 0 && (
+        <Card className={cn("overflow-hidden p-1.5", two && "h-[calc(100dvh-16rem)] min-h-[30rem] overflow-y-auto", (openUid || siteOpen) && !two && "hidden")}>
+          {onlySite && <div className="flex justify-end p-2">{exportSite}</div>}
+          {list && list.length > 0 && !onlySite && (
             <div className="sticky top-0 z-10 -mx-1.5 -mt-1.5 mb-1 flex min-h-12 items-center gap-1 border-b border-black/5 bg-white/95 px-2 backdrop-blur dark:border-white/10 dark:bg-neutral-900/95">
               {selected.length || selecting ? (
                 <>
@@ -3462,15 +3902,18 @@ export function Mailbox() {
               )}
             </div>
           )}
-          {!list ? (
+          {!list && !onlySite ? (
             <div className="space-y-2 p-2">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <Skeleton key={i} className="h-14" />
               ))}
             </div>
-          ) : list.length ? (
+          ) : mixed.length ? (
             <div className="space-y-0.5">
-              {rows.map((m) => (
+              {mixed.map((x) => {
+                if ("msg" in x) return <SiteMessageRow key={"s" + x.msg.id} m={x.msg} date={fmt(x.msg.created_at)} active={openSite === x.msg.id} onOpen={() => { close(); setOpenSite(x.msg.id); }} />;
+                const m = x.mail;
+                return (
                 <MailRow
                   key={m.uid}
                   m={m}
@@ -3488,8 +3931,9 @@ export function Mailbox() {
                   selecting={selecting || selected.length > 0}
                   onSelect={(range) => toggleSelect(m.uid, range)}
                 />
-              ))}
-              {hasMore && (
+                );
+              })}
+              {hasMore && !onlySite && (
                 <button type="button" className="w-full rounded-xl p-3 text-sm font-medium text-[var(--brand)] hover:bg-black/5 dark:hover:bg-white/5" onClick={() => void load({ page: page + 1 })}>
                   Afficher plus
                 </button>
@@ -3498,7 +3942,7 @@ export function Mailbox() {
           ) : (
             <div className="grid place-items-center gap-2 px-4 py-16 text-center text-sm text-neutral-500">
               <MailIcon name={query ? "search" : role} className="size-8 text-neutral-300 dark:text-neutral-600" />
-              {query ? "Aucun email trouvé." : "Aucun email ici."}
+              {onlySite ? "Aucun message." : query ? "Aucun email trouvé." : "Aucun email ici."}
             </div>
           )}
           <p className="hidden px-3 pb-2 pt-3 text-center text-xs text-neutral-400 [@media(pointer:fine)]:block">Clic droit sur un email pour plus d'actions</p>
@@ -3506,8 +3950,8 @@ export function Mailbox() {
         </Card>
 
         {/* Reading */}
-        <Card className={cn("@container flex min-w-0 flex-col p-0", two && "h-[calc(100dvh-16rem)] min-h-[30rem]", !openUid && !two && "hidden")}>
-          {!openUid || !current ? (
+        <Card className={cn("@container flex min-w-0 flex-col p-0", two && "h-[calc(100dvh-16rem)] min-h-[30rem]", !openUid && !siteOpen && !two && "hidden")}>
+          {siteOpen ? <div className="min-h-0 flex-1 overflow-y-auto"><SiteMessageView key={siteOpen.id} m={siteOpen} box={site} onBack={two ? undefined : () => setOpenSite(null)} /></div> : !openUid || !current ? (
             <div className="grid flex-1 place-items-center gap-2 p-10 text-center text-sm text-neutral-500">
               <div className="grid justify-items-center gap-3">
                 <MailIcon name="read" className="size-10 text-neutral-300 dark:text-neutral-600" />

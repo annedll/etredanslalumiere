@@ -8,11 +8,11 @@ import { ImageEditor, uploadImage } from "../lib/image-editor";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, ListEditor, money, fmtDate, addressLine } from "../lib/data";
 import { SETTING_GROUPS } from "../lib/defaults";
-import { AdminConsole, AdminsManager, CrudTable, VisitStats, type Column, WeeklyPlanner } from "../lib/admin";
+import { AdminsManager, CrudTable, type Column } from "../lib/admin";
 import { Badge, Button, ButtonLink, Card, Container, Dialog, EmptyState, Field, Input, Select, Switch, Textarea, Skeleton, cn, buttonClass, toast } from "../components/ui";
 import { AddressInput } from "../lib/ui";
 import { LEGAL_KINDS, phoneHref } from "../components/Layout";
-import { BookingSettings, Catalogue, PlacesAdmin } from "../lib/booking";
+import { BookingSettings, Catalogue } from "../lib/booking";
 import { ShopOrders } from "../lib/shop";
 
 type F = { k: string; label: string; type?: "text" | "textarea" | "number" | "money" | "bool" | "datetime" | "select" | "image" | "modes" | "places" | "address"; options?: [string, string][]; hint?: string; optionsFor?: (row: any) => [string, string][]; emptyLabel?: string };
@@ -89,81 +89,17 @@ function useOptions(table: string, labelFn: (r: any) => string, select = "*") {
   return o;
 }
 
-const PAGE_NAMES: Record<string, string> = {
+export const PAGE_NAMES: Record<string, string> = {
   "/": "Accueil", "/qui-suis-je": "Qui suis-je ?", "/soins": "Soins", "/formations": "Formations", "/ateliers": "Ateliers",
   "/agenda": "Agenda", "/blog": "Blog", "/e-books": "E-books", "/contact": "Contact", "/rendez-vous": "Prendre rendez-vous", "/avis": "Avis",
   "/compte": "Espace client", "/paiement/merci": "Confirmation de paiement", "/mentions-legales": "Mentions légales", "/confidentialite": "Confidentialité", "/conditions": "Conditions de vente", "/conditions-utilisation": "Conditions d'utilisation",
 };
 const prettySlug = (s: string) => decodeURIComponent(s).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-function pageName(p: string, titles: Record<string, string>) {
+export function pageName(p: string, titles: Record<string, string>) {
   if (PAGE_NAMES[p]) return PAGE_NAMES[p];
   const m = p.match(/^\/([^/]+)\/([^/]+)$/);
   if (m) { const base = PAGE_NAMES["/" + m[1]] || prettySlug(m[1]); if (m[1] === "inscription") return "Inscription à une session"; return `${base} › ${titles[m[2]] || prettySlug(m[2])}`; }
   return prettySlug(p.replace(/^\//, "")) || "Accueil";
-}
-
-function Dashboard() {
-  const [d, setD] = useState<any>(null);
-  const [n, setN] = useState(0);
-  const [resetting, setResetting] = useState(false);
-  useEffect(() => {
-    const now = new Date(); const d7 = new Date(+now - 7 * 864e5).toISOString(); const d30 = new Date(+now - 30 * 864e5).toISOString();
-    const month = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-    Promise.all([
-      supabase.from("page_views").select("id", { count: "exact", head: true }).gte("created_at", d7),
-      supabase.from("page_views").select("path").gte("created_at", d30).limit(5000),
-      supabase.from("stripe_payments").select("amount,created_at,description"),
-      supabase.from("feedback").select("*").order("created_at", { ascending: false }).limit(5),
-      // Rendez-vous, inscriptions et dates : bloc Réservation (présentés comme avant).
-      supabase.from("usin_bookings").select("*, offering:usin_services(title, kind), slot:usin_slots(starts_at)").in("status", ["confirmed"]).order("created_at", { ascending: false }).limit(30)
-        .then((r: any) => ({ data: (r.data || []).filter((b: any) => b.kind === "callback" || b.offering?.kind === "appointment").map((b: any) => ({ ...b, type: b.kind, status: "new" })) })),
-      supabase.from("usin_bookings").select("*, session:usin_slots(starts_at, offering:usin_services(title, kind))").eq("kind", "slot").order("created_at", { ascending: false }).limit(20)
-        .then((r: any) => ({ data: (r.data || []).filter((b: any) => b.session?.offering?.kind === "session").slice(0, 8).map((b: any) => ({ ...b, amount_cents: b.total_cents })) })),
-      supabase.from("usin_slots").select("*, offering:usin_services(title, kind)").not("service_id", "is", null).gte("starts_at", now.toISOString()).neq("status", "cancelled").order("starts_at").limit(8),
-      supabase.from("usin_services").select("slug,title"),
-      supabase.from("posts").select("slug,title"),
-      supabase.from("ebooks").select("slug,title"),
-    ]).then(([v7, v30, pay, fb, apt, reg, ses, of, po, eb]) => {
-      const titles: Record<string, string> = {}; [...(of.data || []), ...(po.data || []), ...(eb.data || [])].forEach((x: any) => x?.slug && (titles[x.slug] = x.title));
-      const counts: Record<string, number> = {}; (v30.data || []).forEach((r: any) => { const k = pageName(r.path, titles); counts[k] = (counts[k] || 0) + 1; });
-      const p = pay.data || [];
-      setD({ v7: v7.count || 0, v30: (v30.data || []).length, top: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6), total: p.reduce((s: number, x: any) => s + (x.amount || 0), 0), month: p.filter((x: any) => x.created_at >= month).reduce((s: number, x: any) => s + (x.amount || 0), 0), fb: fb.data || [], apt: apt.data || [], reg: reg.data || [], ses: ses.data || [] });
-    }).catch(() => setD({ v7: 0, v30: 0, top: [], total: 0, month: 0, fb: [], apt: [], reg: [], ses: [] }));
-  }, [n]);
-  const resetStats = async () => {
-    if (!confirm("Remettre les statistiques de visites à zéro ? Toutes les visites enregistrées seront effacées définitivement.")) return;
-    setResetting(true);
-    const { error } = await supabase.from("page_views").delete().gte("created_at", "1970-01-01");
-    setResetting(false);
-    if (error) toast("Remise à zéro impossible, réessayez.", "error"); else { toast("Statistiques remises à zéro."); setN((x) => x + 1); }
-  };
-  if (!d) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
-  const kpi = [["Visites (7 jours)", d.v7], ["Visites (30 jours)", d.v30], ["Ventes du mois", money(d.month)], ["Revenus totaux", money(d.total)]];
-  const callbacks = d.apt.filter((a: any) => a.type === "callback" && a.status === "new");
-  const upcoming = d.apt.filter((a: any) => a.slot).sort((a: any, b: any) => a.slot.starts_at.localeCompare(b.slot.starts_at));
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{kpi.map(([l, v]) => <Card key={l} className="p-5"><p className="text-sm text-neutral-600 dark:text-neutral-400">{l}</p><p className="text-2xl font-bold text-[var(--brand)] dark:text-neutral-100 mt-1">{v}</p></Card>)}</div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Vos propres visites (aperçu, appareils où vous êtes connectée) ne sont pas comptées.</p>
-        <Button size="sm" variant="outline" loading={resetting} onClick={resetStats}><RotateCcw className="h-4 w-4" />Remettre les statistiques à zéro</Button>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-5 space-y-3"><h3 className="font-semibold text-neutral-900 dark:text-neutral-100">Demandes de rappel à traiter ({callbacks.length})</h3>
-          {callbacks.length ? callbacks.map((a: any) => <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="min-w-0 text-neutral-800 dark:text-neutral-200">{a.first_name} {a.last_name} · {a.offering?.title}</span><a href={phoneHref(a.phone)} className="text-[var(--brand)] font-medium">{a.phone}</a></div>) : <p className="text-sm text-neutral-500">Aucune demande en attente.</p>}</Card>
-        <Card className="p-5 space-y-3"><h3 className="font-semibold text-neutral-900 dark:text-neutral-100">Prochains rendez-vous</h3>
-          {upcoming.length ? upcoming.slice(0, 6).map((a: any) => <p key={a.id} className="text-sm text-neutral-800 dark:text-neutral-200">{fmtDate(a.slot.starts_at)} · {a.first_name} {a.last_name} · {a.offering?.title}</p>) : <p className="text-sm text-neutral-500">Aucun rendez-vous à venir.</p>}</Card>
-        <Card className="p-5 space-y-3"><h3 className="font-semibold text-neutral-900 dark:text-neutral-100">Remplissage des sessions</h3>
-          {d.ses.length ? d.ses.map((s: any) => { const pct = Math.round(100 * (s.seats_taken || 0) / Math.max(1, s.capacity)); return <div key={s.id} className="space-y-1"><p className="text-sm text-neutral-800 dark:text-neutral-200">{s.offering?.title} · {fmtDate(s.starts_at, "fr", { day: "numeric", month: "short" })} · {s.seats_taken}/{s.capacity}</p><div className="h-2 rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-2 rounded-full bg-[var(--brand)]" style={{ width: pct + "%" }} /></div></div>; }) : <p className="text-sm text-neutral-500">Aucune session programmée.</p>}</Card>
-        <Card className="p-5 space-y-3"><h3 className="font-semibold text-neutral-900 dark:text-neutral-100">Pages les plus vues (30 jours)</h3>
-          {d.top.length ? d.top.map(([p, n]: any) => <div key={p} className="flex justify-between gap-3 text-sm text-neutral-800 dark:text-neutral-200"><span className="truncate min-w-0">{p}</span><span className="shrink-0 font-medium text-[var(--brand)] dark:text-neutral-100">{n}</span></div>) : <p className="text-sm text-neutral-500">Pas encore de visites mesurées.</p>}</Card>
-        <Card className="p-5 space-y-3"><h3 className="font-semibold text-neutral-900 dark:text-neutral-100">Inscriptions récentes</h3>
-          {d.reg.length ? d.reg.map((r: any) => <p key={r.id} className="text-sm text-neutral-800 dark:text-neutral-200">{r.session?.offering?.title} · {money(r.amount_cents)} · {r.status === "paid" ? "Payée" : r.status}</p>) : <p className="text-sm text-neutral-500">Aucune inscription.</p>}</Card>
-        <Card className="p-5 space-y-3"><h3 className="font-semibold text-neutral-900 dark:text-neutral-100">Derniers avis sur le site</h3>
-          {d.fb.length ? d.fb.map((f: any) => <p key={f.id} className="text-sm text-neutral-800 dark:text-neutral-200"><span className="text-[var(--brand)]">{"★".repeat(f.note)}</span> {f.message}</p>) : <p className="text-sm text-neutral-500">Aucun avis.</p>}</Card>
-      </div>
-    </div>
-  );
 }
 
 const PRICE_KEYS: string[] = [];
@@ -183,7 +119,7 @@ function Content() {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">Informations du site</h2>
-      <p className="rounded-xl bg-[var(--brand)]/10 p-4 text-sm text-neutral-800 dark:text-neutral-200">Les textes, images et sections des pages se modifient directement sur le site : icône bouclier → « Modifier la page », puis touchez un texte ou une image. Ici : les informations de l'activité, utilisées partout sur le site.</p>
+      <p className="rounded-xl bg-[var(--brand)]/10 p-4 text-sm text-neutral-800 dark:text-neutral-200">Les informations de votre activité, utilisées partout sur le site. Pour changer un texte ou une image d'une page : onglet « Pages ».</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{SETTING_GROUPS.map((g) => <Card key={g.title} className="p-5 flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{g.title}</p><p className="text-sm text-neutral-500">{g.fields.length} éléments</p></div><Button size="sm" variant="secondary" onClick={() => start(g.title)}><Pencil className="h-4 w-4" />Modifier</Button></Card>)}</div>
       <Dialog open={!!group} onClose={() => setOpen(null)} wide title={group?.title || ""} footer={<><Button variant="ghost" onClick={() => setOpen(null)}>Annuler</Button><Button loading={busy} onClick={save}>Enregistrer</Button></>}>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
@@ -294,20 +230,10 @@ function Rgpd() {
   );
 }
 
-const SECTIONS = [
-  ["dash", "Tableau de bord", BarChart3, "Activité"], ["content", "Informations", FileText, "Activité"], ["offers", "Catalogue", Sparkles, "Activité"], ["booking", "Réservations : options", Settings2, "Activité"], ["places", "Lieux", MapPin, "Activité"],
-  ["regs", "Ventes", Ticket, "Clients"], ["wait", "Liste d'attente", Hourglass, "Clients"], ["msgs", "Messages", Mail, "Clients"],
-  ["posts", "Blog", Newspaper, "Contenus"], ["reviews", "Avis", Star, "Contenus"],
-  ["news", "Newsletter", Megaphone, "Communication"], ["social", "Réseaux sociaux", Share2, "Communication"], ["notif", "Notifications", Bell, "Communication"],
-  ["legal", "Pages légales", Scale, "Site et sécurité"], ["rgpd", "RGPD & bêta", Cookie, "Site et sécurité"],
-] as const;
-
-export function AdminPage() {
+/** Les écrans de réglage et de contenu, rangés dans l'espace d'Anne (pages/Gestion.tsx). */
+export function useAdminElements(): Record<string, React.ReactNode> {
   const app = useApp();
-  if (!app.isAdmin) return <Container className="py-14"><EmptyState icon={<Shield />} title="Accès réservé à l'administratrice" text="Connectez-vous avec le compte administrateur." /></Container>;
-  if (!isConfigured) return <Container className="py-14"><EmptyState icon={<Shield />} title="Base de données non connectée" text="L'administration sera disponible dès que la base de données sera configurée." /></Container>;
-  const elements: Record<string, React.ReactNode> = {
-    dash: <Dashboard />,
+  return {
     content: <Content />,
     offers: <Catalogue />,
     booking: <BookingSettings />,
@@ -319,11 +245,7 @@ export function AdminPage() {
     posts: <Crud table="posts" title="Articles du blog" order="published_at" cols={["category", "published_at", "is_published"]} defaults={{ category: "soins", is_published: false, published_at: new Date().toISOString() }}
           fields={[{ k: "title", label: "Titre" }, { k: "slug", label: "Adresse de la page" }, { k: "category", label: "Catégorie", type: "select", options: [["soins", "Soins énergétiques"], ["numerologie", "Numérologie"], ["reiki", "Reiki"], ["meditation", "Méditation"]] }, { k: "excerpt", label: "Résumé", type: "textarea" }, { k: "body", label: "Texte de l'article (laissez une ligne vide entre deux paragraphes)", type: "textarea" }, { k: "cover_url", label: "Image de couverture", type: "image" }, { k: "og_image_url", label: "Image de partage (1200×630)", type: "image" }, { k: "published_at", label: "Date de publication (planification possible)", type: "datetime" }, { k: "is_published", label: "Publié", type: "bool" }]} />,
     reviews: <ReviewsAdmin supabase={supabase} />,
-    places: <PlacesAdmin />,
     wait: <WaitingLists />,
-    msgs: <Crud table="contact_messages" title="Messages de contact" noCreate cols={["email", "handled"]} label={(r) => `${r.name} · ${r.subject || String(r.message).slice(0, 50)}`}
-          actions={(r, reload) => <Button size="sm" variant="secondary" onClick={async () => { await supabase.from("contact_messages").update({ handled: !r.handled }).eq("id", r.id); reload(); }}>{r.handled ? "Marquer non traité" : "Marquer traité"}</Button>}
-          fields={[{ k: "name", label: "Nom" }, { k: "email", label: "Email" }, { k: "handled", label: "Traité", type: "bool" }]} />,
     social: <Crud table="social_links" title="Réseaux sociaux" order="sort_order" asc cols={["network", "url", "is_active"]} defaults={{ is_active: true, sort_order: 1 }} fields={[{ k: "network", label: "Réseau (ex. Facebook)" }, { k: "url", label: "Adresse du profil" }, { k: "sort_order", label: "Ordre", type: "number" }, { k: "is_active", label: "Affiché", type: "bool" }]} />,
     news: <NewsletterAdmin supabase={supabase} />,
     notif: <NotificationSettings supabase={supabase} />,
@@ -333,6 +255,4 @@ export function AdminPage() {
           <Crud table="beta_invites" title="Codes d'invitation" order="created_at" label={(r) => r.code} cols={["email"]} fields={[{ k: "code", label: "Code" }, { k: "email", label: "Email (facultatif)" }]} /></div>,
     admins: <AdminsManager />,
   };
-  const sections = [...SECTIONS, ["admins", "Administrateurs", UserCog, "Site et sécurité"] as const].map(([id, label, Icon, group]) => ({ id, label, icon: <Icon />, element: elements[id], group }));
-  return <AdminConsole title="Réglages du site" sections={sections} actions={<ButtonLink to="/gestion" variant="outline">Gestion</ButtonLink>} />;
 }

@@ -4,10 +4,10 @@ import { Component, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Check, ChevronDown, LayoutGrid, LogOut, Menu, Pencil, Settings, Shield, User, X } from "lucide-react";
 import { brand } from "./brand";
-import { LanguageSwitcher, useI18n } from "./i18n";
-import { StylePanel, useContent, useContact, getConsent, setConsent, usePreloadPages, Sections, Editable } from "./content";
-import { Button, ButtonLink, Container, Skeleton, UiRoot, cn, toast, useBadge } from "./ui";
-import { ViewAsSwitch } from "./admin";
+import { LanguageSwitcher, languages, useI18n } from "./i18n";
+import { StylePanel, manager, useContent, useContact, getConsent, setConsent, usePreloadPages, Sections, Editable } from "./content";
+import { Button, ButtonLink, Container, Skeleton, UiRoot, canLeave, cn, toast, useBadge } from "./ui";
+import { ViewAsSwitch, WorkspaceTab, useMailUnread, useOrdersToPrepare, useSiteUnread, type WorkspacePlace } from "./admin";
 import { TabBar, Sheet, type TabItem } from "./mobile";
 import { NotificationBell } from "./notify";
 import { NewsletterSignup } from "./engage";
@@ -18,6 +18,7 @@ import { useSeo } from "./seo";
 
 const T: Record<string, Record<string, string>> = {
   fr: {
+    wFront: "Accueil", wHome: "Tableau de bord", wAgenda: "Agenda", wMessages: "Messages", wClients: "Clients", wOffers: "Offres", wSite: "Mon site", wSettings: "Réglages", wPages: "Pages", wStyle: "Style", wBack: "Mon espace", wVisitor: "Voir comme un visiteur", wSeen: "Vu par", wV: "Visiteur", wC: "Client", wAdd: "Ajouter", wChange: "Changer de page", wPage: "Page", wThis: "Cette page", wMyPages: "Mes pages", wOrder: "Ordre, noms et menu", wNoAdd: "Cette page se remplit toute seule : rien à ajouter ici.", wTap: "Touchez ce que vous voulez changer", dHome: "La première page que l'on voit", dCat: "Présente vos offres de « {x} »", dAgenda: "Affiche vos dates, on peut réserver", dBook: "On y prend rendez-vous", dBlog: "Affiche vos articles", dContact: "Vos coordonnées et le formulaire", dReviews: "Affiche les avis de vos clients", dGift: "On y achète une carte cadeau", dShop: "Présente vos produits à acheter", dFree: "Page libre : vous y mettez ce que vous voulez", dLink: "Lien vers un autre site", dAbout: "Vous présente", dOther: "Une page de votre site", dOffers: "Présente vos offres", wProfile: "Mon compte", wProfileHint: "Nom, photo, email, mot de passe", wLang: "Langue", wOut: "Se déconnecter", wHidden: "hors du menu",
     signout: "Se déconnecter",
     more: "Plus", menu: "Menu", account: "Mon compte", signin: "Connexion", admin: "Administration", manage: "Gestion", settings: "Réglages du site",
     footerEdit: "Pied de page", footerLayout: "Disposition", fl_columns: "En colonnes", fl_centered: "Centré", fl_minimal: "Minimal", footerItems: "Éléments (dans l'ordre)", footerLegal: "Les mentions légales et « Gérer les cookies » restent toujours en bas : c'est obligatoire.", fe_brand: "Logo et slogan", fe_contact: "Coordonnées et horaires", fe_social: "Réseaux sociaux", fe_links: "Liens du site", fe_newsletter: "Inscription à la newsletter", fe_note: "Petite mention",
@@ -30,6 +31,7 @@ const T: Record<string, Record<string, string>> = {
     errText: "Un problème passager est survenu. Rechargez la page pour réessayer.", reload: "Recharger", rights: "Tous droits réservés", follow: "Suivre",
   },
   en: {
+    wFront: "Home", wHome: "Dashboard", wAgenda: "Calendar", wMessages: "Messages", wClients: "Clients", wOffers: "Offers", wSite: "My site", wSettings: "Settings", wPages: "Pages", wStyle: "Style", wBack: "My space", wVisitor: "See as a visitor", wSeen: "Seen by", wV: "Visitor", wC: "Customer", wAdd: "Add", wChange: "Change page", wPage: "Page", wThis: "This page", wMyPages: "My pages", wOrder: "Order, names and menu", wNoAdd: "This page fills itself: nothing to add here.", wTap: "Tap what you want to change", dHome: "The first page people see", dCat: "Shows your offers of « {x} »", dAgenda: "Shows your dates, people can book", dBook: "People book an appointment here", dBlog: "Shows your articles", dContact: "Your contact details and the form", dReviews: "Shows your clients' reviews", dGift: "People buy a gift card here", dShop: "Shows your products to buy", dFree: "Free page: you put what you like", dLink: "Link to another site", dAbout: "Introduces you", dOther: "A page of your site", dOffers: "Shows your offers", wProfile: "My account", wProfileHint: "Name, photo, email, password", wLang: "Language", wOut: "Sign out", wHidden: "not in the menu",
     signout: "Sign out",
     more: "More", menu: "Menu", account: "My account", signin: "Sign in", admin: "Administration", manage: "Management", settings: "Site settings",
     footerEdit: "Footer", footerLayout: "Layout", fl_columns: "Columns", fl_centered: "Centered", fl_minimal: "Minimal", footerItems: "Elements (in order)", footerLegal: "Legal notices and « Manage cookies » always stay at the bottom: required by law.", fe_brand: "Logo and tagline", fe_contact: "Contact details and hours", fe_social: "Social networks", fe_links: "Site links", fe_newsletter: "Newsletter sign-up", fe_note: "Short note",
@@ -42,6 +44,7 @@ const T: Record<string, Record<string, string>> = {
     errText: "A temporary problem occurred. Reload the page to try again.", reload: "Reload", rights: "All rights reserved", follow: "Follow",
   },
   nl: {
+    wFront: "Home", wHome: "Overzicht", wAgenda: "Agenda", wMessages: "Berichten", wClients: "Klanten", wOffers: "Aanbod", wSite: "Mijn site", wSettings: "Instellingen", wPages: "Pagina's", wStyle: "Stijl", wBack: "Mijn ruimte", wVisitor: "Bekijken als bezoeker", wSeen: "Gezien door", wV: "Bezoeker", wC: "Klant", wAdd: "Toevoegen", wChange: "Andere pagina", wPage: "Pagina", wThis: "Deze pagina", wMyPages: "Mijn pagina's", wOrder: "Volgorde, namen en menu", wNoAdd: "Deze pagina vult zichzelf: niets toe te voegen.", wTap: "Tik op wat u wilt wijzigen", dHome: "De eerste pagina die men ziet", dCat: "Toont uw aanbod van « {x} »", dAgenda: "Toont uw data, men kan reserveren", dBook: "Hier maakt men een afspraak", dBlog: "Toont uw artikels", dContact: "Uw gegevens en het formulier", dReviews: "Toont de reviews van uw klanten", dGift: "Hier koopt men een cadeaubon", dShop: "Toont uw producten", dFree: "Vrije pagina: u zet erop wat u wilt", dLink: "Link naar een andere site", dAbout: "Stelt u voor", dOther: "Een pagina van uw site", dOffers: "Toont uw aanbod", wProfile: "Mijn account", wProfileHint: "Naam, foto, e-mail, wachtwoord", wLang: "Taal", wOut: "Afmelden", wHidden: "niet in het menu",
     signout: "Afmelden",
     more: "Meer", menu: "Menu", account: "Mijn account", signin: "Inloggen", admin: "Beheer", manage: "Beheer", settings: "Instellingen van de site",
     footerEdit: "Voettekst", footerLayout: "Schikking", fl_columns: "In kolommen", fl_centered: "Gecentreerd", fl_minimal: "Minimaal", footerItems: "Elementen (in volgorde)", footerLegal: "De wettelijke vermeldingen en « Cookies beheren » blijven altijd onderaan: verplicht.", fe_brand: "Logo en slogan", fe_contact: "Contactgegevens en uren", fe_social: "Sociale netwerken", fe_links: "Links van de site", fe_newsletter: "Inschrijving nieuwsbrief", fe_note: "Korte vermelding",
@@ -216,7 +219,11 @@ function Header({
   logo,
   logoCompact,
   offset = 0,
+  framed = false,
+  workspace = false,
 }: {
+  /** The site shown inside the manager's space: the bars are part of the page, without the manager's buttons. */ framed?: boolean;
+  /** The manager has their own space: no management menu among the visitors' buttons. */ workspace?: boolean;
   nav: NavItem[];
   primary?: NavItem;
   maxInBar: number;
@@ -273,7 +280,7 @@ function Header({
   return (
     <>
       {/* Computers: logo, navigation and actions float on the same line, same height, same style. */}
-      <header className={cn("fixed inset-x-0 z-40 hidden px-4 transition-colors md:block", look === "floating" ? "top-4" : "top-0 py-2", bar)} style={below ? { transform: `translateY(${below}px)` } : undefined}>
+      <header className={cn("hidden px-4 transition-colors md:block", framed ? "relative z-30 py-3" : "fixed inset-x-0 z-40", !framed && (look === "floating" ? "top-4" : "top-0 py-2"), bar)} style={below ? { transform: `translateY(${below}px)` } : undefined}>
         <div ref={row} className="mx-auto flex max-w-7xl items-center justify-between gap-3 2xl:max-w-[94rem]">
           <div className={cn(pill, "flex shrink-0 items-center pl-1.5 pr-4")}>
             <Logo showName custom={logo} />
@@ -295,8 +302,8 @@ function Header({
           <div className="flex shrink-0 items-center gap-2">
             <div className={cn(pill, "flex items-center gap-1 px-1.5")}>
               <LanguageSwitcher />
-              {supabase && user && <NotificationBell supabase={supabase} />}
-              <AdminMenu adminLinks={adminLinks} />
+              {!framed && supabase && user && <NotificationBell supabase={supabase} />}
+              {!workspace && <AdminMenu adminLinks={adminLinks} />}
               <AccountButton accountPath={accountPath} signInPath={signInPath} />
             </div>
             {primary && (
@@ -308,14 +315,14 @@ function Header({
         </div>
       </header>
       {/* Phones: one compact floating bar (logo, language, account, menu). */}
-      <header className="fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+0.5rem)] z-40 md:hidden" style={below ? { transform: `translateY(${below}px)` } : undefined}>
+      <header className={cn("md:hidden", framed ? "relative z-30 mx-3 py-2" : "fixed inset-x-3 top-[calc(var(--safe-top,env(safe-area-inset-top))+0.5rem)] z-40")} style={below ? { transform: `translateY(${below}px)` } : undefined}>
         <div className={cn(pill, "flex items-center justify-between gap-1 pl-1.5 pr-1.5")}>
           <div className="min-w-0 flex-1">
             <Logo showName custom={logoCompact ?? logo} />
           </div>
           <LanguageSwitcher />
-          {supabase && user && <NotificationBell supabase={supabase} />}
-          <AdminMenu adminLinks={adminLinks} />
+          {!framed && supabase && user && <NotificationBell supabase={supabase} />}
+          {!workspace && <AdminMenu adminLinks={adminLinks} />}
           <AccountButton accountPath={accountPath} signInPath={signInPath} />
           <button type="button" className={ICON_BTN} aria-label={tr("menu")} onClick={() => setMenu(true)}>
             <Menu />
@@ -746,7 +753,7 @@ function SitePageView({ page }: { page: SitePage }) {
  * « Pages et menu » (edit mode, or a click on the menu): every page in the menu's order, renamed, hidden or moved;
  * outside links; the main button; new pages from ready-made models (recommended for the site's style).
  */
-function SitePanel({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: NavItem[] }) {
+function SitePanel({ open, onClose, nav, only }: { open: boolean; onClose: () => void; nav: NavItem[]; /** Only the menu, or only the new page. */ only?: "menu" | "new" }) {
   const tr = useT();
   const { save, get, supabase } = useContent();
   const navigate = useNavigate();
@@ -822,8 +829,10 @@ function SitePanel({ open, onClose, nav }: { open: boolean; onClose: () => void;
   const chosen = models.find((m) => m.id === d.model);
   const sorted = [...models].sort((a, b) => Number(b.reco) - Number(a.reco));
   return (
-    <Sheet open={open} onClose={onClose} title={tr("pagesMenu")} wide>
+    <Sheet open={open} onClose={onClose} title={only === "new" ? tr("newPage") : only === "menu" ? tr("wOrder") : tr("pagesMenu")} wide>
       <div className="space-y-6 pb-2">
+        {only !== "new" && (
+        <>
         <section className="space-y-2">
           <p className="text-sm font-semibold">{tr("menuTitle")}</p>
           <p className="text-xs opacity-70">{tr("menuHint")}</p>
@@ -843,7 +852,7 @@ function SitePanel({ open, onClose, nav }: { open: boolean; onClose: () => void;
                   <button type="button" className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium dark:border-white/15" onClick={() => { onClose(); navigate(n.to); }}>{tr("pOpen")}</button>
                   {page && <button type="button" className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium dark:border-white/15" onClick={() => setEditing(editing === n.to ? null : n.to)}>{tr("pDesc")}</button>}
                   {link && <button type="button" className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium dark:border-white/15" onClick={() => setEditing(editing === n.to ? null : n.to)}>{tr("pLink")}</button>}
-                  {/^\/prestations\/[^/]+$/.test(n.to) && <button type="button" className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium dark:border-white/15" onClick={() => { onClose(); navigate("/admin?s=offers"); }}>{tr("pCat")}</button>}
+                  {/^\/prestations\/[^/]+$/.test(n.to) && <button type="button" className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium dark:border-white/15" onClick={() => { onClose(); navigate(manager.path ? manager.path + "?p=offers" : "/admin?s=offers"); }}>{tr("pCat")}</button>}
                   {page && (
                     <button type="button" className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium dark:border-white/15 text-red-600" onClick={async () => {
                       if (!window.confirm(tr("pageDelAsk").replace("{x}", page.title))) return;
@@ -887,6 +896,9 @@ function SitePanel({ open, onClose, nav }: { open: boolean; onClose: () => void;
           <button type="button" className="rounded-xl border px-4 py-2 text-sm" onClick={onClose}>{tr("cancel")}</button>
           <button type="button" className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white" onClick={() => void saveMenu()}>{tr("save")}</button>
         </div>
+        </>
+        )}
+        {only !== "menu" && (
         <section className="space-y-3 rounded-2xl border-2 border-dashed border-[var(--brand)]/40 p-3">
           <p className="text-sm font-semibold">{tr("newPage")}</p>
           <input className={f} placeholder={tr("pageTitle")} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value, slug: d.slug && d.slug !== slugify(d.title) ? d.slug : slugify(e.target.value) })} />
@@ -925,6 +937,7 @@ function SitePanel({ open, onClose, nav }: { open: boolean; onClose: () => void;
           {err && <p className="text-sm text-red-600">{err}</p>}
           <button type="button" disabled={busy} className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void create()}>{tr("createPage")}</button>
         </section>
+        )}
       </div>
     </Sheet>
   );
@@ -954,6 +967,244 @@ function NotFoundView() {
       <p className="text-neutral-600 dark:text-neutral-400">{tr("notFoundText")}</p>
       <ButtonLink to="/">{tr("home")}</ButtonLink>
     </Container>
+  );
+}
+
+// ------------------------------------------------------------------ the manager's space
+
+/**
+ * places: the buttons of the manager's menu that make sense for this app (3 to 5, in this order).
+ * siteTabs: the other tabs of « Mon site » next to « Pages » (the same ids as in <Workspace>).
+ */
+export type WorkspaceConfig = { path?: string; places: Exclude<WorkspacePlace, "home" | "settings">[]; siteTabs?: { id: string; label: string }[] };
+const PLACE_LABEL = { home: "wHome", agenda: "wAgenda", messages: "wMessages", clients: "wClients", offers: "wOffers", site: "wSite", settings: "wSettings" } as const;
+const PLACE_ICON: Record<WorkspacePlace, ReactNode> = {
+  home: <path d="M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10" />,
+  agenda: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
+  messages: <path d="M3 6h18v13H3zM3 7l9 7 9-7" />,
+  clients: <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 20c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.200M18.5 14.5c2 .8 3.5 2.6 3.5 5.5" />,
+  offers: <path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01" />,
+  site: <path d="M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01" />,
+  settings: <path d="M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0" />,
+};
+const PlaceIcon = ({ id }: { id: WorkspacePlace }) => (
+  <svg viewBox="0 0 24 24" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PLACE_ICON[id]}</svg>
+);
+const SITE_AT = "usin:site-at";
+const remember = (k: string, v: string | null) => {
+  try {
+    if (v === null) sessionStorage.removeItem(k);
+    else sessionStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
+};
+const recall = (k: string) => {
+  try {
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+
+/** The manager's menu: a column on a computer; on a phone the dashboard and the settings on top, five buttons at the bottom. */
+function ManagerMenu({ config, current, onSite, onVisitor }: { config: WorkspaceConfig; current: WorkspacePlace; onSite: () => void; onVisitor: () => void }) {
+  const tr = useT();
+  const { supabase, text } = useContent();
+  const path = config.path ?? "/gestion";
+  const navigate = useNavigate();
+  const waiting: Partial<Record<WorkspacePlace, number>> = { messages: useMailUnread() + useSiteUnread(), clients: useOrdersToPrepare(), agenda: useBadge("agenda") };
+  const go = async (id: WorkspacePlace) => {
+    if (!(await canLeave())) return;
+    if (id === "site") return onSite();
+    navigate(id === "home" ? path : path + "?p=" + id);
+    window.scrollTo(0, 0);
+  };
+  const visitor = async () => {
+    if (await canLeave()) onVisitor();
+  };
+  const n = (id: WorkspacePlace) => (waiting[id] ? <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs font-semibold leading-5 text-white">{waiting[id]! > 99 ? "99+" : waiting[id]}</span> : null);
+  const side = (id: WorkspacePlace) => (
+    <button key={id} type="button" aria-current={current === id ? "page" : undefined} onClick={() => void go(id)} className={cn("flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-medium transition", current === id ? "bg-[var(--brand)]/12 text-[var(--brand)] dark:bg-white/10 dark:text-white" : "text-neutral-700 hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/5")}>
+      <PlaceIcon id={id} />
+      <span className="min-w-0 flex-1 truncate">{tr(PLACE_LABEL[id])}</span>
+      {n(id)}
+    </button>
+  );
+  const top = (id: WorkspacePlace) => (
+    <button type="button" aria-current={current === id ? "page" : undefined} onClick={() => void go(id)} className={cn("flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium transition active:scale-95 [&_svg]:size-5", current === id ? "bg-[var(--brand)]/12 text-[var(--brand)] dark:bg-white/15 dark:text-white" : "text-neutral-700 dark:text-neutral-200")}>
+      <PlaceIcon id={id} />
+      {tr(PLACE_LABEL[id])}
+    </button>
+  );
+  return (
+    <>
+      <aside aria-label={tr("wHome")} className="fixed inset-y-0 left-0 z-50 hidden w-[var(--usin-aside)] flex-col gap-1 overflow-y-auto border-r border-black/10 bg-[var(--brand-bg,#fff)] p-3 md:flex dark:border-white/10 dark:bg-neutral-950">
+        <div className="mb-3 flex items-center gap-2 px-2 pt-2">
+          <img src={brand.logo} alt="" className="size-9 shrink-0" style={{ borderRadius: logoCorner() }} />
+          <span translate="no" className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">{text("biz.name") || brand.name}</span>
+          {supabase && <NotificationBell supabase={supabase} className="!size-10" />}
+        </div>
+        {side("home")}
+        {config.places.map(side)}
+        <div className="mt-auto space-y-1 pt-4">
+          {side("settings")}
+          <button type="button" onClick={() => void visitor()} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-medium text-neutral-700 transition hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/5">
+            <svg viewBox="0 0 24 24" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /></svg>
+            <span className="min-w-0 flex-1">{tr("wVisitor")}</span>
+          </button>
+        </div>
+      </aside>
+      <header className="sticky top-0 z-50 flex items-center justify-between gap-1 border-b border-black/10 bg-[var(--brand-bg,#fff)]/95 px-2 pb-1 pt-[calc(var(--safe-top,env(safe-area-inset-top))+0.25rem)] backdrop-blur md:hidden dark:border-white/10 dark:bg-neutral-950/95">
+        {top("home")}
+        <span className="flex items-center">
+          {supabase && <NotificationBell supabase={supabase} />}
+          {top("settings")}
+        </span>
+      </header>
+      <nav aria-label={tr("menu")} className="fixed inset-x-0 bottom-0 z-50 grid border-t border-black/10 bg-[var(--brand-bg,#fff)]/95 px-1 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur md:hidden dark:border-white/10 dark:bg-neutral-950/95" style={{ gridTemplateColumns: `repeat(${config.places.length}, minmax(0, 1fr))` }}>
+        {config.places.map((id) => (
+          <button key={id} type="button" aria-current={current === id ? "page" : undefined} onClick={() => void go(id)} className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium transition active:scale-95", current === id ? "text-[var(--brand)] dark:text-white" : "text-neutral-600 dark:text-neutral-400")}>
+            <span className={cn("grid h-8 w-14 place-items-center rounded-full", current === id && "bg-[var(--brand)]/12 dark:bg-white/15")}><PlaceIcon id={id} /></span>
+            <span className="max-w-full truncate">{tr(PLACE_LABEL[id])}</span>
+            {waiting[id] ? <span className="absolute left-1/2 top-0 ml-2">{n(id)}</span> : null}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+/** What a page is for, in a few words (list of the pages). */
+function usePurpose() {
+  const tr = useT();
+  const { supabase } = useContent();
+  const pages = useSitePages();
+  const [cats, setCats] = useState<{ key: string; label: string; path: string | null; slug: string }[]>([]);
+  useEffect(() => {
+    if (supabase) void supabase.from("usin_service_categories").select("key,label,path,slug").then(({ data }) => setCats((data ?? []) as typeof cats));
+  }, [supabase]);
+  return (n: NavItem) => {
+    const to = n.to;
+    if (/^https?:/.test(to)) return tr("dLink");
+    if (to === "/") return tr("dHome");
+    const page = pages.find((p) => "/" + p.slug === to);
+    const cat = cats.find((c) => c.path === to || "/prestations/" + c.slug === to || (page?.category && (c.key === page.category || c.slug === page.category)));
+    if (cat) return tr("dCat").replace("{x}", cat.label);
+    if (page) return tr("dFree");
+    const is = (r: RegExp) => r.test(to);
+    return tr(is(/agenda|dates|calendrier/) ? "dAgenda" : is(/rendez-vous|reserver|reservation|booking/) ? "dBook" : is(/blog|actualites|articles/) ? "dBlog" : is(/contact/) ? "dContact" : is(/avis|temoignages|reviews/) ? "dReviews" : is(/offrir|cadeau|gift/) ? "dGift" : is(/boutique|shop|produits|e-?books/) ? "dShop" : is(/qui-suis-je|a-propos|about|equipe/) ? "dAbout" : is(/ateliers?$|formations?$|soins?$|prestations|services/) ? "dOffers" : "dOther");
+  };
+}
+
+/** « Mon site » : the page being changed, « + Ajouter », style, back and forward; the other tabs of the place. */
+function SiteBar({ config, nav, primary }: { config: WorkspaceConfig; nav: NavItem[]; primary?: NavItem }) {
+  const tr = useT();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { get, undo, redo, canUndo, canRedo, setEditMode } = useContent();
+  const plan = get("nav.menu") as MenuPlan | undefined;
+  const list = [{ to: "/", label: tr("wFront") }, ...applyMenu(nav, plan, true), ...(primary && primary.to.startsWith("/") && !nav.some((n) => n.to === primary.to) ? [primary] : [])].filter((n, i, all) => all.findIndex((x) => x.to === n.to) === i);
+  const purpose = usePurpose();
+  const [open, setOpen] = useState<"pages" | "menu" | "new" | "style" | null>(null);
+  const here = list.find((n) => n.to === pathname)?.label;
+  const other = async (id: string) => {
+    if (!(await canLeave())) return;
+    setEditMode(false);
+    navigate((config.path ?? "/gestion") + "?p=site&s=" + id);
+  };
+  useEffect(() => {
+    const pages = () => setOpen("menu");
+    window.addEventListener("usin:pages", pages);
+    return () => window.removeEventListener("usin:pages", pages);
+  }, []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || (e.target as HTMLElement)?.closest("input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      void (e.shiftKey ? redo() : undo());
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [undo, redo]);
+  const arrow = "grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10";
+  return (
+    <>
+      <div role="tablist" aria-label={tr("wSite")} className="flex gap-1 overflow-x-auto border-b border-black/10 px-3 [scrollbar-width:none] md:px-5 md:pt-2 dark:border-white/10">
+        <WorkspaceTab label={tr("wPages")} on onClick={() => setOpen("pages")} />
+        <WorkspaceTab label={tr("wStyle")} on={false} onClick={() => setOpen("style")} />
+        {(config.siteTabs ?? []).map((x) => <WorkspaceTab key={x.id} label={x.label} on={false} onClick={() => void other(x.id)} />)}
+      </div>
+      <div className="sticky top-[calc(var(--safe-top,env(safe-area-inset-top))+3.25rem)] z-40 flex items-center gap-1.5 bg-[var(--brand-bg,#fff)]/95 px-3 py-2 backdrop-blur md:top-0 md:px-5 dark:bg-neutral-950/95">
+        <button type="button" onClick={() => setOpen("pages")} aria-label={tr("wChange")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-[var(--brand)]/40 px-4 text-left text-[15px] text-neutral-900 transition hover:bg-black/5 md:max-w-sm dark:text-neutral-100 dark:hover:bg-white/5">
+          <span className="min-w-0 flex-1 truncate">{here ? <><span className="opacity-60">{tr("wPage")} : </span><b className="font-semibold">{here}</b></> : <b className="font-semibold">{tr("wThis")}</b>}</span>
+          <ChevronDown className="size-4 shrink-0 opacity-60" />
+        </button>
+        <button type="button" onClick={() => { if (window.dispatchEvent(new Event("usin:add-section", { cancelable: true }))) toast(tr("wNoAdd")); }} className="min-h-11 shrink-0 rounded-full bg-[var(--brand)] px-4 text-[15px] font-semibold text-white transition active:scale-95">+ {tr("wAdd")}</button>
+        <span className="hidden min-w-0 flex-1 truncate px-3 text-sm text-neutral-500 lg:block">{tr("wTap")}</span>
+        <span className="flex shrink-0 md:ml-auto">
+          <button type="button" className={arrow} disabled={!canUndo} title={tr("undo")} aria-label={tr("undo")} onClick={() => void undo()}><svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>
+          <button type="button" className={arrow + " max-sm:hidden"} disabled={!canRedo} title={tr("redo")} aria-label={tr("redo")} onClick={() => void redo()}><svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg></button>
+        </span>
+      </div>
+      <Sheet open={open === "pages"} onClose={() => setOpen(null)} title={tr("wMyPages")}>
+        <div className="space-y-2 pb-2">
+          {list.map((n) => {
+            const out = /^https?:/.test(n.to);
+            const row = <><span className="block text-base font-semibold">{n.label}{(plan?.hidden ?? []).includes(n.to) && <span className="ml-2 text-xs font-normal opacity-60">({tr("wHidden")})</span>}</span><span className="block text-sm opacity-70">{purpose(n)}</span></>;
+            return (
+              <button key={n.to} type="button" disabled={out} aria-current={n.to === pathname ? "page" : undefined} onClick={async () => { if (!(await canLeave())) return; setOpen(null); navigate(n.to); }} className={cn("block w-full rounded-2xl border p-3.5 text-left transition", n.to === pathname ? "border-[var(--brand)] bg-[var(--brand)]/5" : "border-black/10 enabled:hover:border-[var(--brand)] dark:border-white/15")}>{row}</button>
+            );
+          })}
+          <div className="sticky bottom-0 grid gap-2 bg-[var(--brand-bg,#fff)] py-3 dark:bg-neutral-900">
+            <Button onClick={() => setOpen("new")}>+ {tr("newPage")}</Button>
+            <Button variant="outline" onClick={() => setOpen("menu")}>{tr("wOrder")}</Button>
+          </div>
+        </div>
+      </Sheet>
+      <StylePanel open={open === "style"} onClose={() => setOpen(null)} />
+      <SitePanel open={open === "menu" || open === "new"} onClose={() => setOpen(null)} nav={nav} only={open === "new" ? "new" : "menu"} />
+    </>
+  );
+}
+
+/** « Mon compte » in the settings of the manager's space: profile, language, sign out, see as a visitor. */
+export function ManagerAccount() {
+  const tr = useT();
+  const { supabase, user, setEditMode, setViewAs } = useContent();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="max-w-xl space-y-3">
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-4 rounded-3xl border border-black/10 p-4 text-left transition hover:border-[var(--brand)] dark:border-white/15">
+        <Avatar size={52} />
+        <span className="min-w-0 flex-1"><span translate="no" className="block truncate font-semibold text-neutral-900 dark:text-neutral-100">{user?.email}</span><span className="block text-sm text-neutral-600 dark:text-neutral-400">{tr("wProfileHint")}</span></span>
+      </button>
+      {languages.length > 1 && <div className="flex min-h-14 items-center justify-between rounded-3xl border border-black/10 px-4 dark:border-white/15"><span className="font-medium text-neutral-900 dark:text-neutral-100">{tr("wLang")}</span><LanguageSwitcher /></div>}
+      <div className="flex flex-wrap gap-2 pt-2">
+        <Button variant="secondary" onClick={() => { setEditMode(false); setViewAs("visitor"); navigate("/"); }}>{tr("wVisitor")}</Button>
+        <Button variant="ghost" onClick={async () => { setEditMode(false); await supabase?.auth.signOut(); navigate("/"); }}><LogOut className="size-4" />{tr("wOut")}</Button>
+      </div>
+      <ProfileSheet open={open} onClose={() => setOpen(false)} />
+    </div>
+  );
+}
+
+/** On the site as visitors see it: the way back to the manager's space, and who to look as. */
+function BackToSpace({ onBack }: { onBack: () => void }) {
+  const tr = useT();
+  const { viewAs, setViewAs } = useContent();
+  return (
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] left-3 z-40 flex items-center gap-1 rounded-full bg-neutral-900 p-1 text-sm text-white shadow-xl md:bottom-5 md:left-5">
+      <button type="button" onClick={onBack} className="flex min-h-10 items-center gap-2 rounded-full bg-white px-4 font-semibold text-neutral-900 transition active:scale-95">
+        <PlaceIcon id="home" /> {tr("wBack")}
+      </button>
+      <span className="sr-only">{tr("wSeen")}</span>
+      {(["visitor", "client"] as const).map((v) => {
+        const on = viewAs === v || (v === "client" && viewAs === "admin");
+        return <button key={v} type="button" aria-pressed={on} onClick={() => setViewAs(v)} className={cn("min-h-10 rounded-full px-3 transition", on ? "bg-white/20 font-medium" : "opacity-70 hover:opacity-100")}>{tr(v === "visitor" ? "wV" : "wC")}</button>;
+      })}
+    </div>
   );
 }
 
@@ -989,8 +1240,10 @@ export function SiteShell({
   footer,
   banner,
   announceLink,
+  workspace,
   children,
 }: {
+  /** The manager's own space (menu with five buttons, site changed in a frame): with <Workspace> on its page. */ workspace?: WorkspaceConfig;
   nav: NavItem[];
   primary?: NavItem;
   tabs?: TabItem[];
@@ -1019,7 +1272,14 @@ export function SiteShell({
 }) {
   const tr = useT();
   const { pathname } = useLocation();
-  const { supabase, get, editMode } = useContent();
+  const { supabase, get, editMode, setEditMode, realAdmin, viewAs, setViewAs } = useContent();
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  const space = workspace?.path ?? "/gestion";
+  manager.path = workspace ? space : "";
+  const inSpace = Boolean(workspace) && (pathname === space || pathname === "/admin");
+  const onSite = Boolean(workspace) && realAdmin && editMode && !inSpace;
+  const managing = realAdmin && (inSpace || onSite);
   // Pages created from the site go into the menu when asked (then ordered like the others).
   const sitePages = useSitePages();
   const allNav = [...nav, ...sitePages.filter((p) => p.menu && !nav.some((n) => n.to === "/" + p.slug)).map((p) => ({ to: "/" + p.slug, label: p.title }))];
@@ -1041,6 +1301,53 @@ export function SiteShell({
     { to: "/gestion", label: tr("manage"), icon: <LayoutGrid /> },
     { to: "/admin", label: tr("settings"), icon: <Settings /> },
   ];
+  // The windows of the manager's space open on the side (computers).
+  useEffect(() => {
+    if (!managing) return;
+    document.documentElement.dataset.usinManage = "";
+    return () => {
+      delete document.documentElement.dataset.usinManage;
+    };
+  }, [managing]);
+  // « Mon site » is found again after a reload, on the same page.
+  useEffect(() => {
+    if (onSite) remember(SITE_AT, pathname);
+  }, [onSite, pathname]);
+  useEffect(() => {
+    if (!workspace || !realAdmin) return;
+    if (recall("usin:on-site") && !inSpace && viewAs === "admin") setEditMode(true);
+    // The app installed on a phone opens on the manager's own space.
+    else if (pathname === "/" && !recall("usin:opened") && window.matchMedia("(display-mode: standalone)").matches) navigate(space, { replace: true });
+    remember("usin:opened", "1");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realAdmin]);
+  const wasOnSite = useRef(false);
+  useEffect(() => {
+    if (onSite) remember("usin:on-site", "1");
+    else if (wasOnSite.current) remember("usin:on-site", null);
+    wasOnSite.current = onSite;
+  }, [onSite]);
+  // Back in the manager's space: seen as the manager again, and the site no longer in edit mode.
+  useEffect(() => {
+    if (!inSpace || !realAdmin) return;
+    if (viewAs !== "admin") setViewAs("admin");
+    if (editMode) setEditMode(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inSpace, realAdmin, viewAs, editMode]);
+  const openSite = () => {
+    if (viewAs !== "admin") setViewAs("admin");
+    if (onSite) return window.scrollTo({ top: 0, behavior: "smooth" });
+    navigate(recall(SITE_AT) || "/");
+    // After the navigation: the space itself switches the edit mode off.
+    setTimeout(() => setEditMode(true), 0);
+  };
+  const openSiteRef = useRef(openSite);
+  openSiteRef.current = openSite;
+  useEffect(() => {
+    const on = () => openSiteRef.current();
+    window.addEventListener("usin:site", on);
+    return () => window.removeEventListener("usin:site", on);
+  }, []);
   const underHeader = overlayHero && pathname === "/";
   // The banner (announcement, demo notice) opens the page above the floating bars, never hidden under them.
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -1055,6 +1362,53 @@ export function SiteShell({
     measure();
     return () => ro.disconnect();
   }, [banner, strip]);
+  if (workspace && managing) {
+    const p = new URLSearchParams(search).get("p") as WorkspacePlace | null;
+    const seeAsVisitor = () => {
+      setEditMode(false);
+      setViewAs("visitor");
+      navigate(onSite ? pathname : recall(SITE_AT) || "/");
+    };
+    return (
+      <div data-usin-places={workspace.places.join(",")} className="min-h-[100dvh] bg-[var(--brand-bg,#fff)] md:pl-[var(--usin-aside)] dark:bg-neutral-950" style={{ "--usin-aside": "15rem" } as CSSProperties}>
+        <ManagerMenu config={workspace} current={onSite ? "site" : p ?? "home"} onSite={openSite} onVisitor={seeAsVisitor} />
+        {onSite ? (
+          <>
+            <SiteBar config={workspace} nav={allNav} primary={primary} />
+            <div className="px-2 pb-28 pt-1 md:px-5 md:pb-10">
+              <div className="relative flex flex-col overflow-clip rounded-3xl border-2 border-dashed border-[var(--brand)]/60 bg-[var(--brand-bg,#fff)] dark:bg-neutral-950">
+                <AnnounceBar a={ann} onEdit={() => setAnnEdit(true)} />
+                <AnnounceEditor open={annEdit} onClose={() => setAnnEdit(false)} a={ann} />
+                {banner}
+                <Header framed workspace nav={nav} primary={primary} maxInBar={maxInBar} adminLinks={admin} accountPath={accountPath} signInPath={signInPath} logo={logo} logoCompact={logoCompact} />
+                <main className="flex-1 pb-6">
+                  <Boundary key={pathname}>
+                    <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+                  </Boundary>
+                </main>
+                {footer ?? <Footer columns={footerColumns} social={social} legalPages={legalPages} newsletter={newsletter} credit={credit} extra={footerExtra} />}
+              </div>
+            </div>
+          </>
+        ) : (
+          <main className="pb-28 md:pb-10">
+            <Boundary key={pathname + (p ?? "")}>
+              <Suspense fallback={<PageSkeleton />}>{viewAs === "admin" ? children : <PageSkeleton />}</Suspense>
+            </Boundary>
+          </main>
+        )}
+        <UiRoot />
+      </div>
+    );
+  }
+  // The manager's space while it is checked who is there: never the visitors' menu for an instant.
+  if (inSpace)
+    return (
+      <div className="min-h-[100dvh]">
+        <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+        <UiRoot />
+      </div>
+    );
   return (
     <div className="flex min-h-[100dvh] flex-col">
       {strip && (
@@ -1064,7 +1418,7 @@ export function SiteShell({
         </div>
       )}
       {editMode && <AnnounceEditor open={annEdit} onClose={() => setAnnEdit(false)} a={ann} />}
-      <Header offset={bannerH} nav={nav} primary={primary} maxInBar={maxInBar} adminLinks={admin} accountPath={accountPath} signInPath={signInPath} logo={logo} logoCompact={logoCompact} />
+      <Header offset={bannerH} workspace={Boolean(workspace)} nav={nav} primary={primary} maxInBar={maxInBar} adminLinks={admin} accountPath={accountPath} signInPath={signInPath} logo={logo} logoCompact={logoCompact} />
       <EditBar nav={allNav} offset={bannerH} />
       <main
         className={cn(
@@ -1073,6 +1427,8 @@ export function SiteShell({
             ? // The first section keeps its background under the bars, its content always starts below them.
               "[&>:first-child]:pt-[calc(var(--safe-top,env(safe-area-inset-top))+4.5rem)] md:[&>:first-child]:pt-24"
             : "pt-[calc(var(--safe-top,env(safe-area-inset-top))+4.5rem)] md:pt-24",
+          // Room for the edit bar, which never covers the name of the first section.
+          editMode && "mt-12",
         )}
       >
         <Boundary key={pathname}>
@@ -1082,6 +1438,7 @@ export function SiteShell({
       {footer ?? <Footer columns={footerColumns} social={social} legalPages={legalPages} newsletter={newsletter} credit={credit} extra={footerExtra} />}
       <CookieBanner privacyPath={LEGAL_PAGES.confidentialite.path} />
       {tabs.length >= 3 && <TabBar items={tabs.slice(0, 5)} />}
+      {workspace && realAdmin && !editMode && <BackToSpace onBack={() => { setViewAs("admin"); navigate(space); }} />}
       <UiRoot />
     </div>
   );

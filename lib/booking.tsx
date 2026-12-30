@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, FolderTree, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
-import { useContent, useData, invalidate, useContact, Sections } from "./content";
+import { useContent, useData, invalidate, useContact, Sections, manager } from "./content";
 import { AgendaCalendar, CrudTable, WeeklyPlanner, SectionTitle, type AdminSection, type CalendarEvent } from "./admin";
-import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
+import { AddressInput, Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
 import { notify, scheduleReminder } from "./notify";
 import { AddToCalendar, scheduleReviewRequest, WaitlistButton, releaseWaitlist } from "./engage";
 import { Navigate, useParams } from "react-router-dom";
@@ -817,7 +817,7 @@ function CategorySections({ c, base }: { c: BookingCategory; base: string }) {
               <div className="space-y-3">
                 <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{c.label}</h1>
                 {c.intro && <p className="whitespace-pre-line text-lg text-neutral-700 dark:text-neutral-300">{c.intro}</p>}
-                {editMode && <ButtonLink to="/admin?s=offers" size="sm" variant="secondary" className="mb-4">Modifier le nom, l'introduction et la photo (Catalogue)</ButtonLink>}
+                {editMode && <ButtonLink to={manager.path ? manager.path + "?p=offers" : "/admin?s=offers"} size="sm" variant="secondary" className="mb-4">Modifier le nom, l'introduction et la photo (Catalogue)</ButtonLink>}
               </div>
               {c.image_url && <img src={c.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
             </div>
@@ -1150,9 +1150,10 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
           <Field label="Places" hint="1 = rendez-vous individuel">
             <Input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Math.max(1, Number(e.target.value) || 1))} />
           </Field>
-          <Field label="Lieu">
+          <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">Lieu</span>
             <PlacePicker value={location} onChange={setLocation} home={contact.address || undefined} />
-          </Field>
+          </div>
           <div className="flex items-end pb-2">
             <Switch checked={online} onChange={setOnline} label="En ligne (visio)" />
           </div>
@@ -1356,14 +1357,15 @@ export function BookingAgenda() {
                 ))}
               </Select>
             </Field>
-            <Field label="Lieu">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">Lieu</span>
               <PlacePicker value={plannerPlace} onChange={setPlannerPlace} home={homeAddress || undefined} />
               <datalist id="usin-bk-places2">
                 {[...new Set(list.flatMap((s) => s.places))].map((p) => (
                   <option key={p} value={p} />
                 ))}
               </datalist>
-            </Field>
+            </div>
           </FormGrid>
         }
       />
@@ -1391,24 +1393,107 @@ function usePlaceOptions(services: { places?: string[] | null }[] | undefined) {
   const used = (services ?? []).flatMap((x) => x.places ?? []);
   return [...new Set([...lines, ...used])].filter(Boolean).map((v) => ({ value: v, label: v }));
 }
-/** One place for a date: picked in the list (or the business address), or « Autre lieu… » typed once. */
-function PlacePicker({ value, onChange, home }: { value: string; onChange: (v: string) => void; home?: string }) {
+/** « + Nouveau lieu » (kept for next time) and « Modifier mes lieux », under any choice of a place. */
+function PlaceTools({ onAdd, onRename }: { onAdd: (line: string) => void; /** A place corrected in « Mes lieux » while this form is open. */ onRename: (was: string, now: string) => void }) {
+  const { supabase } = useContent();
   const lines = usePlaceLines();
-  const [other, setOther] = useState(false);
-  const isOther = other || (!!value && !lines.includes(value) && value !== home);
+  const [adding, setAdding] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    const p = { name: name.trim(), address: address.trim() };
+    if (!p.name) return toast("Donnez un nom à ce lieu.", "error");
+    const line = placeLine(p);
+    if (!lines.includes(line)) {
+      setBusy(true);
+      const { error } = await supabase!.from("usin_places").insert({ ...p, is_active: true, sort_order: lines.length });
+      setBusy(false);
+      if (error) return toast(error.message, "error");
+      invalidate("booking:places");
+      invalidate("admin:usin_places");
+      toast("Lieu retenu pour la prochaine fois");
+    }
+    onAdd(line);
+    setAdding(false);
+    setName("");
+    setAddress("");
+  };
   return (
     <div className="space-y-2">
-      <Select value={isOther ? "__other" : value === home ? "" : value} onChange={(e) => { const v = e.target.value; if (v === "__other") { setOther(true); onChange(""); } else { setOther(false); onChange(v); } }}>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {!adding && <button type="button" className="min-h-9 text-sm font-medium text-[var(--brand)]" onClick={() => setAdding(true)}>+ Nouveau lieu</button>}
+        {lines.length > 0 && <button type="button" className="min-h-9 text-sm font-medium text-neutral-600 underline underline-offset-4 dark:text-neutral-400" onClick={() => setManaging(true)}>Modifier mes lieux</button>}
+      </div>
+      {adding && (
+        <div className="space-y-3 rounded-2xl border border-black/10 p-3 dark:border-white/10">
+          <Field label="Nom du lieu"><Input value={name} placeholder="Cabinet, Salle Zen, En plein air…" maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Adresse (facultatif)"><AddressInput value={address} onChange={setAddress} /></Field>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>Annuler</Button>
+            <Button size="sm" loading={busy} onClick={() => void add()}>Ajouter ce lieu</Button>
+          </div>
+        </div>
+      )}
+      <Dialog open={managing} onClose={() => setManaging(false)} title="Mes lieux" wide><PlacesAdmin onRename={onRename} /></Dialog>
+    </div>
+  );
+}
+/** One place for a date: picked in the list (or the business address), or a new one, kept for next time. */
+function PlacePicker({ value, onChange, home }: { value: string; onChange: (v: string) => void; home?: string }) {
+  const lines = usePlaceLines();
+  // A place written before on this date and no longer in the list stays shown and kept.
+  const all = value && value !== home && !lines.includes(value) ? [value, ...lines] : lines;
+  return (
+    <div className="space-y-2">
+      <Select aria-label="Lieu" value={value === home ? "" : value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{home ? `Adresse de l'entreprise (${home})` : "Adresse de l'entreprise"}</option>
-        {lines.map((l) => <option key={l} value={l}>{l}</option>)}
-        <option value="__other">Autre lieu…</option>
+        {all.map((l) => <option key={l} value={l}>{l}</option>)}
       </Select>
-      {isOther && <Input value={value} placeholder="Nom et adresse du lieu" onChange={(e) => onChange(e.target.value)} />}
+      <PlaceTools onAdd={onChange} onRename={(was, now) => value === was && onChange(now)} />
     </div>
   );
 }
 /** The manager's list of places, chosen afterwards in services and dates. */
-export function PlacesAdmin() {
+export function PlacesAdmin({ onRename }: { onRename?: (was: string, now: string) => void } = {}) {
+  const { supabase } = useContent();
+  // A corrected place follows in the services that use it; the dates to come only if the manager says so.
+  const follow = async (saved: any, created: boolean, before?: any): Promise<string | null> => {
+    if (created || !before || !supabase) return null;
+    const was = placeLine(before), now = placeLine(saved);
+    if (was === now) return null;
+    // Compared here: an address holds commas, which a filter on a list would cut.
+    const { data, error } = await supabase.from("usin_services").select("id, places");
+    if (error) return error.message;
+    for (const s of ((data ?? []) as { id: string; places: string[] | null }[]).filter((x) => x.places?.includes(was))) {
+      const r = await supabase.from("usin_services").update({ places: s.places!.map((p) => (p === was ? now : p)) }).eq("id", s.id);
+      if (r.error) return r.error.message;
+    }
+    const at = new Date().toISOString();
+    const { data: next } = await supabase.from("usin_slots").select("id").eq("location", was).gte("starts_at", at).limit(1000);
+    const ids = ((next ?? []) as { id: string }[]).map((x) => x.id);
+    const count = ids.length;
+    if (count && (await confirmAction(`Changer aussi l'adresse de ${count} date${count > 1 ? "s" : ""} à venir ?`, false))) {
+      for (let i = 0; i < ids.length; i += 100) {
+        const part = ids.slice(i, i + 100);
+        const r = await supabase.from("usin_slots").update({ location: now }).in("id", part);
+        if (r.error) return r.error.message;
+        // The bookings already made on these dates show the corrected address too.
+        const r2 = await supabase.from("usin_bookings").update({ location: now }).in("slot_id", part).eq("location", was);
+        if (r2.error) return r2.error.message;
+      }
+    }
+    onRename?.(was, now);
+    invalidate("booking:");
+    return null;
+  };
+  const used = async (row: any) => {
+    if (!supabase) return null;
+    const { data } = await supabase.from("usin_services").select("title, places");
+    const names = ((data ?? []) as { title: string; places: string[] | null }[]).filter((x) => x.places?.includes(placeLine(row))).map((x) => x.title);
+    return names.length ? `Ce lieu est encore choisi dans : ${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""}. Décochez-le d'abord dans ${names.length > 1 ? "ces prestations" : "cette prestation"}.` : null;
+  };
   return (
     <CrudTable
       table="usin_places"
@@ -1420,6 +1505,8 @@ export function PlacesAdmin() {
       ascending
       defaults={{ is_active: true }}
       onChange={() => invalidate("booking:places")}
+      afterSave={follow}
+      canDelete={used}
       columns={[
         { key: "name", label: "Nom du lieu (ex. Cabinet, Salle Zen, En plein air)", required: true, list: true },
         { key: "address", label: "Adresse (tapez pour voir les propositions)", type: "address", list: true },
@@ -1509,7 +1596,7 @@ export function BookingServices({ categories: given }: { categories?: { value: s
           { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends (vide = la durée en minutes)" },
           { key: "image_url", label: "Photo", type: "image" },
           { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-          { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Vide = l'adresse de l'entreprise. Ajoutez vos lieux dans « Lieux »." },
+          { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Aucun choisi = l'adresse de l'entreprise.", below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
           { key: "payment", label: "Paiement", type: "select", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
           { key: "deposit_cents", label: "Acompte en ligne", type: "money", hint: "Vide = celui du tarif, sinon le pourcentage des réglages" },
           { key: "is_published", label: "Visible sur le site", type: "boolean" },
@@ -1546,7 +1633,7 @@ const toCents = (v: string) => { const n = Number(v.replace(/\s|€/g, "").repla
  * The prices of a service, inside its window: one price by default, more if needed (« Séance », « Forfait 3 séances »),
  * each with its payment options (deposit, balance in 2 or 3 times) folded away. Kept in `into` until the service is saved.
  */
-function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current: { list: PriceDraft[]; original: string[] } } }) {
+function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current: { list: PriceDraft[]; original: string[]; first?: PriceDraft[] } } }) {
   const { supabase } = useContent();
   const [list, setList] = useState<PriceDraft[] | null>(serviceId ? null : [{ label: "", amount: "", deposit: "", installments: "1" }]);
   useEffect(() => {
@@ -1555,7 +1642,7 @@ function PricesEditor({ serviceId, into }: { serviceId?: string; into: { current
     if (!serviceId || !supabase) return;
     supabase.from("usin_service_prices").select("id, label, amount_cents, deposit_cents, installments, sort_order").eq("service_id", serviceId).order("sort_order").then(({ data }) => {
       const rows = (data ?? []).map((r: any) => ({ id: r.id, label: r.label ?? "", amount: toEuros(r.amount_cents), deposit: toEuros(r.deposit_cents), installments: String(r.installments ?? 1) }));
-      into.current = { list: rows, original: rows.map((r) => r.id!) };
+      into.current = { list: rows, original: rows.map((r) => r.id!), first: rows.map((r) => ({ ...r })) };
       setList(rows.length ? rows : [{ label: "", amount: "", deposit: "", installments: "1" }]);
     });
   }, [serviceId]);
@@ -1608,7 +1695,7 @@ async function savePrices(supabase: any, serviceId: string, draft: { list: Price
  * The catalogue, in one place: categories on the left; on the right the category's settings, then its services
  * (with their prices inside) and its products, each with its own clear button. Nothing is stored differently.
  */
-export function Catalogue() {
+export function Catalogue({ edit, onDone }: { /** Only the window of this service or product (its address), opened from a page of the site. */ edit?: string; onDone?: () => void } = {}) {
   const { supabase } = useContent();
   const cats = useCategories();
   const services = useServices();
@@ -1617,7 +1704,16 @@ export function Catalogue() {
   const [allPrices, setAllPrices] = useState(false);
   const [view, setView] = useState<"svc" | "prd" | null>(null);
   const [extrasFor, setExtrasFor] = useState<{ id: string; kind: string; title: string } | null>(null);
-  const prices = useRef<{ list: PriceDraft[]; original: string[] }>({ list: [], original: [] });
+  const prices = useRef<{ list: PriceDraft[]; original: string[]; first?: PriceDraft[] }>({ list: [], original: [] });
+  // The prices as they were before the last change, for « Annuler ».
+  const beforePrices = useRef<Record<string, PriceDraft[]>>({});
+  const undoPrices = async (row: any) => {
+    const first = beforePrices.current[row.id];
+    if (!supabase || !first) return null;
+    const { data } = await supabase.from("usin_service_prices").select("id").eq("service_id", row.id);
+    const now = ((data ?? []) as { id: string }[]).map((x) => x.id);
+    return savePrices(supabase, row.id, { list: first.map((p) => (p.id && now.includes(p.id) ? p : { ...p, id: undefined })), original: now });
+  };
   const shop = useData<{ category: string | null }[] | null>("catalogue:shop", async () => {
     if (!supabase) return { data: null, error: null };
     const { data, error } = await supabase.from("usin_products").select("category").limit(1000);
@@ -1643,6 +1739,7 @@ export function Catalogue() {
     setSel("");
     refreshAll();
   };
+  const one = edit ? { windowOnly: true, openRow: (r: any) => r.slug === edit || r.id === edit, onClosed: onDone } : {};
   const options = all.map((c) => ({ value: c.key, label: c.label + (c.is_published ? "" : " (masquée)") }));
   const addCategory = async () => {
     const name = window.prompt("Nom de la nouvelle catégorie ?");
@@ -1686,7 +1783,12 @@ export function Catalogue() {
       defaults={{ kind: "appointment", modes: ["onsite"], duration_min: 60, is_published: true }}
       label={(r) => <span>{r.title}<span className="block text-sm font-normal text-neutral-500">{from(r.id)}</span></span>}
       extra={{ before: "Réservation", node: (r) => <PricesEditor key={r.id ?? "new"} serviceId={r.id} into={prices} /> }}
-      afterSave={(saved) => (supabase ? savePrices(supabase, saved.id, prices.current) : Promise.resolve(null))}
+      afterSave={(saved) => {
+        if (prices.current.first) beforePrices.current[saved.id] = prices.current.first;
+        return supabase ? savePrices(supabase, saved.id, prices.current) : Promise.resolve(null);
+      }}
+      undoSave={undoPrices}
+      {...one}
       columns={[
         { key: "image_url", label: "Photo", type: "image", list: true, section: "Présentation" },
         { key: "title", label: "Nom", required: true },
@@ -1698,7 +1800,7 @@ export function Catalogue() {
         { key: "duration_min", label: "Durée (minutes)", type: "number" },
         { key: "duration_label", label: "Durée affichée", hint: "Ex. 1 h 30, 2 week-ends" },
         { key: "modes", label: "Où", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
-        { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Vide = l'adresse de l'entreprise. Ajoutez vos lieux dans « Lieux »." },
+        { key: "places", label: "Lieux", type: "multi", options: placeOpts, hint: "Aucun choisi = l'adresse de l'entreprise.", below: (v, set) => <PlaceTools onAdd={(line) => set([...new Set([...(Array.isArray(v) ? v : []), line])])} onRename={(was, now) => Array.isArray(v) && v.includes(was) && set(v.map((x) => (x === was ? now : x)))} /> },
         { key: "payment", label: "Paiement", type: "select", section: "Paiement", emptyLabel: "Comme dans les réglages", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne" }, { value: "both", label: "Au choix du client" }] },
         { key: "deposit_cents", label: "Acompte en ligne (pour tous ses tarifs)", type: "money" },
         { key: "slug", label: "Adresse de la page", type: "slug", section: "Avancé" },
@@ -1709,11 +1811,13 @@ export function Catalogue() {
   const productsTable = hasShop && (
     <CrudTable
       key={"prd-" + sel}
+      {...one}
       table="usin_products"
       title={"Produits" + where}
       hint="Ce qu'on achète : un objet, un e-book, des vidéos ou des sons."
       addLabel="Nouveau produit"
       onChange={refreshAll}
+      undoSave={async () => null}
       afterSave={async (saved, created) => { if (created && saved.kind === "digital" && saved.id) setExtrasFor({ id: saved.id, kind: "digital", title: saved.title }); return null; }}
       nouns={{ add: "Nouveau produit", edit: "Modifier le produit" }}
       orderBy="sort_order"
@@ -1752,6 +1856,10 @@ export function Catalogue() {
       {text}<span className={cn("rounded-full px-2 text-xs", shown === id ? "bg-[var(--brand)]/10 text-[var(--brand)]" : "bg-black/5 dark:bg-white/10")}>{n}</span>
     </button>
   );
+  if (edit) {
+    if (!services.data) return null;
+    return services.data.some((x) => x.slug === edit || x.id === edit) ? servicesTable : productsTable || null;
+  }
   return (
     <div className="space-y-6">
       {hasShop && (
@@ -1847,6 +1955,11 @@ export function Catalogue() {
     </div>
     </div>
   );
+}
+
+/** One service or product, changed without leaving the page it is shown on. */
+export function OfferEditor({ slug, onDone }: { slug: string; onDone: () => void }) {
+  return <Catalogue edit={slug} onDone={onDone} />;
 }
 
 const orDefault = (v: unknown, d: string) => (v === undefined || v === null || v === "" ? d : String(v));

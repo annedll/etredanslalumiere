@@ -1,12 +1,13 @@
-import { ShopOrders } from "../lib/shop";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { giftSections } from "../lib/gift";
-import { AdminConsole, VisitStats, CalendarSync, ReplyButton, Mailbox, useMailUnread } from "../lib/admin";
-import { setBadge, useBadge } from "../lib/ui";
+import { CalendarSync, Mailbox, Workspace, type WorkspaceSection } from "../lib/admin";
+import { ManagerAccount } from "../lib/shell";
+import { useAdminElements } from "./Admin";
+import { Board } from "./Board";
 import { CalendarDays, PhoneCall, Mail, Quote, Euro, Settings, Phone, Users, ShoppingBag, Newspaper, Star, LayoutDashboard, Ticket, Check, Inbox } from "lucide-react";
 import { useSeo } from "../lib/seo";
-import { ReviewsAdmin, NewsletterAdmin } from "../lib/engage";
+import { ReviewsAdmin } from "../lib/engage";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, money, fmtDate, withTimeout } from "../lib/data";
 import { Badge, Button, ButtonLink, Card, Container, EmptyState, Field, Input, Select, Skeleton, Tabs, cn, toast } from "../components/ui";
@@ -26,93 +27,6 @@ function Contact({ phone, email }: { phone?: string; email?: string }) {
     </div>
   );
 }
-
-function Dashboard({ go }: { go: (t: string) => void }) {
-  const [d, setD] = useState<any>(null);
-  const load = async () => {
-    const now = new Date();
-    const month = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-    const [bk, msgs, tes, pay, slots, open, regs] = await Promise.all([
-      q(supabase.from("usin_bookings").select("*, service:usin_services(title, kind), slot:usin_slots(starts_at)").in("status", ["confirmed", "partial", "paid"]).limit(300)),
-      q(supabase.from("contact_messages").select("*").eq("handled", false).order("created_at", { ascending: false }).limit(20)),
-      Promise.resolve([]),
-      q(supabase.from("stripe_payments").select("amount,created_at").gte("created_at", month)),
-      q(supabase.from("usin_slots").select("*, offering:usin_services(title, kind)").not("service_id", "is", null).gte("starts_at", now.toISOString()).neq("status", "cancelled").order("starts_at").limit(20)),
-      q(supabase.rpc("usin_open_slots", { p_from: now.toISOString(), p_to: new Date(Date.now() + 400 * 864e5).toISOString(), p_service: null })),
-      q(supabase.from("usin_bookings").select("id").eq("kind", "slot").gte("created_at", month)),
-    ]);
-    // Rendez-vous individuels et demandes de rappel (bloc Réservation), présentés comme avant.
-    const apt = bk.filter((b: any) => b.kind === "callback" || b.service?.kind === "appointment").map((b: any) => ({ ...b, offering: b.service, type: b.kind, status: b.status === "confirmed" ? "new" : b.status }));
-    const left = new Map(open.map((o: any) => [o.id, Number(o.places_left)]));
-    const ses = slots.filter((x: any) => x.offering?.kind === "session").slice(0, 5).map((x: any) => ({ ...x, seats_taken: Math.max(0, x.capacity - (left.get(x.id) ?? x.capacity)) }));
-    const today = now.toDateString();
-    const withSlot = apt.filter((a: any) => a.slot?.starts_at && new Date(a.slot.starts_at) >= new Date(now.toDateString())).sort((a: any, b: any) => a.slot.starts_at.localeCompare(b.slot.starts_at));
-    setD({
-      today: withSlot.filter((a: any) => new Date(a.slot.starts_at).toDateString() === today),
-      next: withSlot.filter((a: any) => new Date(a.slot.starts_at).toDateString() !== today).slice(0, 5),
-      callbacks: apt.filter((a: any) => a.type === "callback" && a.status === "new"),
-      msgs, tes, ses,
-      revenue: pay.reduce((s: number, x: any) => s + (x.amount || 0), 0),
-      regs: regs.length,
-    });
-  };
-  useEffect(() => { load(); }, []);
-  if (!d) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
-  const kpi: [string, string, any, string][] = [
-    ["Rendez-vous aujourd'hui", String(d.today.length), CalendarDays, "agenda"],
-    ["Demandes de rappel", String(d.callbacks.length), PhoneCall, "reservations"],
-    ["Messages non traités", String(d.msgs.length), Mail, "messages"],
-    ["Ventes du mois", money(d.revenue), Euro, "orders"],
-  ];
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {kpi.map(([l, v, I, tab]) => (
-          <button key={l} onClick={() => go(tab)} className="text-left active:scale-95 transition-transform">
-            <Card className="p-4 sm:p-5 h-full space-y-2 hover:shadow-xl transition-shadow">
-              <span className="h-10 w-10 grid place-items-center rounded-full bg-[var(--brand)]/10 text-[var(--brand)]"><I className="h-5 w-5" /></span>
-              <p className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{v}</p>
-              <p className={muted}>{l}</p>
-            </Card>
-          </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-5 space-y-3">
-          <h2 className={title}>Rendez-vous du jour</h2>
-          {d.today.length ? d.today.map((a: any) => (
-            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-neutral-50 dark:bg-neutral-950 p-3">
-              <div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{fmtDate(a.slot.starts_at, "fr", { hour: "2-digit", minute: "2-digit" })} · {a.first_name} {a.last_name}</p><p className={muted}>{a.offering?.title}</p></div>
-              <Contact phone={a.phone} />
-            </div>
-          )) : <p className={muted}>Aucun rendez-vous aujourd'hui.</p>}
-          {d.next.length > 0 && <><p className="pt-2 text-sm font-medium text-neutral-800 dark:text-neutral-200">À venir</p>{d.next.map((a: any) => <p key={a.id} className="text-sm text-neutral-700 dark:text-neutral-300">{fmtDate(a.slot.starts_at)} · {a.first_name} {a.last_name}</p>)}</>}
-        </Card>
-        <Card className="p-5 space-y-3">
-          <h2 className={title}>Demandes de rappel</h2>
-          {d.callbacks.length ? d.callbacks.slice(0, 6).map((a: any) => (
-            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 text-sm text-neutral-800 dark:text-neutral-200">{a.first_name} {a.last_name} · {a.offering?.title}</p>
-              <Contact phone={a.phone} />
-            </div>
-          )) : <p className={muted}>Aucune demande en attente.</p>}
-        </Card>
-        <Card className="p-5 space-y-3">
-          <h2 className={title}>Nouveaux messages</h2>
-          {d.msgs.length ? d.msgs.slice(0, 5).map((m: any) => <p key={m.id} className="text-sm text-neutral-800 dark:text-neutral-200 truncate">{m.name} · {m.subject || m.message}</p>) : <p className={muted}>Aucun nouveau message.</p>}
-          <Button size="sm" variant="ghost" onClick={() => go("messages")}>Voir les messages</Button>
-        </Card>
-        <Card className="p-5 space-y-3 lg:col-span-2">
-          <h2 className={title}>Prochaines sessions · {d.regs} inscription(s) ce mois-ci</h2>
-          {d.ses.length ? d.ses.map((s: any) => { const pct = Math.round(100 * (s.seats_taken || 0) / Math.max(1, s.capacity)); return (
-            <div key={s.id} className="space-y-1"><p className="text-sm text-neutral-800 dark:text-neutral-200">{s.offering?.title} · {fmtDate(s.starts_at, "fr", { day: "numeric", month: "short" })} · {s.seats_taken}/{s.capacity} places prises</p><div className="h-2 rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-2 rounded-full bg-[var(--brand)]" style={{ width: pct + "%" }} /></div></div>
-          ); }) : <p className={muted}>Aucune session programmée.</p>}
-        </Card>
-      </div>
-    </div>
-  );
-}
-
 
 function Clients() {
   const [rows, setRows] = useState<any[] | null>(null);
@@ -165,48 +79,6 @@ function Clients() {
   );
 }
 
-function Messages() {
-  const [rows, setRows] = useState<any[] | null>(null);
-  const load = async () => {
-    const r = await q(supabase.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(100));
-    setRows(r);
-    setBadge("messages", r.filter((m: any) => !m.handled).length);
-  };
-  useEffect(() => { load(); }, []);
-  if (!rows) return <Skeleton className="h-40" />;
-  return (
-    <div className="space-y-3">
-      <h2 className={title}>Messages de contact</h2>
-      {rows.length ? rows.map((m) => (
-        <Card key={m.id} className={cn("p-4 space-y-2", m.handled && "opacity-70")}>
-          <div className="flex flex-wrap items-center gap-2"><Badge tone={m.handled ? "green" : "amber"}>{m.handled ? "Traité" : "À traiter"}</Badge><span className="text-xs text-neutral-500">{fmtDate(m.created_at, "fr", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
-          <p className="font-medium text-neutral-900 dark:text-neutral-100">{m.name}{m.subject ? ` · ${m.subject}` : ""}</p>
-          <p className="text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-line break-words">{m.message}</p>
-          <div className="flex flex-wrap gap-2"><Contact phone={m.phone} email={m.email} /><ReplyButton to={m.email} subject={"Re : " + (m.subject || "votre message")} quote={m.message} onSent={async () => { await supabase.from("contact_messages").update({ handled: true }).eq("id", m.id); load(); }} /><Button size="sm" variant="ghost" onClick={async () => { await supabase.from("contact_messages").update({ handled: !m.handled }).eq("id", m.id); load(); }}><Check className="h-4 w-4" />{m.handled ? "Marquer non traité" : "Marquer traité"}</Button></div>
-        </Card>
-      )) : <EmptyState icon={<Mail />} title="Aucun message reçu" />}
-    </div>
-  );
-}
-
-/** Registrations and their payments: what is in, what is left, who is late, and a payment received by hand. */
-
-function Orders() {
-  const [d, setD] = useState<any>(null);
-  useEffect(() => { Promise.all([
-    q(supabase.from("orders").select("*, ebook:ebooks(title), profile:profiles(email)").order("created_at", { ascending: false }).limit(50)),
-  ]).then(([o]) => setD({ o })); }, []);
-  if (!d) return <Skeleton className="h-40" />;
-  const st = (s: string) => ({ paid: "Payée", pending: "En attente", cancelled: "Annulée", refunded: "Remboursée" } as any)[s] || s;
-  return (
-    <div className="space-y-6">
-      <section className="space-y-3"><h2 className={title}>Commandes (e-books, packs)</h2>
-        {d.o.length ? d.o.map((o: any) => <Card key={o.id} className="p-4 flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="font-medium text-neutral-900 dark:text-neutral-100">{o.item_type === "ebook" ? "E-book " + (o.ebook?.title || "") : o.item_type === "meditation_card" ? "Carnet de méditations" : "Pack de soins"}</p><p className={cn(muted, "break-all")}>{o.profile?.email}</p></div><div className="flex gap-2"><Badge tone={o.status === "paid" ? "green" : "amber"}>{st(o.status)}</Badge><span className="font-semibold text-[var(--brand)]">{money(o.amount_cents)}</span></div></Card>) : <EmptyState icon={<ShoppingBag />} title="Aucune commande" />}
-      </section>
-    </div>
-  );
-}
-
 function Moderation() {
   // Les témoignages d'avant sont dans les avis : Anne leur donne les étoiles ici.
   return <ReviewsAdmin supabase={supabase} />;
@@ -216,42 +88,36 @@ export function GestionPage() {
   const app = useApp();
   if (!app.isAdmin) return <Container className="py-14"><EmptyState icon={<Settings />} title="Espace réservé à l'administratrice" text="Connectez-vous avec le compte administrateur." action={<ButtonLink to="/connexion">Se connecter</ButtonLink>} /></Container>;
   if (!isConfigured) return <Container className="py-14"><EmptyState icon={<Settings />} title="Base de données non connectée" text="La gestion sera disponible dès que la base de données sera configurée." /></Container>;
-  return <GestionConsole />;
+  return <Espace />;
 }
 
-/** Messages not yet handled: counter in the menu and on the icon of the installed app (refreshed every 2 minutes). */
-function useNewMessages() {
-  const n = useBadge("messages");
-  useEffect(() => {
-    const tick = async () => {
-      if (document.visibilityState !== "visible") return;
-      const { count } = await supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("handled", false);
-      if (typeof count === "number") setBadge("messages", count);
-    };
-    tick();
-    const t = setInterval(tick, 120_000);
-    document.addEventListener("visibilitychange", tick);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
-  }, []);
-  return n;
-}
-
-function GestionConsole() {
-  const navigate = useNavigate();
-  const mails = useMailUnread();
-  const messages = useNewMessages();
-  const go = (id: string) => navigate("/gestion?s=" + id, { replace: true });
-  const sections = [
-    { id: "dash", label: "Tableau de bord", icon: <LayoutDashboard />, element: <div className="space-y-6"><VisitStats /><Dashboard go={go} /></div> },
-    { id: "agenda", label: "Agenda", icon: <CalendarDays />, element: <div className="space-y-6"><BookingAgenda /><CalendarSync /></div> },
-    { id: "reservations", label: "Réservations", icon: <Ticket />, element: <BookingList /> },
-    { id: "clients", label: "Clients", icon: <Users />, element: <Clients /> },
-    { id: "messages", label: "Messages", icon: <Mail />, element: <Messages />, badge: messages },
-    { id: "mailbox", label: "Boîte mail", icon: <Inbox />, element: <Mailbox />, badge: mails },
-    { id: "orders", label: "Commandes", icon: <ShoppingBag />, element: <div className="space-y-10"><ShopOrders /><Orders /></div> },
-    { id: "news", label: "Newsletter", icon: <Newspaper />, element: <NewsletterAdmin supabase={supabase} /> },
-    { id: "reviews", label: "Avis et témoignages", icon: <Star />, element: <Moderation /> },
-    ...giftSections(),
+/** L'espace d'Anne : cinq boutons, plus le tableau de bord et les réglages. Rien n'est stocké autrement. */
+function Espace() {
+  const e = useAdminElements();
+  const [cards, looks, rules] = giftSections();
+  const sections: WorkspaceSection[] = [
+    { place: "home", id: "dash", label: "Tableau de bord", element: <Board /> },
+    { place: "agenda", id: "agenda", label: "Calendrier", element: <div className="space-y-6"><BookingAgenda /><CalendarSync /></div> },
+    { place: "agenda", id: "reservations", label: "Réservations", element: <BookingList /> },
+    { place: "agenda", id: "wait", label: "Liste d'attente", element: e.wait },
+    { place: "agenda", id: "booking", label: "Règles de réservation", element: e.booking },
+    { place: "messages", id: "messages", label: "Messages", element: <Mailbox siteMessages />, aliases: ["mailbox", "msgs"] },
+    { place: "clients", id: "clients", label: "Fiches clients", element: <Clients /> },
+    { place: "clients", id: "orders", label: "Commandes", element: e.regs, aliases: ["regs"] },
+    { place: "clients", id: cards.id, label: "Cartes cadeaux vendues", element: cards.element },
+    { place: "clients", id: "reviews", label: "Avis", element: <Moderation /> },
+    { place: "clients", id: "news", label: "Newsletter", element: e.news },
+    { place: "offers", id: "offers", label: "Prestations et produits", element: e.offers, aliases: ["places", "ebooks"] },
+    { place: "offers", id: looks.id, label: "Visuels des cartes cadeaux", element: looks.element },
+    { place: "offers", id: rules.id, label: "Règles des cartes cadeaux", element: rules.element },
+    { place: "site", id: "posts", label: "Blog", element: e.posts },
+    { place: "site", id: "content", label: "Infos", element: e.content },
+    { place: "site", id: "social", label: "Réseaux sociaux", element: e.social },
+    { place: "settings", id: "account", label: "Mon compte", element: <ManagerAccount /> },
+    { place: "settings", id: "notif", label: "Notifications", element: e.notif },
+    { place: "settings", id: "admins", label: "Administrateurs", element: e.admins },
+    { place: "settings", id: "legal", label: "Pages légales", element: e.legal },
+    { place: "settings", id: "rgpd", label: "RGPD et bêta", element: e.rgpd },
   ];
-  return <AdminConsole title="Gestion" seo={false} sections={sections} actions={<ButtonLink to="/admin" variant="outline"><Settings className="h-4 w-4" />Réglages du site</ButtonLink>} />;
+  return <Workspace sections={sections} />;
 }

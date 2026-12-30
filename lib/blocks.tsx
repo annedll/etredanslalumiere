@@ -53,7 +53,7 @@ export function isActive(w?: When | null, day = new Date().toLocaleDateString("e
 
 const W: Record<string, Record<string, string>> = {
   fr: {
-    add: "Ajouter une section", choose: "Quel genre de section ?", layout: "Mise en page", reco: "Recommandé pour votre site", all: "Toutes les mises en page", content: "Contenu",
+    add: "Ajouter une section", choose: "Que voulez-vous faire ?", g_tell: "Raconter, présenter", g_sell: "Montrer ce que je vends", g_trust: "Donner confiance", g_come: "Faire venir ou contacter", moreOpt: "Plus d'options", layout: "Mise en page", reco: "Recommandé pour votre site", all: "Toutes les mises en page", content: "Contenu",
     look: "Apparence", show: "Affichage", always: "Toujours", between: "Seulement entre deux dates", from: "Du", to: "Au", kicker: "Petit titre au-dessus (facultatif)",
     title: "Titre", text: "Texte", image: "Image", pickImage: "Choisir une image", removeImage: "Retirer l'image", button: "Texte du bouton", link: "Lien du bouton",
     linkHint: "Une page du site (ex. /offrir) ou une adresse complète (https://…)", source: "Quoi montrer", sourceCat: "Une catégorie", sourcePick: "Des prestations choisies",
@@ -68,10 +68,10 @@ const W: Record<string, Record<string, string>> = {
     t_text: "Texte et image", d_text: "Présenter, raconter, mettre une photo en valeur", t_services: "Prestations", d_services: "Quelques soins, cours ou produits choisis, toujours à jour",
     t_categories: "Catégories", d_categories: "Vos catégories de prestations (toutes ou celles choisies) en tuiles cliquables", t_reviews: "Avis", d_reviews: "Ce que disent les clients",
     t_dates: "Prochaines dates", d_dates: "Ateliers et formations à venir, places restantes", t_promo: "Mise en avant", d_promo: "Cartes cadeaux, fêtes, nouveauté : idéal pour une période",
-    t_cta: "Appel à l'action", d_cta: "Une phrase forte et un bouton", t_faq: "Questions fréquentes", d_faq: "Les réponses aux questions qu'on vous pose",
+    t_cta: "Phrase et bouton", d_cta: "Une phrase forte et un bouton", t_faq: "Questions fréquentes", d_faq: "Les réponses aux questions qu'on vous pose",
     t_video: "Vidéos", d_video: "Une vidéo, ou les dernières de votre chaîne YouTube", t_partner: "Partenaires", d_partner: "Un partenaire, un site ami, un lien extérieur",
-    t_embed: "Intégration", d_embed: "Playlist, brochure, formulaire, billetterie, carte…",
-    t_hero: "Haut de page", d_hero: "Le grand titre du début de page, avec photo et boutons", button2: "Second bouton (facultatif)", link2: "Lien du second bouton",
+    t_embed: "Contenu d'un autre site", d_embed: "Playlist, brochure, formulaire, billetterie, carte…",
+    t_hero: "Grand titre avec photo", d_hero: "Le grand titre du début de page, avec photo et boutons", button2: "Second bouton (facultatif)", link2: "Lien du second bouton",
     t_contact: "Contact rapide", d_contact: "Un formulaire court, vos coordonnées à côté", sent: "Merci ! Votre message est bien parti, nous vous répondons vite.", yourName: "Votre nom", yourEmail: "Votre email", yourPhone: "Votre téléphone (facultatif)", yourMessage: "Votre message", sendMsg: "Envoyer", formError: "Vérifiez votre nom, votre email et votre message.",
     originalLayout: "D'origine (comme maintenant)", originalHint: "La section garde son design d'origine. Choisissez une autre mise en page pour la transformer ; vous pourrez toujours revenir à « D'origine ».",
     whichCats: "Quelles catégories montrer (dans l'ordre où vous les cochez)", pageHint: "Pour mettre en avant une autre page du site (cartes cadeaux, e-books, contact…), utilisez plutôt « Mise en avant » ou « Texte et image » avec un bouton vers cette page.",
@@ -86,7 +86,7 @@ const W: Record<string, Record<string, string>> = {
     features: "Ce qui est compris (une ligne par point)", featured: "Mise en avant", readMore: "Lire", floatHint: "Le bouton apparaît en bas de l'écran sur cette page.", before: "Avant", after: "Après", restart: "Recommencer",
   },
   en: {
-    add: "Add a section", choose: "What kind of section?", layout: "Layout", reco: "Recommended for your site", all: "All layouts", content: "Content", look: "Look", show: "Display",
+    add: "Add a section", choose: "What do you want to do?", g_tell: "Tell, introduce", g_sell: "Show what I sell", g_trust: "Build trust", g_come: "Bring people or get in touch", moreOpt: "More options", layout: "Layout", reco: "Recommended for your site", all: "All layouts", content: "Content", look: "Look", show: "Display",
     always: "Always", between: "Only between two dates", from: "From", to: "To", kicker: "Small heading above (optional)", title: "Title", text: "Text", image: "Image",
     pickImage: "Choose an image", removeImage: "Remove the image", button: "Button text", link: "Button link", linkHint: "A page of the site (e.g. /gift) or a full address (https://…)",
     source: "What to show", sourceCat: "A category", sourcePick: "Chosen services", sourceAll: "All", limit: "At most", bg: "Background", sep: "Top edge", space: "Spacing", align: "Alignment",
@@ -117,7 +117,7 @@ const W: Record<string, Record<string, string>> = {
     features: "What is included (one line per point)", featured: "Highlighted", readMore: "Read", floatHint: "The button shows at the bottom of the screen on this page.", before: "Before", after: "After", restart: "Start again",
   },
   nl: {
-    add: "Sectie toevoegen", choose: "Welk soort sectie?", layout: "Opmaak", reco: "Aanbevolen voor uw site", all: "Alle opmaken", content: "Inhoud", look: "Uitzicht", show: "Weergave",
+    add: "Sectie toevoegen", choose: "Wat wilt u doen?", g_tell: "Vertellen, voorstellen", g_sell: "Tonen wat ik verkoop", g_trust: "Vertrouwen geven", g_come: "Mensen laten komen of contact", moreOpt: "Meer opties", layout: "Opmaak", reco: "Aanbevolen voor uw site", all: "Alle opmaken", content: "Inhoud", look: "Uitzicht", show: "Weergave",
     always: "Altijd", between: "Alleen tussen twee data", from: "Van", to: "Tot", kicker: "Kleine titel erboven (optioneel)", title: "Titel", text: "Tekst", image: "Afbeelding",
     pickImage: "Afbeelding kiezen", removeImage: "Afbeelding verwijderen", button: "Tekst van de knop", link: "Link van de knop", linkHint: "Een pagina van de site (bv. /offrir) of een volledig adres (https://…)",
     source: "Wat tonen", sourceCat: "Een categorie", sourcePick: "Gekozen diensten", sourceAll: "Alle", limit: "Hoogstens", bg: "Achtergrond", sep: "Bovenrand", space: "Ruimte", align: "Uitlijning",
@@ -2102,6 +2102,13 @@ const VIEWS: Record<BlockType, (p: { b: Block; dark: boolean }) => ReactNode> = 
   text: TextBlock, services: ServicesBlock, categories: CategoriesBlock, reviews: ReviewsBlock, dates: DatesBlock, promo: PromoBlock, cta: CtaBlock, faq: FaqBlock, video: VideoBlock, partner: PartnerBlock, embed: EmbedBlock,
   gallery: GalleryBlock, map: MapBlock, stats: StatsBlock, newsletter: NewsletterBlock, quiz: QuizBlock, team: TeamBlock, steps: StepsBlock, pricing: PricingBlock, posts: PostsBlock, products: ProductsBlock, float: () => null, contact: ContactBlock, hero: HeroBlock,
 };
+/** The kinds of section, by what the manager wants to do. */
+const GROUPS: [string, BlockType[]][] = [
+  ["g_tell", ["text", "gallery", "video", "team", "hero", "posts", "embed"]],
+  ["g_sell", ["services", "products", "categories", "pricing", "promo"]],
+  ["g_trust", ["reviews", "faq", "steps", "stats", "partner"]],
+  ["g_come", ["dates", "contact", "map", "cta", "newsletter", "quiz", "float"]],
+];
 const FULL: Partial<Record<BlockType, string[]>> = { embed: ["full"] };
 
 /** One brick on the page (with « Modifier cette section » in edit mode). */
@@ -2162,11 +2169,13 @@ export function ShowcaseList({ k, categories, fallback }: { k: string; categorie
   return (
     <div>
       {editMode && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-2xl border border-dashed border-[var(--brand)]/50 p-2">
-          <span className="mr-1 text-xs font-medium opacity-70">{t("layout")}</span>
+        <details data-usin-tools="" className="mb-4 rounded-2xl border border-dashed border-[var(--brand)]/50 p-3">
+          <summary className="cursor-pointer text-sm font-medium">{t("layout")} : {def.layouts.find((l) => l.id === layout)?.label ?? "D'origine"}</summary>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button type="button" className={chip(!layout)} onClick={() => save(k + ".layout", "", { translated: false })}>D'origine</button>
           {def.layouts.map((l) => <button key={l.id} type="button" className={chip(layout === l.id)} onClick={() => save(k + ".layout", l.id, { translated: false })}>{l.label}</button>)}
-        </div>
+          </div>
+        </details>
       )}
       {layout ? <div className="-mx-4 sm:-mx-6 [&>section]:py-0"><Frame b={block}><ServicesBlock b={block} dark={false} /></Frame></div> : fallback}
     </div>
@@ -2403,30 +2412,39 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
   if (!b)
     return (
       <Sheet open={open} onClose={onClose} title={t("add")} wide>
+        <p className="mb-3 text-xl font-semibold">{t("choose")}</p>
+        <div className="space-y-6 pb-2">
+          {GROUPS.map(([g, types]) => (
+            <section key={g} className="space-y-2.5">
+              <p className="font-semibold">{t(g)}</p>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {types.map((type) => {
+                  const c = CATALOG.find((x) => x.type === type);
+                  if (!c) return null;
+                  const first = c.layouts.find((l) => l.styles.includes(style)) ?? c.layouts[0];
+                  return (
+                    <button key={c.type} type="button" onClick={() => setB({ id: "b" + Math.random().toString(36).slice(2, 9), type: c.type, layout: first.id, space: "m", ...c.make() } as Block)} className="flex flex-col gap-2 rounded-2xl border border-black/10 p-2 text-left transition hover:border-[var(--brand)] dark:border-white/15">
+                      <LivePreview block={{ id: "p-" + c.type, type: c.type, layout: first.id, ...c.make() } as Block} fallback={first.sketch} h="h-24" />
+                      <span className="px-1 pb-1"><span className="block text-sm font-semibold leading-snug">{t("t_" + c.type)}</span><span className="block text-xs opacity-70">{t("d_" + c.type)}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
         {models.length > 0 && (
-          <div className="mb-5 space-y-2">
+          <div className="mt-6 space-y-2">
             <p className="text-sm font-semibold">{t("mine")}</p>
             <div className="flex flex-wrap gap-2">{models.map((m, i) => <button key={i} type="button" className={chip(false)} onClick={() => setB({ ...m.block, id: newId() })}>{m.name}</button>)}</div>
           </div>
         )}
         {onSaveMany && (
-          <div className="mb-5 space-y-2">
+          <div className="mt-6 space-y-2">
             <p className="text-sm font-semibold">{t("templates")}</p>
             <div className="flex flex-wrap gap-2">{TEMPLATES.map((m) => <button key={m.name} type="button" className={chip(false)} onClick={() => onSaveMany(m.blocks.map((x) => ({ space: "m", ...x, id: newId() }) as Block))}>{m.name}</button>)}</div>
           </div>
         )}
-        <p className="mb-3 text-sm opacity-70">{t("choose")}</p>
-        <div className="grid gap-3 pb-2 sm:grid-cols-2">
-          {CATALOG.map((c) => {
-            const first = c.layouts.find((l) => l.styles.includes(style)) ?? c.layouts[0];
-            return (
-              <button key={c.type} type="button" onClick={() => setB({ id: "b" + Math.random().toString(36).slice(2, 9), type: c.type, layout: first.id, space: "m", ...c.make() } as Block)} className="flex items-center gap-3 rounded-2xl border border-black/10 p-3 text-left transition hover:border-[var(--brand)] dark:border-white/15">
-                <span className="w-28 shrink-0"><LivePreview block={{ id: "p-" + c.type, type: c.type, layout: first.id, ...c.make() } as Block} fallback={first.sketch} h="h-20" /></span>
-                <span><span className="block font-semibold">{t("t_" + c.type)}</span><span className="block text-sm opacity-70">{t("d_" + c.type)}</span></span>
-              </button>
-            );
-          })}
-        </div>
       </Sheet>
     );
   const def0 = CATALOG.find((c) => c.type === b.type)!;
@@ -2436,10 +2454,12 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
   const items = (main ? b.items : b.i18n?.[lang]?.items ?? b.items) ?? [];
   const setItems = (list: BlockItem[]) => (main ? set({ items: list }) : set({ i18n: { ...b.i18n, [lang]: { ...b.i18n?.[lang], items: list } } }));
   const h = "text-sm font-semibold";
+  // Changed: its texts first (then its look); just added, or filled from elsewhere: its look first.
+  const textFirst = Boolean(block) && !["services", "products", "categories", "dates", "reviews", "posts"].includes(b.type);
   return (
     <Sheet open={open} onClose={onClose} title={t("t_" + b.type)} wide>
-      <div className="space-y-6 pb-2">
-        <section className="space-y-2">
+      <div className="flex flex-col gap-6 pb-2">
+        <section className={cx("space-y-2", textFirst && "order-2")}>
           <p className={h}>{t("layout")} {!allLayouts && reco.length < def.layouts.length && <span className="ml-1 rounded-full bg-[var(--brand)]/10 px-2 py-0.5 text-xs font-medium text-[var(--brand)]">{t("reco")}</span>}</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {shown.map((l) => (
@@ -2452,7 +2472,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
           {reco.length < def.layouts.length && <button type="button" className="text-sm font-medium text-[var(--brand)]" onClick={() => setAllLayouts((x) => !x)}>{allLayouts ? t("reco") : t("all")} ({def.layouts.length})</button>}
         </section>
 
-        <section className="space-y-3">
+        <section className={cx("space-y-3", textFirst && "order-1")}>
           <p className={h}>{t("content")}</p>
           {<Label text={t("kicker")}><input className={field} value={tx("kicker")} onChange={(e) => setTx("kicker", e.target.value)} /></Label>}
           <Label text={t("title")}><input className={field} value={tx("title")} onChange={(e) => setTx("title", e.target.value)} /></Label>
@@ -2555,6 +2575,9 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
           )}
         </section>
 
+        <details className="order-4 rounded-2xl border border-black/10 p-4 dark:border-white/15">
+          <summary className="cursor-pointer font-semibold">{t("moreOpt")}</summary>
+          <div className="mt-4 space-y-6">
         {main && b.layout !== "original" && (
           <section className="space-y-3">
             <p className={h}>{t("look")}</p>
@@ -2591,14 +2614,17 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
           )}
         </section>
 
-        <section className="space-y-2">
+          </div>
+        </details>
+
+        <section className="order-3 space-y-2">
           <p className={h}>{t("preview")}</p>
           <div className="pointer-events-none max-h-[26rem] overflow-hidden rounded-2xl border border-black/10 dark:border-white/15">
             {b.layout === "original" ? <p className="p-6 text-center text-sm opacity-70">{t("originalHint")}</p> : <div className="origin-top-left scale-[0.6] [width:166.66%]"><BlockView block={b} /></div>}
           </div>
         </section>
 
-        <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-black/10 bg-white px-1 py-3 dark:border-white/15 dark:bg-neutral-900">
+        <div className="sticky bottom-0 order-5 -mx-1 flex justify-end gap-2 border-t border-black/10 bg-white px-1 py-3 dark:border-white/15 dark:bg-neutral-900">
           {main && (
             <button type="button" className="mr-auto rounded-xl px-3 py-2 text-sm font-medium text-[var(--brand,#111)]" onClick={async () => {
               const name = window.prompt(t("modelName"), b.title || t("t_" + b.type));

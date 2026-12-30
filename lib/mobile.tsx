@@ -47,13 +47,15 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
   }, [open]);
 
   if (!open) return null;
+  // The manager's space, on a computer: the window opens on the side, the page stays visible next to it.
+  const side = Boolean(title) && document.documentElement.dataset.usinManage !== undefined;
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] [animation:usin-fade_200ms_ease-out]" onClick={onClose} />
+    <div className={"fixed inset-0 z-[100] flex items-end justify-center " + (side ? "md:items-stretch md:justify-end" : "md:items-center md:p-6")} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={"absolute inset-0 bg-black/40 [animation:usin-fade_200ms_ease-out] " + (side ? "md:bg-black/20" : "backdrop-blur-[2px]")} onClick={onClose} />
       <div
         ref={panel}
         style={{ transform: drag ? "translateY(" + drag + "px)" : undefined, transition: start.current === null ? "transform 200ms ease" : "none" }}
-        className={"relative max-h-[90dvh] w-full overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-[var(--brand-bg,#fff)] text-neutral-900 dark:text-neutral-100 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl [animation:usin-up_280ms_cubic-bezier(0.2,0.8,0.2,1)] md:rounded-3xl md:pb-4 md:[animation:usin-pop_180ms_ease-out] " + (wide ? "md:max-w-3xl 2xl:max-w-4xl" : "md:max-w-lg")}
+        className={"relative max-h-[90dvh] w-full overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-[var(--brand-bg,#fff)] text-neutral-900 dark:text-neutral-100 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl [animation:usin-up_280ms_cubic-bezier(0.2,0.8,0.2,1)] md:pb-4 " + (side ? "md:max-h-none md:rounded-none md:rounded-l-3xl md:[animation:usin-side_220ms_cubic-bezier(0.2,0.8,0.2,1)] " + (wide ? "md:max-w-2xl 2xl:max-w-3xl" : "md:max-w-md") : "md:rounded-3xl md:[animation:usin-pop_180ms_ease-out] " + (wide ? "md:max-w-3xl 2xl:max-w-4xl" : "md:max-w-lg"))}
       >
         <div
           className="sticky top-0 z-10 touch-none bg-inherit px-5 pt-3 pb-2 md:pt-5"
@@ -70,11 +72,18 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
           }}
         >
           <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-neutral-300 md:hidden dark:bg-neutral-700" />
-          {title && <h2 className="text-lg font-semibold">{title}</h2>}
+          {title && (
+            <div className="flex items-start gap-3">
+              <h2 className="min-w-0 flex-1 pt-1 text-lg font-semibold">{title}</h2>
+              <button type="button" aria-label="✕" onPointerDown={(e) => e.stopPropagation()} onClick={onClose} className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 dark:hover:bg-white/10">
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+          )}
         </div>
         <div className="px-5">{children}</div>
       </div>
-      <style>{"@keyframes usin-up{from{transform:translateY(100%)}to{transform:none}}@keyframes usin-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}@keyframes usin-fade{from{opacity:0}to{opacity:1}}"}</style>
+      <style>{"@keyframes usin-up{from{transform:translateY(100%)}to{transform:none}}@keyframes usin-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}@keyframes usin-side{from{transform:translateX(100%)}to{transform:none}}@keyframes usin-fade{from{opacity:0}to{opacity:1}}"}</style>
     </div>,
     document.body,
   );

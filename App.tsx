@@ -1,6 +1,6 @@
 import React, { lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { Home, Sparkles, CalendarDays, CalendarPlus, User, LayoutDashboard } from "lucide-react";
+import { Home, Sparkles, CalendarDays, CalendarPlus, User } from "lucide-react";
 import { registerMessages, useI18n } from "./lib/i18n";
 import { messages } from "./lib/messages";
 import { contentMessages } from "./lib/messages-content";
@@ -18,7 +18,7 @@ import { CategoryPage, useCategories, categoryUrl } from "./lib/booking";
 import { Editable as TextBlock } from "./lib/content";
 import { useOfferings, useApp } from "./lib/data";
 import { DEFAULT_SETTINGS } from "./lib/defaults";
-import { Footer, Logo, TopBanners, MAIN, EXTRA, manageLabel } from "./components/Layout";
+import { Footer, Logo, TopBanners, MAIN, EXTRA } from "./components/Layout";
 import { HomeModern } from "./pages/Home";
 import { Container } from "./components/ui";
 
@@ -30,7 +30,6 @@ const chunks = {
   pub: () => import("./pages/Public"),
   book: () => import("./pages/Book"),
   account: () => import("./pages/Account"),
-  admin: () => import("./pages/Admin"),
   gestion: () => import("./pages/Gestion"),
 };
 const L = (f: () => Promise<any>, name: string) => lazy(() => f().then((m: any) => ({ default: m[name] })));
@@ -49,7 +48,6 @@ const BookPage = L(chunks.book, "BookPage");
 const RegisterPage = L(chunks.book, "RegisterPage");
 const ThanksPage = L(chunks.book, "ThanksPage");
 const AccountPage = L(chunks.account, "AccountPage");
-const AdminPage = L(chunks.admin, "AdminPage");
 const GestionPage = L(chunks.gestion, "GestionPage");
 
 // Styles propres à l'ambiance de l'app (aquarelle, police script). Le défilement et les apparitions sont gérés par Usin.
@@ -128,7 +126,7 @@ function Legal({ kind }: { kind: "mentions" | "confidentialite" | "cgv" | "cgu" 
 }
 
 function Site() {
-  const { t, lang } = useI18n() as any;
+  const { t } = useI18n() as any;
   const app = useApp();
   useEffect(() => {
     if (document.getElementById("gf-script")) return;
@@ -155,7 +153,7 @@ function Site() {
     { to: "/soins", label: t("nav.offers"), icon: <Sparkles /> },
     { to: "/agenda", label: t("nav.agenda"), icon: <CalendarDays /> },
     { to: "/rendez-vous", label: t("nav.bookShort"), icon: <CalendarPlus /> },
-    app.isAdmin ? { to: "/gestion", label: manageLabel(lang), icon: <LayoutDashboard /> } : { to: "/compte", label: app.user ? t("nav.account") : t("nav.login"), icon: <User /> },
+    { to: "/compte", label: app.user ? t("nav.account") : t("nav.login"), icon: <User /> },
   ];
   return (
     <div className="aquarelle text-neutral-900 dark:text-neutral-100">
@@ -170,6 +168,7 @@ function Site() {
         footer={<Footer />}
         banner={<TopBanners />}
         announceLink="/agenda"
+        workspace={{ places: ["agenda", "messages", "clients", "offers", "site"], siteTabs: [{ id: "posts", label: "Blog" }, { id: "content", label: "Infos" }, { id: "social", label: "Réseaux sociaux" }, { id: "seo", label: "Google" }] }}
         overlayHero
         preload={Object.values(chunks)}
       >
@@ -205,7 +204,7 @@ function Site() {
           <Route path="/offrir" element={<GiftOfferPage />} />
           <Route path="/carte-cadeau/:code" element={<GiftCard />} />
           <Route path="/gestion" element={<RequireAuth admin><GestionPage /></RequireAuth>} />
-          <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />
+          <Route path="/admin" element={<RequireAuth admin><GestionPage /></RequireAuth>} />
           <Route path={LEGAL_PAGES.mentions.path} element={<Legal kind="mentions" />} />
           <Route path={LEGAL_PAGES.confidentialite.path} element={<Legal kind="confidentialite" />} />
           <Route path={LEGAL_PAGES.cgv.path} element={<Legal kind="cgv" />} />
