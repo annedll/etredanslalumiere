@@ -11,7 +11,7 @@ import { notify } from "../lib/notify";
 import { startCheckout } from "../lib/payments";
 import { supabase, isConfigured } from "../lib/supabase";
 import { useApp, Editable, EditableLink, EditableImage, EditableList, Paragraphs, useOfferings, useSessions, useQuery, money, fmtDate, offerPath, isDemoId } from "../lib/data";
-import { useLocalized, Sections } from "../lib/content";
+import { plainText, useLocalized, Sections } from "../lib/content";
 import { PackLine, packOf, useServiceAt } from "../lib/booking";
 import { ShowcaseList } from "../lib/blocks";
 import { ProductList, ProductPage, CartButton } from "../lib/shop";
@@ -231,7 +231,7 @@ export function OfferDetailPage() {
   const [gift, setGift] = useState("");
   // Chaque offre a son propre titre et sa description dans Google (nom, résumé), plus un titre générique en attendant.
   const current = offers.data.find((o: any) => o.slug === slug);
-  useSeo(current ? { title: `${current.title} à Bailleul (Estaimpuis)`, description: String(current.summary || current.body || "").replace(/\s+/g, " ").slice(0, 160) } : { title: "Soin, formation ou atelier à Bailleul (Estaimpuis)", description: "Détail, durée, tarifs, modalités et prochaines dates de ce soin énergétique, de cette initiation ou de cet atelier à Bailleul (Estaimpuis)." });
+  useSeo(current ? { title: `${current.title} à Bailleul (Estaimpuis)`, description: plainText(current.summary || current.body).slice(0, 160) } : { title: "Soin, formation ou atelier à Bailleul (Estaimpuis)", description: "Détail, durée, tarifs, modalités et prochaines dates de ce soin énergétique, de cette initiation ou de cet atelier à Bailleul (Estaimpuis)." });
   const [busy, setBusy] = useState("");
   const o = offers.data.find((x) => x.slug === slug);
   // Ancien lien (adresse changée, ou formation réunie avec une autre) : il mène toujours à la bonne page.

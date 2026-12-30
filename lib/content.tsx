@@ -8,7 +8,8 @@ import { useI18n, t as translate, languages } from "./i18n";
 import { ImageEditor, uploadImage, imageSizeClass, imageFrameRadius, setStockSearch, type StockPhoto } from "./image-editor";
 export { imageFrameRadius } from "./image-editor";
 import { Sheet } from "./mobile";
-import { canLeave, toast, useUnsaved } from "./ui";
+import { canLeave, isRich, RichText, RichTextarea, toast, useUnsaved } from "./ui";
+export { plainText, RichText } from "./ui";
 import { env } from "./env";
 
 type Settings = Record<string, unknown>;
@@ -746,8 +747,9 @@ const primary = btn + " bg-[var(--brand,#111)] text-white";
 const ghost = btn + " text-neutral-700 hover:bg-black/5 dark:text-neutral-200 dark:hover:bg-white/10";
 const outline = "outline-dashed outline-2 outline-offset-4 outline-[var(--brand)]/60 hover:outline-[var(--brand)]";
 
-/** Paragraphs separated by a blank line. */
+/** Paragraphs separated by a blank line; titles, bullets, indents and bold when the text has them (see RichText). */
 export function Paragraphs({ text, className }: { text: string; className?: string }) {
+  if (isRich(text)) return <div className={className}><RichText text={text} /></div>;
   return (
     <div className={"space-y-4 " + (className ?? "")}>
       {String(text || "")
@@ -1101,10 +1103,16 @@ export function TextSheet({ open, onClose, text, multiline, style, seen, anchor,
               <Tag className={className} style={st.align ? { textAlign: st.align } : undefined}><StyledText st={{ ...st, align: undefined }} quoted={quoted}>{multiline ? <Paragraphs text={draft} /> : draft}</StyledText></Tag>
             )}
           </div>
-          {!linkOnly && (
+          {!linkOnly && multiline && (
+            <div className="space-y-1.5">
+              <span className={h}>{su(lang, "words")}</span>
+              <RichTextarea label={su(lang, "words")} value={draft} onChange={setDraft} />
+            </div>
+          )}
+          {!linkOnly && !multiline && (
             <label className="block space-y-1.5">
               <span className={h}>{su(lang, button ? "wordsB" : "words")}</span>
-              {multiline ? <textarea className={field + " min-h-32"} value={draft} onChange={(e) => setDraft(e.target.value)} /> : <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+              {multiline ? null : <input className={field} value={draft} onChange={(e) => setDraft(e.target.value)} />}
             </label>
           )}
           {!button && !multiline && (

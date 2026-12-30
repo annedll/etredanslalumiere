@@ -1,5 +1,5 @@
 // Injected by Usin (base components, in the colors and font of the brand). Do not edit.
-import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Fragment, forwardRef, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -239,6 +239,240 @@ export function AddressInput({ value, onChange, onPick, className, placeholder, 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
   return <textarea ref={ref} className={cn(fieldClass, "min-h-28 [field-sizing:content]", className)} {...rest} />;
 });
+
+// ------------------------------------------------------------------ long texts: titles, bullets, indents, bold
+
+type Line = { kind: "blank" | "p" | "h1" | "h2" | "ul" | "ol"; depth: number; text: string; n?: number };
+const depthOf = (space: string) => Math.min(4, Math.floor(space.replace(/\t/g, "  ").length / 2));
+/** The lines of a text written with simple marks: « # » and « ## » titles, « * » bullets, « 1. » lists, spaces = indent. */
+function linesOf(text: string): Line[] {
+  const raw = String(text ?? "").replace(/\r/g, "").split("\n");
+  const mark = raw.map((l) => {
+    if (/^\s*[*•▪◦‣]\s+\S/.test(l)) return "b";
+    if (/^\s*[-–—]\s+\S/.test(l)) return "d";
+    if (/^\s*\d{1,2}[.)]\s+\S/.test(l)) return "n";
+    return "";
+  });
+  // A single « - » or « 1. » may be ordinary writing: a list starts at two lines in a row.
+  const near = (i: number, m: string) => mark[i - 1] === m || mark[i + 1] === m;
+  return raw.map((l, i): Line => {
+    if (!l.trim()) return { kind: "blank", depth: 0, text: "" };
+    const h = l.match(/^(#{1,3})\s+(.+)$/);
+    if (h) return { kind: h[1].length === 1 ? "h1" : "h2", depth: 0, text: h[2].trim() };
+    const [, space, rest] = l.match(/^([ \t]*)(.*)$/)!;
+    if (mark[i] === "b" || (mark[i] === "d" && near(i, "d"))) return { kind: "ul", depth: depthOf(space), text: rest.replace(/^\S+\s+/, "") };
+    if (mark[i] === "n" && near(i, "n")) return { kind: "ol", depth: depthOf(space), text: rest.replace(/^\S+\s+/, ""), n: parseInt(rest, 10) };
+    return { kind: "p", depth: depthOf(space), text: rest };
+  });
+}
+/** Whether a text uses the marks (otherwise it is shown exactly as typed). */
+export const isRich = (text?: string | null) => /\*\*[^*\n]+\*\*/.test(text ?? "") || linesOf(text ?? "").some((l) => l.kind === "h1" || l.kind === "h2" || l.kind === "ul" || l.kind === "ol" || (l.kind === "p" && l.depth > 0));
+/** The words only, without the marks (Google, previews, short descriptions). */
+export const plainText = (text?: string | null) => linesOf(text ?? "").map((l) => l.text.replace(/\*\*([^*\n]+)\*\*/g, "$1")).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+const bold = (text: string): ReactNode => text.split(/(\*\*[^*\n]+\*\*)/).map((x, i) => (/^\*\*.+\*\*$/.test(x) ? <strong key={i} className="font-semibold">{x.slice(2, -2)}</strong> : <Fragment key={i}>{x}</Fragment>));
+
+/** A long text with its titles, bullets, numbered lists, indents and bold. Without any mark: the text itself, unchanged. */
+export function RichText({ text }: { text?: string | null }) {
+  const value = String(text ?? "");
+  const out = useMemo(() => {
+    if (!isRich(value)) return null;
+    const lines = linesOf(value);
+    const blocks: ReactNode[] = [];
+    for (let i = 0; i < lines.length; ) {
+      const l = lines[i];
+      if (l.kind === "blank") { i++; continue; }
+      if (l.kind === "h1" || l.kind === "h2") {
+        const Tag = l.kind === "h1" ? "h2" : "h3";
+        blocks.push(<Tag key={i} className={cn("font-semibold leading-snug", l.kind === "h1" ? "text-[1.45em]" : "text-[1.15em]", blocks.length > 0 && "!mt-[1.4em]")} style={l.kind === "h1" ? { fontFamily: "var(--font-title, inherit)" } : undefined}>{bold(l.text)}</Tag>);
+        i++;
+        continue;
+      }
+      if (l.kind === "ul" || l.kind === "ol") {
+        const group: Line[] = [];
+        while (i < lines.length && (lines[i].kind === "ul" || lines[i].kind === "ol")) group.push(lines[i++]);
+        blocks.push(
+          <ul key={"l" + i} className="list-none space-y-1.5 text-left [.text-center_&]:mx-auto [.text-center_&]:w-fit">
+            {group.map((x, k) => (
+              <li key={k} className="flex gap-2.5" style={x.depth ? { marginLeft: x.depth * 1.5 + "em" } : undefined}>
+                {x.kind === "ol" ? <span className="shrink-0 font-semibold tabular-nums">{x.n}.</span> : <span aria-hidden="true" className={cn("mt-[0.62em] size-[0.38em] shrink-0 rounded-full", x.depth % 2 ? "border border-current" : "bg-current opacity-70")} />}
+                <span className="min-w-0">{bold(x.text)}</span>
+              </li>
+            ))}
+          </ul>,
+        );
+        continue;
+      }
+      const group: Line[] = [];
+      while (i < lines.length && lines[i].kind === "p" && (!group.length || lines[i].depth === group[0].depth)) group.push(lines[i++]);
+      blocks.push(<p key={"p" + i} className="whitespace-pre-line" style={group[0].depth ? { marginLeft: group[0].depth * 1.5 + "em" } : undefined}>{group.map((x, k) => <Fragment key={k}>{k ? "\n" : ""}{bold(x.text)}</Fragment>)}</p>);
+    }
+    return blocks;
+  }, [value]);
+  return out ? <div className="space-y-3 whitespace-normal">{out}</div> : <>{value}</>;
+}
+
+/** Titles guessed in a text pasted without its layout: a short line without a full stop, at the start or after a break. */
+function guessTitles(text: string): string {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const list = (l?: string) => /^\s*(?:[*•▪◦‣\-–—]|\d{1,2}[.)])\s+\S/.test(l ?? "");
+  const next = (i: number) => lines.slice(i + 1).find((x) => x.trim());
+  let title = -9;
+  return lines
+    .map((l, i) => {
+      const t = l.trim();
+      const before = (lines[i - 1] ?? "").trim();
+      const starts = !before || (/[.!?…]$/.test(before) && !list(lines[i - 1]));
+      const own = t && t.length <= 70 && !/^#/.test(t) && !list(l) && !/[.!?…,;:]$/.test(t) && !/https?:|@/.test(t);
+      if (!own || !starts || title === i - 1 || !next(i)) return l;
+      title = i;
+      return (lines.slice(0, i).some((x) => x.trim()) ? "## " : "# ") + t;
+    })
+    .join("\n");
+}
+/** Text copied from Word, Google Docs, a website or a chat: its titles, lists, indents and bold become marks. */
+function fromHtml(html: string): string | null {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style,script,meta,title").forEach((x) => x.remove());
+  if (!doc.querySelector("li,h1,h2,h3,h4,h5,h6,b,strong")) return null;
+  const inline = (n: Node): string => {
+    if (n.nodeType === 3) return (n.textContent ?? "").replace(/\s+/g, " ");
+    if (!(n instanceof HTMLElement)) return "";
+    if (n.tagName === "BR") return "\n";
+    if (/^(UL|OL)$/.test(n.tagName)) return "";
+    const inner = [...n.childNodes].map(inline).join("");
+    const strong = (/^(B|STRONG)$/.test(n.tagName) && n.style.fontWeight !== "normal" && n.style.fontWeight !== "400") || Number(n.style.fontWeight) >= 600;
+    return strong && inner.trim() && !inner.includes("**") && !inner.includes("\n") ? inner.replace(/^(\s*)(.*?)(\s*)$/, "$1**$2**$3") : inner;
+  };
+  const out: string[] = [];
+  const walk = (n: Node, depth: number) => {
+    if (n.nodeType === 3) return void ((n.textContent ?? "").trim() && out.push(inline(n).trim(), ""));
+    if (!(n instanceof HTMLElement)) return;
+    if (/^H[1-6]$/.test(n.tagName)) return void out.push("", (n.tagName === "H1" ? "# " : "## ") + inline(n).replace(/\*\*/g, "").trim());
+    if (/^(UL|OL)$/.test(n.tagName)) {
+      let k = 0;
+      for (const li of n.children) {
+        if (/^(UL|OL)$/.test(li.tagName)) { walk(li, depth + 1); continue; }
+        const t = inline(li).trim().replace(/\s*\n\s*/g, " ");
+        if (t) out.push("  ".repeat(depth) + (n.tagName === "OL" ? `${++k}. ` : "* ") + t);
+        li.querySelectorAll(":scope > ul, :scope > ol").forEach((x) => walk(x, depth + 1));
+      }
+      if (!depth) out.push("");
+      return;
+    }
+    if ([...n.children].some((x) => /^(P|DIV|UL|OL|H[1-6]|SECTION|ARTICLE|TABLE|TBODY|TR|BLOCKQUOTE)$/.test(x.tagName) || x.querySelector("p,div,li,h1,h2,h3,h4"))) return void n.childNodes.forEach((x) => walk(x, depth));
+    const t = inline(n).trim();
+    if (t) out.push(t, ...(/^(P|DIV|BLOCKQUOTE)$/.test(n.tagName) ? [""] : []));
+  };
+  doc.body.childNodes.forEach((x) => walk(x, 0));
+  const text = out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return isRich(text) ? text : null;
+}
+
+/** The field of a long text: buttons for titles, bold, bullets and indents, layout kept when pasting, live preview. */
+export function RichTextarea({ value, onChange, className, rows, maxLength, placeholder, label }: { value: string; onChange: (v: string) => void; className?: string; rows?: number; maxLength?: number; placeholder?: string; label?: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [see, setSee] = useState(false);
+  // Typed as if by hand, so Ctrl+Z still works; else set directly.
+  const put = (from: number, to: number, text: string, sel?: [number, number]) => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(from, to);
+    let done = false;
+    try {
+      done = text ? document.execCommand("insertText", false, text) : document.execCommand("delete");
+    } catch {
+      done = false;
+    }
+    if (!done || el.value.slice(from, from + text.length) !== text) onChange(value.slice(0, from) + text + value.slice(to));
+    if (sel) requestAnimationFrame(() => el.setSelectionRange(sel[0], sel[1]));
+  };
+  /** Applies f to each whole line of the selection. */
+  const lines = (f: (l: string, i: number, all: string[]) => string) => {
+    const el = ref.current;
+    if (!el) return;
+    const from = value.lastIndexOf("\n", el.selectionStart - 1) + 1;
+    const stop = value.indexOf("\n", Math.max(from, el.selectionEnd - (el.selectionEnd > el.selectionStart && value[el.selectionEnd - 1] === "\n" ? 1 : 0)));
+    const to = stop < 0 ? value.length : stop;
+    const next = value.slice(from, to).split("\n").map(f).join("\n");
+    put(from, to, next, [from, from + next.length]);
+  };
+  const bare = (l: string) => l.replace(/^#{1,3}\s+/, "").replace(/^(\s*)(?:[*•▪◦‣\-–—]|\d{1,2}[.)])\s+/, "$1");
+  const title = (m: string) => lines((l) => (!l.trim() ? l : l.startsWith(m + " ") ? bare(l) : `${m} ${bare(l).trim()}`));
+  const list = (num: boolean) => {
+    let k = 0;
+    lines((l, _i, all) => {
+      if (!l.trim() && all.length > 1) return l;
+      const on = (num ? /^\s*\d{1,2}[.)]\s+/ : /^\s*[*•]\s+/).test(l);
+      const clean = bare(l);
+      const pad = clean.match(/^\s*/)![0];
+      return on ? clean : `${pad}${num ? `${++k}. ` : "* "}${clean.trim()}`;
+    });
+  };
+  const strong = () => {
+    const el = ref.current;
+    if (!el) return;
+    const [a, b] = [el.selectionStart, el.selectionEnd];
+    const t = value.slice(a, b);
+    if (!t.trim()) return put(a, b, "**texte**", [a + 2, a + 7]);
+    if (/^\*\*[\s\S]+\*\*$/.test(t)) return put(a, b, t.slice(2, -2), [a, b - 4]);
+    const next = t.split("\n").map((l) => (l.trim() ? l.replace(/^(\s*(?:[*•]\s+|\d{1,2}[.)]\s+|#{1,3}\s+)?)(.*?)(\s*)$/, "$1**$2**$3") : l)).join("\n");
+    put(a, b, next, [a, a + next.length]);
+  };
+  const tool = (text: ReactNode, name: string, run: () => void, on?: boolean) => (
+    <button key={name} type="button" title={name} aria-label={name} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={run} className={cn("min-h-9 min-w-9 rounded-xl px-2.5 text-sm transition hover:bg-black/5 dark:hover:bg-white/10", on && "bg-[var(--brand)]/10 text-[var(--brand)]")}>{text}</button>
+  );
+  return (
+    <div className="overflow-hidden rounded-2xl border border-neutral-300 bg-white focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/30 dark:border-neutral-700 dark:bg-neutral-900" data-usin-rich="">
+      <div role="toolbar" aria-label="Mise en forme" className="flex flex-wrap items-center gap-0.5 border-b border-black/5 bg-black/[0.02] px-1.5 py-1 text-neutral-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-neutral-200">
+        {!see && [
+          tool(<span className="text-base font-bold">Titre</span>, "Grand titre", () => title("#")),
+          tool(<span className="font-semibold">Sous-titre</span>, "Sous-titre", () => title("##")),
+          tool(<b>G</b>, "Gras", strong),
+          tool("• Puces", "Liste à puces", () => list(false)),
+          tool("1. Liste", "Liste numérotée", () => list(true)),
+          tool("⇤", "Moins de retrait", () => lines((l) => l.replace(/^(?: {1,2}|\t)/, ""))),
+          tool("⇥", "Plus de retrait", () => lines((l) => (l.trim() ? "  " + l : l))),
+          tool("Mettre en forme", "Mettre en forme : trouver les titres", () => put(0, value.length, guessTitles(value))),
+        ]}
+        <span className="ml-auto">{tool(see ? "Modifier" : "Aperçu", see ? "Revenir au texte" : "Voir le résultat", () => setSee(!see), see)}</span>
+      </div>
+      {see ? (
+        <div className="min-h-28 whitespace-pre-line p-4 text-base text-neutral-900 dark:text-neutral-100">{value ? <RichText text={value} /> : <span className="opacity-50">—</span>}</div>
+      ) : (
+        <textarea
+          ref={ref}
+          value={value}
+          rows={rows ?? 8}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          aria-label={label}
+          className={cn("block max-h-[60vh] min-h-32 w-full resize-y border-0 bg-transparent px-4 py-3 text-base text-neutral-900 outline-none [field-sizing:content] dark:text-neutral-100", className)}
+          onChange={(e) => onChange(e.target.value)}
+          onPaste={(e) => {
+            const html = e.clipboardData.getData("text/html");
+            const text = html ? fromHtml(html) : null;
+            if (!text) return;
+            e.preventDefault();
+            put(e.currentTarget.selectionStart, e.currentTarget.selectionEnd, text);
+          }}
+          onKeyDown={(e) => {
+            // Enter inside a list: the next item; on an empty item: the list ends.
+            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            const at = e.currentTarget.selectionStart;
+            if (at !== e.currentTarget.selectionEnd) return;
+            const from = value.lastIndexOf("\n", at - 1) + 1;
+            const m = value.slice(from, at).match(/^(\s*)([*•]|(\d{1,2})([.)]))\s+(.*)$/) ?? value.slice(from, at).match(/^(\s*)([*•]|(\d{1,2})([.)]))\s*()$/);
+            if (!m) return;
+            e.preventDefault();
+            if (!m[5].trim()) return put(from, at, "");
+            put(at, at, `\n${m[1]}${m[3] ? Number(m[3]) + 1 + m[4] : m[2]} `);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
   return (

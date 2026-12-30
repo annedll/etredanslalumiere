@@ -6,7 +6,7 @@ import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Pencil, Pla
 import { AccountInvite, rememberGuest } from "./auth";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
-import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
+import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, plainText, RichText, RichTextarea, Select, Skeleton, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
 import { startCheckout, confirmPayment } from "./payments";
 import { notify } from "./notify";
 import { useSeo } from "./seo";
@@ -275,7 +275,7 @@ export function ProductPage({ slug: given, base = "/boutique", cartPath = "/pani
   const [qty, setQty] = useState(1);
   useSeo({
     title: p?.title,
-    description: (p?.summary || p?.body || "").replace(/\s+/g, " ").slice(0, 160) || undefined,
+    description: plainText(p?.summary || p?.body).slice(0, 160) || undefined,
     image: p?.image_url || undefined,
     jsonLd: p
       ? { "@context": "https://schema.org", "@type": "Product", name: p.title, image: p.image_url || undefined, description: p.summary || undefined, offers: { "@type": "Offer", price: (p.price_cents / 100).toFixed(2), priceCurrency: "EUR", availability: p.stock !== null && p.stock <= 0 ? "https://schema.org/OutOfStock" : "https://schema.org/InStock" } }
@@ -301,7 +301,7 @@ export function ProductPage({ slug: given, base = "/boutique", cartPath = "/pani
           {max > 1 && <Stepper value={qty} max={max} onChange={setQty} />}
           <AddToCartButton product={p} qty={qty} cartPath={cartPath} size="lg" />
         </div>
-        {p.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{p.body}</div>}
+        {p.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300"><RichText text={p.body} /></div>}
         {p.kind === "digital" && <ProductMedia id={p.id} />}
       </div>
     </div>
@@ -703,13 +703,13 @@ function Playlist({ product, title, cover, c, reload }: { product: string; title
         </ol>
       )}
       <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-2">
-        {tr.text && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{tr.text}</div>}
+        {tr.text && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300"><RichText text={tr.text} /></div>}
         <Gallery urls={tr.images} />
         {(c.body || c.images.length > 0) && (
           <details open className="group rounded-2xl border border-black/10 p-4 dark:border-white/10">
             <summary className="flex cursor-pointer list-none items-center justify-between font-medium">{t("about")}<Plus className="size-4 transition group-open:rotate-45" /></summary>
             <div className="mt-3 space-y-4">
-              {c.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300">{c.body}</div>}
+              {c.body && <div className="whitespace-pre-line leading-relaxed text-neutral-700 dark:text-neutral-300"><RichText text={c.body} /></div>}
               <Gallery urls={c.images} />
             </div>
           </details>
@@ -1189,7 +1189,7 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
                 <details className="group" open={!!(m.text || m.images?.length)}>
                   <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm font-medium text-[var(--brand)]"><Plus className="size-4 transition group-open:rotate-45" /> Texte et images de cette piste</summary>
                   <div className="mt-2 space-y-3">
-                    <Textarea aria-label="Texte de la piste" placeholder="Ce que la personne lit pendant ou après l'écoute : intention, exercice, paroles…" value={m.text ?? ""} maxLength={20000} onChange={(e) => edit(k, { text: e.target.value })} />
+                    <RichTextarea label="Texte de la piste" rows={4} placeholder="Ce que la personne lit pendant ou après l'écoute : intention, exercice, paroles…" value={m.text ?? ""} maxLength={20000} onChange={(v) => edit(k, { text: v })} />
                     <PrivateThumbs paths={m.images ?? []} onRemove={(p) => edit(k, { images: (m.images ?? []).filter((y) => y !== p) })} />
                     <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => addImages(e.target.files, k)} /><ImagePlus className="size-4" /> {busy === "img" + k ? "Envoi…" : "Ajouter des images"}</label>
                   </div>
@@ -1209,7 +1209,7 @@ export function ProductExtrasButton({ row, autoOpen, onClosed }: { row: { id: st
           <section className="space-y-3">
             <h3 className="font-semibold">Texte d'accueil pour les acheteurs</h3>
             <p className="-mt-2 text-sm text-neutral-500">Visible après l'achat, en haut du lecteur. Pour la page de vente, utilisez le Résumé et la Description du produit.</p>
-            <Textarea aria-label="Introduction" placeholder="Comment profiter de ces méditations, dans quel ordre, à quel moment de la journée…" value={x.body} maxLength={20000} onChange={(e) => setX({ ...x, body: e.target.value })} />
+            <RichTextarea label="Introduction" rows={4} placeholder="Comment profiter de ces méditations, dans quel ordre, à quel moment de la journée…" value={x.body} maxLength={20000} onChange={(v) => setX({ ...x, body: v })} />
             <PrivateThumbs paths={x.images} onRemove={(p) => setX({ ...x, images: x.images.filter((y) => y !== p) })} />
             <label className={pick}><input type="file" multiple accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => addImages(e.target.files, null)} /><ImagePlus className="size-4" /> {busy === "images" ? "Envoi…" : "Ajouter des images"}</label>
           </section>
@@ -1434,7 +1434,7 @@ export function ShopProducts() {
         { key: "is_published", label: "En vente", type: "boolean", list: true },
         { key: "slug", label: "Adresse de la page", type: "slug" },
         { key: "summary", label: "Résumé", type: "textarea" },
-        { key: "body", label: "Description", type: "textarea" },
+        { key: "body", label: "Description", type: "textarea", rich: true },
         { key: "category", label: "Catégorie", hint: "Ex. Bougies, Livres… (filtres de la boutique)" },
         { key: "compare_cents", label: "Ancien prix (barré)", type: "money" },
         { key: "kind", label: "Type", type: "select", options: [{ value: "physical", label: "Objet (envoi ou retrait)" }, { value: "digital", label: "Numérique (fichier, vidéo ou son)" }] },

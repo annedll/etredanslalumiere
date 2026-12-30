@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, FolderTree, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
-import { useContent, useData, invalidate, useContact, Sections, manager } from "./content";
+import { Paragraphs, plainText, RichText, useContent, useData, invalidate, useContact, Sections, manager } from "./content";
 import { AgendaCalendar, CrudTable, WeeklyPlanner, SectionTitle, type AdminSection, type CalendarEvent } from "./admin";
 import { AddressInput, Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
 import { notify, scheduleReminder } from "./notify";
@@ -846,7 +846,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
   const categories = useCategories();
   const at = useServiceAt(slug);
   const s = at.service;
-  useSeo({ title: s?.title, description: (s?.summary || s?.body || "").replace(/\s+/g, " ").slice(0, 160) || undefined });
+  useSeo({ title: s?.title, description: plainText(s?.summary || s?.body).slice(0, 160) || undefined });
   const dates = useData<OpenSlot[]>(`booking:dates:${s?.id ?? ""}`, async () => {
     if (!supabase || !s || s.kind !== "session") return { data: [], error: null };
     return supabase.rpc("usin_open_slots", { p_from: new Date().toISOString(), p_to: new Date(Date.now() + 365 * 86400e3).toISOString(), p_service: s.id });
@@ -866,13 +866,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
         <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{s.title}</h1>
         {s.summary && <p className="text-lg text-neutral-700 dark:text-neutral-300">{s.summary}</p>}
         {s.body && (
-          <div className="space-y-3 leading-relaxed text-neutral-700 dark:text-neutral-300">
-            {s.body.split(/\n{2,}/).map((para, i) => (
-              <p key={i} className="whitespace-pre-line">
-                {para}
-              </p>
-            ))}
-          </div>
+          <Paragraphs text={s.body} className="leading-relaxed text-neutral-700 dark:text-neutral-300 [&>p+p]:!mt-3" />
         )}
       </div>
       <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
@@ -962,7 +956,7 @@ export function CategoryPage({ base = "/prestations" }: { base?: string }) {
   const { category = "" } = useParams();
   const cats = useCategories();
   const c = (cats.data ?? []).find((x) => x.slug === category) ?? (cats.data ?? []).find((x) => x.old_slugs?.includes(category));
-  useSeo({ title: c ? c.seo_title || c.label : undefined, description: c ? (c.seo_description || c.intro || "").replace(/\s+/g, " ").slice(0, 160) || undefined : undefined, noindex: Boolean(c && !c.is_published) });
+  useSeo({ title: c ? c.seo_title || c.label : undefined, description: c ? (c.seo_description || plainText(c.intro)).replace(/\s+/g, " ").slice(0, 160) || undefined : undefined, noindex: Boolean(c && !c.is_published) });
   if (cats.loading) return <Skeleton className="h-96" />;
   if (!c || !c.is_published) return <EmptyState title={t("noDates")} action={<ButtonLink to={base}>{t("more")}</ButtonLink>} />;
   if (c.slug !== category || (c.path && c.path !== `${base}/${category}`)) return <Navigate to={categoryUrl(c, base)} replace />;
@@ -987,7 +981,7 @@ function CategorySections({ c, base }: { c: BookingCategory; base: string }) {
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2">
               <div className="space-y-3">
                 <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{c.label}</h1>
-                {c.intro && <p className="whitespace-pre-line text-lg text-neutral-700 dark:text-neutral-300">{c.intro}</p>}
+                {c.intro && <div className="whitespace-pre-line text-lg text-neutral-700 dark:text-neutral-300"><RichText text={c.intro} /></div>}
                 {editMode && <ButtonLink to={manager.path ? manager.path + "?p=offers" : "/admin?s=offers"} size="sm" variant="secondary" className="mb-4">Modifier le nom, l'introduction et la photo (Catalogue)</ButtonLink>}
               </div>
               {c.image_url && <img src={c.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
@@ -1952,7 +1946,7 @@ export function BookingServices({ categories: given }: { categories?: { value: s
           { key: "duration_min", label: "Durée en minutes", type: "number", silent: true },
           { key: "slug", label: "Adresse", type: "slug" },
           { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
-          { key: "body", label: "Texte complet de la page", type: "textarea" },
+          { key: "body", label: "Texte complet de la page", type: "textarea", rich: true },
           { key: "duration_label", label: "Durée", input: (v, _set, row, setRow) => <DurationField key={row.id ?? "new"} value={v} minutes={row.duration_min} onChange={(label, min) => setRow({ ...row, duration_label: label, ...(min ? { duration_min: min } : {}) })} />, hint: "Ce que lisent les clients. Si chaque tarif a la sienne, elle s'écrit dans le tarif." },
           { key: "image_url", label: "Photo", type: "image" },
           { key: "modes", label: "Comment", type: "multi", options: [{ value: "onsite", label: "Sur place" }, { value: "online", label: "En ligne (visio)" }, { value: "distance", label: "À distance" }, { value: "home", label: "À domicile" }] },
@@ -2251,7 +2245,7 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
         { key: "category", label: "Catégorie", type: "select", options },
         { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
         { key: "summary", label: "Résumé (cartes et haut de page)", type: "textarea" },
-        { key: "body", label: "Texte complet de la page", type: "textarea" },
+        { key: "body", label: "Texte complet de la page", type: "textarea", rich: true },
         { key: "kind", label: "Comment on réserve", type: "select", section: "Réservation", options: [{ value: "appointment", label: "Rendez-vous (un créneau)" }, { value: "session", label: "En groupe (dates avec places)" }] },
         { key: "duration_label", label: "Durée", input: (v, _set, row, setRow) => <DurationField key={row.id ?? "new"} value={v} minutes={row.duration_min} onChange={(label, min) => setRow({ ...row, duration_label: label, ...(min ? { duration_min: min } : {}) })} />, hint: "Ce que lisent les clients. Si chaque tarif a la sienne, elle s'écrit dans le tarif." },
         { key: "duration_min", label: "Durée en minutes", type: "number", silent: true },
@@ -2369,7 +2363,7 @@ export function Catalogue({ edit, onDone }: { /** Only the window of this servic
                   { key: "label", label: "Nom", required: true, list: true },
                   { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
                   { key: "image_url", label: "Photo", type: "image" },
-                  { key: "intro", label: "Texte d'introduction", type: "textarea" },
+                  { key: "intro", label: "Texte d'introduction", type: "textarea", rich: true },
                   { key: "slug", label: "Adresse de la page", type: "slug", from: "label", required: true },
                   { key: "seo_title", label: "Titre dans Google" },
                   { key: "seo_description", label: "Description dans Google", type: "textarea" },
@@ -2544,7 +2538,7 @@ export function BookingCategories() {
         { key: "label", label: "Nom", required: true, list: true },
         { key: "slug", label: "Adresse de la page", type: "slug", from: "label", required: true, hint: "Ex. soins-energetiques" },
         { key: "is_published", label: "Visible sur le site", type: "boolean", list: true },
-        { key: "intro", label: "Texte d'introduction", type: "textarea" },
+        { key: "intro", label: "Texte d'introduction", type: "textarea", rich: true },
         { key: "image_url", label: "Photo", type: "image" },
         { key: "seo_title", label: "Titre dans Google", hint: "Vide = le nom. Idéal : activité + ville, 60 caractères au plus" },
         { key: "seo_description", label: "Description dans Google", type: "textarea", hint: "120 à 160 caractères" },

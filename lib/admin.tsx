@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { useLocation, useNavigate } from "react-router-dom";
 import { useContent, useData, invalidate } from "./content";
 import { languages } from "./i18n";
-import { AddressInput, Badge, Button, Card, Container, Dialog, EmptyState, Field, Input, Select, Skeleton, Stat, Switch, Tabs, Textarea, cn, confirmAction, setBadge, toast, useBadge, useUnsaved, canLeave } from "./ui";
+import { AddressInput, Badge, Button, Card, Container, Dialog, EmptyState, Field, Input, Select, Skeleton, Stat, Switch, Tabs, Textarea, cn, confirmAction, setBadge, toast, useBadge, useUnsaved, canLeave, RichTextarea } from "./ui";
 import { ImageEditor, uploadImage } from "./image-editor";
 import { LEGAL_PAGES, legalCountry, legalDefaultText, type LegalKind } from "./legal";
 import { useSeo } from "./seo";
@@ -709,6 +709,8 @@ export type Column = {
   below?: (value: any, set: (v: any) => void) => ReactNode;
   /** A field of its own instead of the usual one (it can change the other columns of the row too). */
   input?: (value: any, set: (v: any) => void, row: Row, setRow: (r: Row) => void) => ReactNode;
+  /** textarea: a long text shown with its titles, bullets, indents and bold (RichText): toolbar and preview. */
+  rich?: boolean;
   /** Saved with the row, changed by another field, never shown as a field. */
   silent?: boolean;
 };
@@ -847,6 +849,14 @@ function RowForm({ columns, row, onChange, wide, insert }: { columns: Column[]; 
             return (
               <div key={c.key} className={span}>
                 <Switch label={c.label} checked={Boolean(v)} onChange={set} />
+              </div>
+            );
+          if (c.rich)
+            return (
+              <div key={c.key} className={cn("min-w-0 space-y-1.5", span)}>
+                <span className="block text-sm font-medium text-neutral-800 dark:text-neutral-200">{c.label}</span>
+                <RichTextarea label={c.label} rows={wide ? 10 : 6} value={v ?? ""} onChange={set} />
+                {c.hint && <span className="block text-xs text-neutral-500">{c.hint}</span>}
               </div>
             );
           if (c.input)

@@ -77,6 +77,7 @@ function Crud({ table, title, fields, cols, select = "*", order = "created_at", 
     optionsFor: f.optionsFor ? (row: any) => f.optionsFor!(row).map(([value, l]) => ({ value, label: l })) : undefined,
     emptyLabel: f.emptyLabel,
     list: cols ? cols.includes(f.k) : undefined,
+    rich: f.k === "body" && f.type === "textarea",
   }));
   return <CrudTable table={table} title={title} columns={columns} select={select} orderBy={order} ascending={asc} defaults={defaults} actions={actions} label={label} noCreate={noCreate} where={where} />;
 }

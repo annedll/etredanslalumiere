@@ -2,7 +2,7 @@
 // dates). Do not edit. Used by <Sections> of ./content: « Sections de la page » → « + Ajouter une section ».
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { canLeave, useUnsaved } from "./ui";
+import { canLeave, RichText, RichTextarea, useUnsaved } from "./ui";
 import { useContent, useData, imgProps, getConsent, ImagePicker, useContact as useContactInfo, StyledText, ButtonWords, buttonStyle, cleanFor, cornersVars, imageFrameRadius, isDarkColor, safeLink, seenOf, StyleEditor, TextSheet, type SeenStyle, type TextStyle } from "./content";
 import { Sheet } from "./mobile";
 import { languages } from "./i18n";
@@ -464,7 +464,7 @@ function Head({ b, center }: { b: Block; center?: boolean }) {
     <div className={cx("mb-8 max-w-3xl space-y-3", center && "mx-auto text-center")}>
       {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
       {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
-      {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-80"><Tx f="text">{b.text}</Tx></p>}
+      {b.text && <div className="whitespace-pre-line text-lg leading-relaxed opacity-80"><Tx f="text"><RichText text={b.text} /></Tx></div>}
     </div>
   );
 }
@@ -537,7 +537,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
     <div className={cx("space-y-4", b.align === "center" && "text-center")}>
       {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
       {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
-      {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
+      {b.text && <div className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text"><RichText text={b.text} /></Tx></div>}
       <Btn b={b} dark={dark} className="mt-2" />
     </div>
   );
@@ -552,7 +552,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
           <div className="space-y-5">
             {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
             {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
+            {b.text && <div className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text"><RichText text={b.text} /></Tx></div>}
             {b.note && <p className="pt-2 text-4xl text-[var(--brand)] [[data-dark]_&]:text-white" style={{ fontFamily: "var(--font-title, cursive)" }}><Tx f="note">{b.note}</Tx></p>}
             <Btn b={b} dark={dark} className="mt-2" />
           </div>
@@ -571,7 +571,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
           <div className="space-y-5">
             {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
             {b.title && <h2 className="text-4xl font-light leading-tight tracking-tight sm:text-6xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-80"><Tx f="text">{b.text}</Tx></p>}
+            {b.text && <div className="whitespace-pre-line text-lg leading-relaxed opacity-80"><Tx f="text"><RichText text={b.text} /></Tx></div>}
             <Btn b={b} dark={dark} />
           </div>
           {b.image && <Pic className="aspect-[16/9] w-full rounded-3xl" sizes="(min-width: 1024px) 768px, 100vw" />}
@@ -593,7 +593,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
             {b.image && <Pic className="mt-6 aspect-[4/5] w-full rounded-2xl" sizes="(min-width: 768px) 40vw, 100vw" />}
           </div>
           <div className="space-y-6 md:col-span-7 md:pt-12">
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85 first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:font-semibold first-letter:leading-none first-letter:text-[var(--brand)] md:columns-2 md:gap-8"><Tx f="text">{b.text}</Tx></p>}
+            {b.text && <div className="whitespace-pre-line text-lg leading-relaxed opacity-85 first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:font-semibold first-letter:leading-none first-letter:text-[var(--brand)] md:columns-2 md:gap-8"><Tx f="text"><RichText text={b.text} /></Tx></div>}
             <Btn b={b} dark={dark} />
           </div>
         </div>
@@ -604,7 +604,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
           <Pic className="mx-auto aspect-[4/5] w-full max-w-md rounded-t-full rounded-b-[2rem] shadow-xl" sizes="(min-width: 768px) 45vw, 100vw" />
           <div className="space-y-5">
             {b.title && <p className="text-4xl leading-snug text-[var(--brand)] sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title" quoted>{b.title}</Tx></p>}
-            {b.text && <p className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text">{b.text}</Tx></p>}
+            {b.text && <div className="whitespace-pre-line text-lg leading-relaxed opacity-85"><Tx f="text"><RichText text={b.text} /></Tx></div>}
             <Btn b={b} dark={dark} />
           </div>
         </div>
@@ -1236,7 +1236,7 @@ function PromoBlock({ b, dark }: { b: Block; dark: boolean }) {
     <div className="space-y-4">
       {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-75"><Tx f="kicker">{b.kicker}</Tx></p>}
       {b.title && <h2 className="text-3xl font-semibold leading-tight sm:text-5xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
-      {b.text && <p className="whitespace-pre-line text-lg opacity-85"><Tx f="text">{b.text}</Tx></p>}
+      {b.text && <div className="whitespace-pre-line text-lg opacity-85"><Tx f="text"><RichText text={b.text} /></Tx></div>}
       {b.until && <Countdown until={b.until} />}
       <Btn b={b} dark={dark} className="mt-2" />
     </div>
@@ -1319,7 +1319,7 @@ function FaqBlock({ b, dark }: { b: Block; dark: boolean }) {
           </div>
           <div className={cx("rounded-3xl p-6 md:col-span-3 md:p-8", card(dark))}>
             <p className="mb-3 text-xl font-semibold"><Ti x={items[open]} f="q">{items[open]?.q}</Ti></p>
-            <p className="whitespace-pre-line leading-relaxed opacity-85"><Ti x={items[open]} f="a">{items[open]?.a}</Ti></p>
+            <div className="whitespace-pre-line leading-relaxed opacity-85"><Ti x={items[open]} f="a"><RichText text={items[open]?.a} /></Ti></div>
           </div>
         </div>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) }) }} />
@@ -1332,7 +1332,7 @@ function FaqBlock({ b, dark }: { b: Block; dark: boolean }) {
         {items.map((x, i) => (
           <details key={i} className={cx("group rounded-2xl p-5", card(dark))} open={i === 0}>
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold"><Ti x={x} f="q">{x.q}</Ti><span aria-hidden className="text-xl transition group-open:rotate-45">+</span></summary>
-            <p className="mt-3 whitespace-pre-line leading-relaxed opacity-85"><Ti x={x} f="a">{x.a}</Ti></p>
+            <div className="mt-3 whitespace-pre-line leading-relaxed opacity-85"><Ti x={x} f="a"><RichText text={x.a} /></Ti></div>
           </details>
         ))}
       </div>
@@ -1516,7 +1516,7 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
         {b.title && <p className="text-sm font-semibold uppercase tracking-widest opacity-60"><Tx f="title">{b.title}</Tx></p>}
         {logo(x, "h-14")}
         {x.logo && x.name && <p className="text-2xl font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>}
-        {x.text && <p className="whitespace-pre-line text-lg opacity-85"><Ti x={x} f="text">{x.text}</Ti></p>}
+        {x.text && <div className="whitespace-pre-line text-lg opacity-85"><Ti x={x} f="text"><RichText text={x.text} /></Ti></div>}
         {go(x)}
       </div>
     </div>
@@ -1536,7 +1536,7 @@ function HeroBlock({ b, dark }: { b: Block; dark: boolean }) {
     <div className={cx("space-y-5", b.align === "center" && "text-center")}>
       {b.kicker && <p className="inline-block rounded-full bg-[var(--brand)]/10 px-4 py-1.5 text-sm font-medium text-[var(--brand)] [[data-dark]_&]:bg-white/15 [[data-dark]_&]:text-white"><Tx f="kicker">{b.kicker}</Tx></p>}
       <h1 className={cx(big, "font-semibold leading-[1.05]")} style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h1>
-      {b.text && <p className="max-w-2xl whitespace-pre-line text-lg leading-relaxed opacity-85 sm:text-xl [.text-center_&]:mx-auto"><Tx f="text">{b.text}</Tx></p>}
+      {b.text && <div className="max-w-2xl whitespace-pre-line text-lg leading-relaxed opacity-85 sm:text-xl [.text-center_&]:mx-auto"><Tx f="text"><RichText text={b.text} /></Tx></div>}
       {btns(light)}
     </div>
   );
@@ -1633,7 +1633,7 @@ function MapBlock({ b, dark }: { b: Block; dark: boolean }) {
     <div className="space-y-3">
       {b.title && <h2 className="text-2xl font-semibold sm:text-3xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
       <p className="text-lg font-medium">{address}</p>
-      {b.text && <p className="whitespace-pre-line opacity-80"><Tx f="text">{b.text}</Tx></p>}
+      {b.text && <div className="whitespace-pre-line opacity-80"><Tx f="text"><RichText text={b.text} /></Tx></div>}
       <a href={dir} target="_blank" rel="noopener" className={btnCls(dark)}>{t("directions")} ↗</a>
     </div>
   );
@@ -2089,7 +2089,7 @@ function ContactMore({ b, dark, form }: { b: Block; dark: boolean; form: ReactNo
           {b.title && <h2 className="text-3xl font-semibold sm:text-4xl" style={{ fontFamily: "var(--font-title, inherit)" }}><Tx f="title">{b.title}</Tx></h2>}
           {b.text && <p className="text-lg opacity-80"><Tx f="text">{b.text}</Tx></p>}
           {lines}
-          {b.note && <div className={cx("flex gap-3 rounded-3xl p-5", card(dark))}><Ico n="clock" className="mt-0.5 size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" /><p className="whitespace-pre-line leading-relaxed"><Tx f="note">{b.note}</Tx></p></div>}
+          {b.note && <div className={cx("flex gap-3 rounded-3xl p-5", card(dark))}><Ico n="clock" className="mt-0.5 size-5 shrink-0 text-[var(--brand)] [[data-dark]_&]:text-white" /><div className="whitespace-pre-line leading-relaxed"><Tx f="note"><RichText text={b.note} /></Tx></div></div>}
         </div>
         <div className="md:col-span-3">{form}</div>
       </div>
@@ -2701,7 +2701,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
         {tab === "text" && <section className="space-y-3">
           {can("kicker") && styled("kicker", t("kicker"), <input className={field} value={tx("kicker")} onChange={(e) => setTx("kicker", e.target.value)} />)}
           {can("title") && styled("title", t("title"), <input className={field} value={tx("title")} onChange={(e) => setTx("title", e.target.value)} />)}
-          {can("text") && styled("text", b.type === "map" ? t("hoursText") : t("text"), <textarea className={field + " min-h-24"} value={tx("text")} onChange={(e) => setTx("text", e.target.value)} />)}
+          {can("text") && styled("text", b.type === "map" ? t("hoursText") : t("text"), <RichTextarea label={t("text")} rows={5} value={tx("text")} onChange={(v) => setTx("text", v)} />)}
           {asPage && <p className="rounded-xl bg-[var(--brand)]/10 p-3 text-sm">{t("pageOwn")}</p>}
           {can("image") && ["text", "promo", "partner", "newsletter", "hero"].includes(b.type) && main && <ImageField label={t("image")} value={b.image} onChange={(v) => set({ image: v })} />}
           {!asPage && main && b.image && ["text", "promo", "partner", "newsletter", "hero"].includes(b.type) && !["overlay", "tall", "full"].includes(b.layout) && <ShapePicker value={b.shape} onChange={(v) => set({ shape: v })} />}
@@ -2771,7 +2771,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
                     if (f.kind === "check") return main ? <label key={f.k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(x[f.k])} onChange={(e) => upd(e.target.checked)} /> {t(f.label)}</label> : null;
                     if (f.kind === "url" && !main) return null;
                     return f.kind === "area" ? (
-                      <textarea key={f.k} className={field + " min-h-20"} placeholder={t(f.label)} aria-label={t(f.label)} value={(x[f.k] as string) ?? ""} onChange={(e) => upd(e.target.value)} />
+                      f.k === "features" ? <textarea key={f.k} className={field + " min-h-20"} placeholder={t(f.label)} aria-label={t(f.label)} value={(x[f.k] as string) ?? ""} onChange={(e) => upd(e.target.value)} /> : <RichTextarea key={f.k} label={t(f.label)} placeholder={t(f.label)} rows={3} value={(x[f.k] as string) ?? ""} onChange={upd} />
                     ) : (
                       <input key={f.k} className={field} inputMode={f.kind === "url" ? "url" : undefined} placeholder={f.kind === "url" ? "/page ou https://…" : t(f.label)} aria-label={t(f.label)} list={f.kind === "url" ? "usin-pages" : undefined} value={(x[f.k] as string) ?? ""} onChange={(e) => upd(e.target.value)} />
                     );
