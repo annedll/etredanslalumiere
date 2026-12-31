@@ -26,6 +26,8 @@ export type NotifyData = {
   message?: string;
   service?: string;
   /** ISO date of the appointment / order. */
+  /** End of the (first) date, for the calendars. */
+  end?: string;
   date?: string;
   /** Ready-made date label, e.g. "mardi 14 novembre à 10 h". */
   when?: string;

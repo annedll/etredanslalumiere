@@ -1089,7 +1089,7 @@ function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
   const day = (d: string) => new Date(d).toLocaleDateString(lang, { day: "numeric" });
   const month = (d: string) => new Date(d).toLocaleDateString(lang, { month: "short" });
   const when = (d: string) => new Date(d).toLocaleDateString(lang, { weekday: "long" }) + " · " + new Date(d).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-  const places = (s: OpenSlot) => (s.places_left <= 0 ? t("full") : s.capacity > 1 ? `${s.places_left} ${t("places")}` : "");
+  const places = (s: OpenSlot) => [(s.sessions?.length ?? 0) > 1 ? `${s.sessions!.length} ${lang === "nl" ? "data" : "dates"}` : "", s.places_left <= 0 ? t("full") : s.capacity > 1 ? `${s.places_left} ${t("places")}` : ""].filter(Boolean).join(" · ");
   const head = <Head b={b} center={b.layout !== "list"} />;
   if (b.layout === "calendar") return <div>{head}<MonthCalendar rows={rows} dark={dark} lang={lang} url={(sv) => serviceUrl(sv, cats)} when={when} places={places} /></div>;
   if (b.layout === "cards")

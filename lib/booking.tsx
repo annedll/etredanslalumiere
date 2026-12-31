@@ -92,7 +92,8 @@ export type BookingService = {
   /** Former addresses, and the service it was brought into (« Réunir »). */
   old_slugs?: string[]; merged_into?: string | null;
 };
-export type OpenSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; places_left: number; co_host?: string | null };
+export type SlotDate = { label?: string; starts_at: string; ends_at: string };
+export type OpenSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; places_left: number; /** A course on several dates: each of them. */ sessions?: SlotDate[] | null; co_host?: string | null };
 type PlanItem = { date: string; amount_cents: number };
 
 export const money = (cents: number, lang = "fr") => new Intl.NumberFormat(lang, { style: "currency", currency: "EUR" }).format((cents || 0) / 100);
@@ -103,8 +104,36 @@ const fmtTime = (s: string, lang: string) => new Date(s).toLocaleTimeString(lang
 const fmtDateTime = (s: string, lang: string) => `${fmtDay(s, lang)} · ${fmtTime(s, lang)}`;
 const lasts = (s: { starts_at: string; ends_at: string }) => +new Date(s.ends_at) - +new Date(s.starts_at) > 16 * 3600e3;
 /** With its last day and its hours: « samedi 3 avril → dimanche 4 avril · 09:00 – 17:00 ». */
-const fmtSpan = (s: { starts_at: string; ends_at?: string }, lang: string) =>
-  !s.ends_at ? fmtDateTime(s.starts_at, lang) : `${fmtDay(s.starts_at, lang)}${lasts(s as OpenSlot) ? ` → ${fmtDay(s.ends_at, lang)}` : ""} · ${fmtTime(s.starts_at, lang)} – ${fmtTime(s.ends_at, lang)}`;
+const stepsOf = (s?: { sessions?: SlotDate[] | null } | null) => (Array.isArray(s?.sessions) ? s!.sessions! : []);
+/** The first date alone: what a reminder, a calendar or an email is about. */
+const firstOf = (s: { starts_at: string; ends_at: string; sessions?: SlotDate[] | null }) => stepsOf(s)[0] ?? s;
+const DATES: Record<string, string> = { fr: "{n} dates, du {a} au {b}", en: "{n} dates, from {a} to {b}", nl: "{n} data, van {a} tot {b}" };
+export const fmtSpan = (s: { starts_at: string; ends_at?: string; sessions?: SlotDate[] | null }, lang: string): string =>
+  stepsOf(s).length > 1 && s.ends_at ? (DATES[lang] ?? DATES.fr).replace("{n}", String(stepsOf(s).length)).replace("{a}", fmtShort(s.starts_at, lang)).replace("{b}", fmtShort(s.ends_at, lang))
+  : !s.ends_at ? fmtDateTime(s.starts_at, lang) : `${fmtDay(s.starts_at, lang)}${lasts(s as OpenSlot) ? ` → ${fmtDay(s.ends_at, lang)}` : ""} · ${fmtTime(s.starts_at, lang)} – ${fmtTime(s.ends_at, lang)}`;
+
+const PROGRAM: Record<string, [string, string]> = { fr: ["Voir les {n} dates", "Voir moins"], en: ["See the {n} dates", "See less"], nl: ["Bekijk de {n} data", "Minder tonen"] };
+/** The dates of a course that has several (« Week-end 1 : samedi 6 mars → dimanche 7 mars »); nothing for the others. */
+export function SlotProgram({ slot, open, className }: { slot?: { sessions?: SlotDate[] | null } | null; /** All the dates at once. */ open?: boolean; className?: string }) {
+  const { lang } = useContent();
+  const [all, setAll] = useState(Boolean(open));
+  const list = stepsOf(slot);
+  if (list.length < 2) return null;
+  const w = PROGRAM[lang] ?? PROGRAM.fr;
+  const short = list.length > 4 && !all;
+  return (
+    <div className={cn("space-y-1 text-sm normal-case", className)}>
+      <ol className="space-y-1.5 border-l-2 border-[var(--brand)]/30 pl-3">
+        {(short ? list.slice(0, 3) : list).map((d, i) => (
+          <li key={i} className="min-w-0 break-words text-neutral-700 dark:text-neutral-300">
+            {d.label && <span className="font-semibold text-neutral-900 dark:text-neutral-100">{d.label} : </span>}{fmtSpan(d, lang)}
+          </li>
+        ))}
+      </ol>
+      {list.length > 4 && !open && <button type="button" className="min-h-9 font-medium text-[var(--brand)] underline underline-offset-4" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAll(!all); }}>{all ? w[1] : w[0].replace("{n}", String(list.length))}</button>}
+    </div>
+  );
+}
 
 /** Loads the published services with their prices (sorted). */
 export function useServices() {
@@ -263,6 +292,13 @@ function Choice({ on, onClick, title, sub, icon }: { on: boolean; onClick: () =>
   );
 }
 
+/** A reminder before each date of a course, or the only one of an appointment. */
+function remindAll(s: OpenSlot, data: Parameters<typeof scheduleReminder>[1], supabase: Parameters<typeof scheduleReminder>[2]) {
+  const list = stepsOf(s);
+  if (list.length < 2) return void scheduleReminder(s.starts_at, { ...data, date: s.starts_at }, supabase);
+  for (const d of list) void scheduleReminder(d.starts_at, { ...data, service: [data.service, d.label].filter(Boolean).join(" – "), date: d.starts_at }, supabase);
+}
+
 /** Something already chosen on another page: read, and changed on demand. */
 function Picked({ title, sub, onChange }: { title: string; sub?: string; onChange?: () => void }) {
   const t = useT();
@@ -331,6 +367,7 @@ function LevelDates({ levels, slots, value, onChange }: { levels: BookingPrice[]
                   <Choice key={s.id} on={value[l.id]?.id === s.id} onClick={() => pick(s)} title={<span className="first-letter:uppercase">{fmtSpan(s, lang)}</span>} sub={[s.is_online ? t("online") : s.location, s.capacity > 1 ? t("placesLeft").replace("{n}", String(s.places_left)) : ""].filter(Boolean).join(" · ")} />
                 ))}
                 <Choice on={!value[l.id]} onClick={() => pick(null)} title={t("later")} />
+                <SlotProgram slot={value[l.id]} className="sm:col-span-2" />
               </div>
             ) : (
               <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("noLevelDate")}</p>
@@ -472,14 +509,14 @@ export function BookingPage({
                   <span className="block font-semibold">{d.label}</span>
                   <span className="block text-neutral-600 dark:text-neutral-400">{d.slot ? fmtSpan(d.slot, lang) : t("toFix")}</span>
                 </span>
-                {d.slot && <AddToCalendar title={d.label} start={new Date(d.slot.starts_at)} end={new Date(d.slot.ends_at)} location={d.slot.location || home || undefined} />}
+                {d.slot && <AddToCalendar title={d.label} start={new Date(d.slot.starts_at)} end={new Date(firstOf(d.slot).ends_at)} dates={stepsOf(d.slot)} location={d.slot.location || home || undefined} />}
               </li>
             ))}
           </ul>
         )}
         {done.slot && !done.dates && (
           <div className="flex justify-center">
-            <AddToCalendar title={done.title} start={new Date(done.slot.starts_at)} end={new Date(done.slot.ends_at)} location={done.slot.location || home || undefined} />
+            <AddToCalendar title={done.title} start={new Date(done.slot.starts_at)} end={new Date(firstOf(done.slot).ends_at)} dates={stepsOf(done.slot)} location={done.slot.location || home || undefined} />
           </div>
         )}
         {done.gift > 0 && (
@@ -549,13 +586,13 @@ export function BookingPage({
     const base = { name: `${f.first_name} ${f.last_name}`.trim(), email: f.email, phone: f.phone, service: title, reference: res.id, url: "/compte" };
     // Paid online: the booking is announced by Usin once Stripe confirms the payment (never for an abandoned payment).
     const paysOnline = res.status === "pending" && !!res.payment_id && !!res.amount_cents;
-    if (!paysOnline) notify("booking.new", { ...base, date: first.starts_at, message: [where || (first.is_online ? t("online") : ""), ...(planned ?? []).map((d) => `${d.label} : ${d.slot ? fmtSpan(d.slot, lang) : t("toFix")}`), f.message].filter(Boolean).join("\n") }, supabase);
+    if (!paysOnline) notify("booking.new", { ...base, date: first.starts_at, end: firstOf(first).ends_at, message: [where || (first.is_online ? t("online") : ""), ...(planned ?? []).map((d) => `${d.label} : ${d.slot ? fmtSpan(d.slot, lang) : t("toFix")}`), ...(planned ? [] : stepsOf(first).map((d) => [d.label, fmtSpan(d, lang)].filter(Boolean).join(" : "))), f.message].filter(Boolean).join("\n") }, supabase);
     if (planned) {
       // A reminder before each date; the review is asked once everything is over.
-      for (const d of planned) if (d.slot) scheduleReminder(d.slot.starts_at, { ...base, service: d.label, date: d.slot.starts_at }, supabase);
+      for (const d of planned) if (d.slot) remindAll(d.slot, { ...base, service: d.label }, supabase);
       if (planned.every((d) => d.slot)) scheduleReviewRequest(chosen[chosen.length - 1].ends_at, base, supabase);
     } else {
-      scheduleReminder(first.starts_at, base, supabase);
+      remindAll(first, base, supabase);
       scheduleReviewRequest(first.ends_at, base, supabase);
     }
     invalidate("booking:");
@@ -729,6 +766,7 @@ export function BookingPage({
                     </button>
                   ))}
               </div>
+              <SlotProgram slot={slot} open className="rounded-2xl bg-[var(--brand)]/8 p-4" />
             </div>
           )}
           {errs.slot && <p className="text-sm text-red-600">{errs.slot}</p>}
@@ -947,6 +985,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
                   <span className="min-w-0 text-sm capitalize">
                     {s.prices.length > 1 && s.prices.find((p) => p.id === d.price_id)?.label && <span className="block font-semibold normal-case">{s.prices.find((p) => p.id === d.price_id)!.label}</span>}
                     {fmtSpan(d, lang)}
+                    <SlotProgram slot={d} className="mt-1.5" />
                     {d.location && <span className="block truncate text-xs opacity-70">{d.location}</span>}
                   </span>
                   {d.places_left > 0 ? (
@@ -1067,6 +1106,7 @@ export function SessionList({ bookPath = "/reserver", limit = 12 }: { bookPath?:
               <CalendarDays className="size-4 shrink-0" />
               {fmtSpan(s, lang)}
             </p>
+            <SlotProgram slot={s} />
             {(s.location || s.is_online) && (
               <p className="flex items-start gap-2 break-words text-sm text-neutral-600 dark:text-neutral-400">
                 {s.is_online ? <Video className="mt-0.5 size-4 shrink-0" /> : <MapPin className="mt-0.5 size-4 shrink-0" />}
@@ -1093,19 +1133,19 @@ export function SessionList({ bookPath = "/reserver", limit = 12 }: { bookPath?:
 type BookingRow = {
   id: string; status: string; total_cents: number; paid_cents: number; plan: PlanItem[]; first_name: string; last_name: string; email: string; phone: string | null;
   message: string | null; location: string | null; mode: string | null; created_at: string; slot_id: string | null; service_id?: string | null;
-  service: { title: string; kind: string } | null; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean } | null;
+  service: { title: string; kind: string } | null; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean; sessions?: SlotDate[] | null } | null;
   payments?: { id: string; amount_cents: number; label: string | null; method: string; status: string; paid_at: string | null }[];
 };
 
 const STATUS_TONE: Record<string, "brand" | "neutral" | "success" | "warning" | "danger"> = { pending: "warning", confirmed: "brand", partial: "warning", paid: "success", done: "neutral", cancelled: "danger" };
 
-type PackDate = { id: string; booking_id: string; price_id: string | null; slot_id: string | null; label: string; sort_order: number; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean } | null };
+type PackDate = { id: string; booking_id: string; price_id: string | null; slot_id: string | null; label: string; sort_order: number; slot: { starts_at: string; ends_at: string; location: string | null; is_online: boolean; sessions?: SlotDate[] | null } | null };
 /** The dates of the packs the person can see (theirs, or all of them for the manager). */
 export function usePackDates() {
   const { supabase, session } = useContent();
   const q = useData<PackDate[]>(session ? `booking:packs:${session.user.id}` : null, async () => {
     if (!supabase) return { data: [], error: null };
-    const { data, error } = await supabase.from("usin_booking_dates").select("*, slot:usin_slots(starts_at, ends_at, location, is_online)").order("sort_order").limit(2000);
+    const { data, error } = await supabase.from("usin_booking_dates").select("*, slot:usin_slots(*)").order("sort_order").limit(2000);
     return { data: error ? [] : ((data ?? []) as PackDate[]), error: null };
   });
   const map = useMemo(() => {
@@ -1141,8 +1181,8 @@ export function PackDates({ booking, dates, admin }: { booking: { id: string; st
     toast(admin ? "Date enregistrée ✓" : t("dateSet"));
     if (s) {
       const data = { name: `${booking.first_name} ${booking.last_name}`.trim(), email: booking.email, phone: booking.phone ?? undefined, service: fullName(sv?.title ?? "", d.label), reference: booking.id, url: "/compte", date: s.starts_at };
-      notify("booking.new", { ...data, message: s.is_online ? t("online") : s.location ?? "" }, supabase);
-      scheduleReminder(s.starts_at, data, supabase);
+      notify("booking.new", { ...data, end: firstOf(s).ends_at, message: [s.is_online ? t("online") : s.location ?? "", ...stepsOf(s).map((x) => [x.label, fmtSpan(x, lang)].filter(Boolean).join(" : "))].filter(Boolean).join("\n") }, supabase);
+      remindAll(s, data, supabase);
       const all = dates.map((x) => (x.id === d.id ? s : x.slot));
       if (!d.slot && all.every(Boolean)) scheduleReviewRequest(all.map((x) => x!.ends_at).sort().pop()!, { ...data, service: sv?.title }, supabase);
     }
@@ -1166,7 +1206,7 @@ export function PackDates({ booking, dates, admin }: { booking: { id: string; st
                 </span>
               </span>
               {admin && active && edit !== d.id && <Button size="sm" variant="ghost" onClick={() => { setEdit(d.id); setPick(""); }}>{d.slot ? "Changer" : "Fixer la date"}</Button>}
-              {!admin && d.slot && +new Date(d.slot.starts_at) > Date.now() && active && <AddToCalendar title={d.label} start={new Date(d.slot.starts_at)} end={new Date(d.slot.ends_at)} location={d.slot.location || undefined} />}
+              {!admin && d.slot && +new Date(d.slot.starts_at) > Date.now() && active && <AddToCalendar title={d.label} start={new Date(d.slot.starts_at)} end={new Date(firstOf(d.slot).ends_at)} dates={stepsOf(d.slot)} location={d.slot.location || undefined} />}
             </div>
             {open && (list.length || (admin && d.slot) ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -1222,7 +1262,7 @@ export function MyBookings() {
   const [busy, setBusy] = useState("");
   const q = useData<BookingRow[]>(`booking:mine:${session?.user.id ?? ""}`, async () => {
     if (!supabase || !session) return { data: [], error: null };
-    return supabase.from("usin_bookings").select("*, service:usin_services(title, kind), slot:usin_slots(starts_at, ends_at, location, is_online), payments:usin_booking_payments(*)").order("created_at", { ascending: false }).limit(200);
+    return supabase.from("usin_bookings").select("*, service:usin_services(title, kind), slot:usin_slots(*), payments:usin_booking_payments(*)").order("created_at", { ascending: false }).limit(200);
   });
   const packs = usePackDates();
   if (!session) return null;
@@ -1230,7 +1270,7 @@ export function MyBookings() {
   const rows = (q.data ?? []).filter((r) => r.status !== "pending" || r.paid_cents > 0);
   if (!rows.length) return <EmptyState title={t("none")} action={<ButtonLink to="/reserver">{t("book")}</ButtonLink>} />;
   const now = Date.now();
-  const upcoming = rows.filter((r) => r.status !== "cancelled" && (!r.slot || +new Date(r.slot.starts_at) > now || packs.of(r.id).some((d) => !d.slot || +new Date(d.slot.starts_at) > now))).sort((a, b) => +new Date(a.slot?.starts_at ?? 0) - +new Date(b.slot?.starts_at ?? 0));
+  const upcoming = rows.filter((r) => r.status !== "cancelled" && (!r.slot || +new Date(stepsOf(r.slot).length ? r.slot.ends_at : r.slot.starts_at) > now || packs.of(r.id).some((d) => !d.slot || +new Date(d.slot.starts_at) > now))).sort((a, b) => +new Date(a.slot?.starts_at ?? 0) - +new Date(b.slot?.starts_at ?? 0));
   const past = rows.filter((r) => !upcoming.includes(r));
 
   const payNext = async (r: BookingRow, all: boolean) => {
@@ -1271,6 +1311,7 @@ export function MyBookings() {
           <div className="min-w-0">
             <p className="font-semibold text-neutral-900 dark:text-neutral-100">{r.service?.title ?? "—"}</p>
             {r.slot && !packs.of(r.id).length && <p className="text-sm capitalize text-neutral-700 dark:text-neutral-300">{fmtSpan(r.slot, lang)}</p>}
+            {r.slot && !packs.of(r.id).length && <SlotProgram slot={r.slot} className="mt-2" />}
             {!packs.of(r.id).length && (r.location || r.slot?.is_online) && <p className="break-words text-sm text-neutral-600 dark:text-neutral-400">{r.slot?.is_online ? t("online") : r.location}</p>}
           </div>
           <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{t("s_" + r.status)}</Badge>
@@ -1301,7 +1342,7 @@ export function MyBookings() {
               {t("payAll")} ({money(due, lang)})
             </Button>
           )}
-          {isFuture && r.status !== "cancelled" && r.slot && <AddToCalendar title={r.service?.title ?? ""} start={new Date(r.slot.starts_at)} end={new Date(r.slot.ends_at)} location={r.location || undefined} />}
+          {isFuture && r.status !== "cancelled" && r.slot && <AddToCalendar title={r.service?.title ?? ""} start={new Date(r.slot.starts_at)} end={new Date(firstOf(r.slot).ends_at)} dates={stepsOf(r.slot)} location={r.location || undefined} />}
           {isFuture && r.status !== "cancelled" && (
             <Button size="sm" variant="ghost" onClick={() => cancel(r)}>
               {t("cancel")}
@@ -1332,16 +1373,16 @@ export function MyBookings() {
 
 // ------------------------------------------------------------------ management
 
-type AdminSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; status: string; note: string | null; co_host?: string | null; service: { title: string; kind: string } | null; bookings: { id: string; first_name: string; last_name: string; status: string; created_at?: string }[] };
+type AdminSlot = { id: string; service_id: string | null; price_id: string | null; starts_at: string; ends_at: string; location: string | null; is_online: boolean; capacity: number; status: string; note: string | null; co_host?: string | null; sessions?: SlotDate[] | null; service: { title: string; kind: string } | null; bookings: { id: string; first_name: string; last_name: string; status: string; created_at?: string }[] };
 
 const ACTIVE = ["confirmed", "partial", "paid", "done"];
 /** Really holds a place, as the site counts it: a payment never finished gives it back after 30 minutes. */
 const holds = (b: { status: string; created_at?: string }) => ACTIVE.includes(b.status) || (b.status === "pending" && (!b.created_at || Date.now() - +new Date(b.created_at) < 30 * 60e3));
 /** The date of a few days in a row (not a course spread over months: its days between are free), for the same service and the same level, that already contains this one. */
 const holderOf = (s: Pick<AdminSlot, "service_id" | "price_id" | "starts_at" | "ends_at"> & { id?: string }, all: AdminSlot[]) =>
-  s.service_id ? all.find((x) => x.id !== s.id && x.service_id === s.service_id && x.price_id === s.price_id && x.status !== "cancelled" && lasts(x) && +new Date(x.ends_at) - +new Date(x.starts_at) < 7 * 864e5 && +new Date(x.starts_at) < +new Date(s.starts_at) && +new Date(x.ends_at) >= +new Date(s.ends_at)) : undefined;
+  s.service_id ? all.find((x) => x.id !== s.id && x.service_id === s.service_id && x.price_id === s.price_id && x.status !== "cancelled" && (stepsOf(x).length ? stepsOf(x) : lasts(x) && +new Date(x.ends_at) - +new Date(x.starts_at) < 7 * 864e5 ? [x] : []).some((d) => +new Date(d.starts_at) <= +new Date(s.starts_at) && +new Date(d.ends_at) >= +new Date(s.ends_at) && (stepsOf(x).length > 0 || +new Date(d.starts_at) < +new Date(s.starts_at)))) : undefined;
 
-function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boolean; onClose: () => void; initial: Partial<AdminSlot> & { day?: string }; services: BookingService[]; onSaved: () => void }) {
+function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boolean; onClose: () => void; initial: Partial<AdminSlot> & { day?: string; askDates?: boolean }; services: BookingService[]; onSaved: () => void }) {
   const { supabase } = useContent();
   const contact = useContact();
   const editing = Boolean(initial.id);
@@ -1370,6 +1411,12 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
     const e = new Date(+new Date(`${d}T${h}`) + (gap > 0 ? gap : 3600e3));
     if (!Number.isNaN(+e)) setEnd({ day: dayIso(e), time: e.toTimeString().slice(0, 5) });
   };
+  // Several dates in one course: each line is one date; the course runs from the first to the last by itself.
+  const toLine = (d: SlotDate): DateLine => ({ label: d.label ?? "", from: dayIso(new Date(d.starts_at)), to: dayIso(new Date(d.ends_at)), start: new Date(d.starts_at).toTimeString().slice(0, 5), end: new Date(d.ends_at).toTimeString().slice(0, 5) });
+  const nextDay = (d: string) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + 1); return dayIso(x); };
+  // A course spread over months starting on a Saturday: its first date is most likely the week-end.
+  const firstLine = (): DateLine => ({ label: "", from: day, to: end.day >= day && +new Date(end.day) - +new Date(day) < 7 * 864e5 ? end.day : new Date(day + "T12:00:00").getDay() === 6 ? nextDay(day) : day, start: time, end: end.time > time ? end.time : "17:00" });
+  const [lines, setLines] = useState<DateLine[]>(() => (stepsOf(initial).length ? stepsOf(initial).map(toLine) : initial.askDates ? [firstLine()] : []));
   const [capacity, setCapacity] = useState(initial.capacity ?? (sv?.kind === "session" ? 10 : 1));
   const [location, setLocation] = useState(initial.location ?? "");
   const [online, setOnline] = useState(initial.is_online ?? false);
@@ -1377,22 +1424,29 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
   const [coHost, setCoHost] = useState(initial.co_host ?? "");
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const start = new Date(`${day}T${time}`);
-    if (Number.isNaN(+start)) return;
+    let start = new Date(`${day}T${time}`);
+    let stop = new Date(`${end.day}T${end.time}`);
+    if (Number.isNaN(+start) && !lines.length) return;
     const chosen = sv?.prices.find((p) => p.id === priceId);
     if (sv && sv.prices.some((p) => packOf(sv.prices, p)) && (!chosen || packOf(sv.prices, chosen))) return toast("Choisissez le niveau de cette date.", "error");
-    const stop = new Date(`${end.day}T${end.time}`);
+    const sessions = lines.map((l) => ({ label: l.label.trim(), a: new Date(`${l.from}T${l.start}`), b: new Date(`${l.to || l.from}T${l.end}`) })).sort((x, y) => +x.a - +y.a);
+    const wrong = sessions.findIndex((d) => Number.isNaN(+d.a) || Number.isNaN(+d.b) || +d.b <= +d.a);
+    if (wrong >= 0) return toast(`${sessions[wrong].label || "Date " + (wrong + 1)} : la fin doit être après le début.`, "error");
+    if (sessions.length) {
+      start = sessions[0].a;
+      stop = new Date(Math.max(...sessions.map((d) => +d.b)));
+    }
     if (Number.isNaN(+stop) || +stop <= +start) return toast("La fin doit être après le début.", "error");
     setBusy(true);
-    if (serviceId) {
-      const { data } = await supabase!.from("usin_slots").select("*").eq("service_id", serviceId).lt("starts_at", start.toISOString()).gte("ends_at", stop.toISOString()).limit(50);
+    if (serviceId && !sessions.length) {
+      const { data } = await supabase!.from("usin_slots").select("*").eq("service_id", serviceId).lte("starts_at", start.toISOString()).gte("ends_at", stop.toISOString()).limit(50);
       const whole = holderOf({ id: initial.id, service_id: serviceId, price_id: priceId || null, starts_at: start.toISOString(), ends_at: stop.toISOString() }, (data ?? []) as AdminSlot[]);
       if (whole) {
         setBusy(false);
         return toast(`Déjà prévu : la date ${fmtSpan(whole, "fr")} comprend ce jour. Rien à ajouter.`, "error");
       }
     }
-    const row = { service_id: serviceId || null, price_id: priceId || null, starts_at: start.toISOString(), ends_at: stop.toISOString(), location: location.trim() || null, is_online: online, capacity: Math.max(1, capacity), co_host: coHost.trim() || null };
+    const row = { service_id: serviceId || null, price_id: priceId || null, starts_at: start.toISOString(), ends_at: stop.toISOString(), location: location.trim() || null, is_online: online, capacity: Math.max(1, capacity), co_host: coHost.trim() || null, ...(sessions.length || stepsOf(initial).length ? { sessions: sessions.map((d) => ({ label: d.label, starts_at: d.a.toISOString(), ends_at: d.b.toISOString() })) } : {}) };
     const { error } = editing ? await supabase!.from("usin_slots").update(row).eq("id", initial.id!) : await supabase!.from("usin_slots").insert(row);
     setBusy(false);
     if (error) return toast(error.message, "error");
@@ -1452,7 +1506,7 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
           ) : (
             <div className="hidden sm:block" />
           )}
-          <Field label="Jour">
+          {!lines.length && <><Field label="Jour">
             <Input type="date" value={day} onChange={(e) => moveStart(e.target.value, time)} />
           </Field>
           <Field label="Heure de début">
@@ -1465,7 +1519,7 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
             <Field label="Dernier jour" hint="Le même jour, ou plus tard si ça dure plusieurs jours">
               <Input type="date" min={day} value={end.day} onChange={(e) => setEnd({ ...end, day: e.target.value })} />
             </Field>
-          )}
+          )}</>}
           <Field label="Places" hint="1 = rendez-vous individuel">
             <Input type="number" min={1} value={capacity} onChange={(e) => setCapacity(Math.max(1, Number(e.target.value) || 1))} />
           </Field>
@@ -1482,6 +1536,7 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
             </Field>
           )}
         </FormGrid>
+        {(sv?.kind === "session" || capacity > 1) && <DatesEditor lines={lines} onChange={setLines} first={firstLine} />}
         <datalist id="usin-bk-places">
           {[...new Set(services.flatMap((s) => s.places))].map((p) => (
             <option key={p} value={p} />
@@ -1489,6 +1544,52 @@ function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boole
         </datalist>
       </div>
     </Dialog>
+  );
+}
+
+type DateLine = { label: string; from: string; to: string; start: string; end: string };
+/** « Week-end 1, week-end 2, atelier du soir… »: the dates of one course, booked and paid once. */
+function DatesEditor({ lines, onChange, first }: { lines: DateLine[]; onChange: (l: DateLine[]) => void; first: () => DateLine }) {
+  const set = (i: number, p: Partial<DateLine>) => onChange(lines.map((l, k) => (k === i ? { ...l, ...p } : l)));
+  const add = () => {
+    const last = lines[lines.length - 1];
+    if (!last) return onChange([first()]);
+    const move = (d: string) => {
+      const x = new Date(d + "T12:00:00");
+      if (Number.isNaN(+x)) return "";
+      x.setDate(x.getDate() + 7);
+      return dayIso(x);
+    };
+    // The same line a week later, its number one higher: only what differs is left to change.
+    onChange([...lines, { ...last, label: last.label.replace(/(\d+)\s*$/, (n) => String(Number(n) + 1)), from: move(last.from), to: move(last.to || last.from) }]);
+  };
+  return (
+    <div className="space-y-3 rounded-2xl border border-black/10 p-4 dark:border-white/15">
+      <Switch checked={lines.length > 0} onChange={async (on) => {
+        if (on) return onChange([{ ...first(), label: "" }]);
+        if (lines.length < 2 || (await confirmAction("Revenir à une seule date ? Les autres dates de la liste seront retirées."))) onChange([]);
+      }} label="Plusieurs dates (week-ends, ateliers en soirée…)" />
+      {lines.length > 0 && (
+        <>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">Une seule inscription et un seul paiement pour toutes ces dates.</p>
+          {lines.map((l, i) => (
+            <div key={i} className="space-y-2 rounded-xl bg-black/[0.03] p-3 dark:bg-white/5">
+              <div className="flex items-center gap-2">
+                <Input aria-label={`Nom de la date ${i + 1}`} value={l.label} maxLength={120} placeholder={`Nom, ex. Week-end ${i + 1} ou Atelier ${i + 1}`} onChange={(e) => set(i, { label: e.target.value })} />
+                <button type="button" aria-label={`Retirer la date ${i + 1}`} className="grid size-11 shrink-0 place-items-center rounded-full text-xl text-neutral-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40" onClick={() => onChange(lines.filter((_, k) => k !== i))}>×</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Du"><Input type="date" value={l.from} onChange={(e) => { const from = e.target.value; const gap = +new Date(l.to || l.from) - +new Date(l.from); const to = new Date(+new Date(from + "T12:00:00") + (gap > 0 ? gap : 0)); set(i, { from, to: Number.isNaN(+to) ? from : dayIso(to) }); }} /></Field>
+                <Field label="Au"><Input type="date" min={l.from} value={l.to} onChange={(e) => set(i, { to: e.target.value })} /></Field>
+                <Field label="De"><Input type="time" value={l.start} onChange={(e) => set(i, { start: e.target.value })} /></Field>
+                <Field label="À"><Input type="time" value={l.end} onChange={(e) => set(i, { end: e.target.value })} /></Field>
+              </div>
+            </div>
+          ))}
+          <Button size="sm" variant="secondary" disabled={lines.length >= 60} onClick={add}>+ Ajouter une date</Button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1541,7 +1642,7 @@ export function BookingAgenda() {
   const { supabase, lang } = useContent();
   const services = useServices();
   const [tick, setTick] = useState(0);
-  const [dialog, setDialog] = useState<(Partial<AdminSlot> & { day?: string }) | null>(null);
+  const [dialog, setDialog] = useState<(Partial<AdminSlot> & { day?: string; askDates?: boolean }) | null>(null);
   const [plannerService, setPlannerService] = useState("");
   const [plannerPlace, setPlannerPlace] = useState("");
   const reload = () => setTick((x) => x + 1);
@@ -1579,16 +1680,13 @@ export function BookingAgenda() {
       const names = active.map((b) => `${b.first_name} ${b.last_name}`.trim()).join(", ");
       const levels = servicesRef.current.find((x) => x.id === s.service_id)?.prices ?? [];
       const title = fullName(s.service?.title ?? "Rendez-vous", levels.length > 1 ? levels.find((p) => p.id === s.price_id)?.label : null) + (packOf(levels, levels.find((p) => p.id === s.price_id)) ? " (niveau à choisir)" : "");
-      const tone = s.status === "cancelled" ? "cancelled" : s.status === "blocked" ? "blocked" : s.capacity > 1 ? "session" : active.length ? "booked" : "free";
-      out.push({
-        id: s.id,
-        start: s.starts_at,
-        end: s.ends_at,
-        title,
-        detail: (s.capacity > 1 ? `${active.length}/${s.capacity} inscrits${names ? " · " + names : ""}` : names || (s.status === "blocked" ? "Bloqué" : "Libre") + (s.location ? " · " + s.location : "")) + (unpaid ? ` · ${unpaid} paiement${unpaid > 1 ? "s" : ""} non terminé${unpaid > 1 ? "s" : ""} (sans place)` : ""),
-        tone,
-        onClick: () => setDialog(s),
-      });
+      const tone: CalendarEvent["tone"] = s.status === "cancelled" ? "cancelled" : s.status === "blocked" ? "blocked" : s.capacity > 1 ? "session" : active.length ? "booked" : "free";
+      const steps = stepsOf(s);
+      const detail = (s.capacity > 1 ? `${active.length}/${s.capacity} inscrits${names ? " · " + names : ""}` : names || (s.status === "blocked" ? "Bloqué" : "Libre") + (s.location ? " · " + s.location : "")) + (unpaid ? ` · ${unpaid} paiement${unpaid > 1 ? "s" : ""} non terminé${unpaid > 1 ? "s" : ""} (sans place)` : "");
+      const base = { tone, onClick: () => setDialog(s) };
+      // Each date of a course on its own day; the id keeps the slot it belongs to.
+      if (steps.length) steps.forEach((d, i) => out.push({ ...base, id: `${s.id}#${i}`, start: d.starts_at, end: d.ends_at, title: d.label ? `${d.label} – ${title}` : title, detail: `Date ${i + 1} sur ${steps.length} · ${detail}` }));
+      else out.push({ ...base, id: s.id, start: s.starts_at, end: s.ends_at, title, detail });
     }
     return out;
   };
@@ -1629,11 +1727,17 @@ export function BookingAgenda() {
         load={load}
         reloadKey={tick}
         eventActions={(e) => {
-          const s = slotsRef.current.get(e.id);
+          const s = slotsRef.current.get(e.id.split("#")[0]);
           if (!s) return null;
           const whole = holderOf(s, [...slotsRef.current.values()]);
           return (
             <div className="space-y-2 px-1 pt-1.5">
+              {!whole && s.capacity > 1 && !stepsOf(s).length && +new Date(s.ends_at) - +new Date(s.starts_at) > 7 * 864e5 && (
+                <div className="space-y-2 rounded-xl bg-[var(--brand)]/8 p-3 text-sm">
+                  <p>Les dates entre le début et la fin ne sont pas encore notées.</p>
+                  <Button size="sm" onClick={() => setDialog({ ...s, askDates: true })}>Ajouter ses dates</Button>
+                </div>
+              )}
               {whole && (
                 <div className="space-y-2 rounded-xl bg-amber-500/15 p-3 text-sm">
                   <p>En double : la date {fmtSpan(whole, "fr")} comprend déjà ce jour. Sur le site, on peut s'inscrire à ce seul jour.</p>
@@ -1904,7 +2008,7 @@ export function BookingList() {
         table="usin_bookings"
         title="Réservations"
         hint="Les réservations faites sur le site. Encaissez ici un paiement reçu en espèces ou par virement."
-        select="*, service:usin_services(title, kind), slot:usin_slots(starts_at, ends_at, location, is_online)"
+        select="*, service:usin_services(title, kind), slot:usin_slots(*)"
         // A payment left on the Stripe page frees the place after 30 minutes: such a booking is not shown.
         filter={(q) => q.or(`status.neq.pending,paid_cents.gt.0,created_at.gt."${new Date(Date.now() - 30 * 60_000).toISOString()}"`)}
         noCreate

@@ -575,7 +575,7 @@ export function NewsletterAdmin({ supabase }: { supabase: SupabaseClient }) {
 
 // ------------------------------------------------------------------ add to calendar
 
-export type CalendarEventInput = { title: string; start: Date | string; end?: Date | string; location?: string; description?: string };
+export type CalendarEventInput = { title: string; start: Date | string; end?: Date | string; location?: string; description?: string; /** A course on several dates: each of them goes into the calendar file. */ dates?: { label?: string; starts_at: string; ends_at: string }[] };
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
@@ -583,6 +583,7 @@ const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}
 export function calendarLinks(e: CalendarEventInput) {
   const start = new Date(e.start);
   const end = e.end ? new Date(e.end) : new Date(start.getTime() + 3600_000);
+  const all = e.dates?.length ? e.dates.map((d) => ({ title: d.label ? `${e.title} – ${d.label}` : e.title, start: new Date(d.starts_at), end: new Date(d.ends_at) })) : [{ title: e.title, start, end }];
   const google = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: `${stamp(start)}/${stamp(end)}`, details: e.description ?? "", location: e.location ?? "" });
   const outlook = "https://outlook.live.com/calendar/0/deeplink/compose?" + new URLSearchParams({ path: "/calendar/action/compose", rru: "addevent", subject: e.title, startdt: start.toISOString(), enddt: end.toISOString(), body: e.description ?? "", location: e.location ?? "" });
   const txt = (s: string) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, (c) => "\\" + c);
@@ -590,15 +591,17 @@ export function calendarLinks(e: CalendarEventInput) {
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Usin//FR",
-    "BEGIN:VEVENT",
-    `UID:${stamp(start)}-${Math.random().toString(36).slice(2)}@usin`,
-    `DTSTAMP:${stamp(new Date())}`,
-    `DTSTART:${stamp(start)}`,
-    `DTEND:${stamp(end)}`,
-    `SUMMARY:${txt(e.title)}`,
-    ...(e.description ? [`DESCRIPTION:${txt(e.description)}`] : []),
-    ...(e.location ? [`LOCATION:${txt(e.location)}`] : []),
-    "END:VEVENT",
+    ...all.flatMap((x) => [
+      "BEGIN:VEVENT",
+      `UID:${stamp(x.start)}-${Math.random().toString(36).slice(2)}@usin`,
+      `DTSTAMP:${stamp(new Date())}`,
+      `DTSTART:${stamp(x.start)}`,
+      `DTEND:${stamp(x.end)}`,
+      `SUMMARY:${txt(x.title)}`,
+      ...(e.description ? [`DESCRIPTION:${txt(e.description)}`] : []),
+      ...(e.location ? [`LOCATION:${txt(e.location)}`] : []),
+      "END:VEVENT",
+    ]),
     "END:VCALENDAR",
   ].join("\r\n");
   return { google, outlook, ics: "data:text/calendar;charset=utf-8," + encodeURIComponent(ics) };
