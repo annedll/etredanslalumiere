@@ -74,32 +74,45 @@
       "source": "/pages/Public.tsx#SoinsPage"
     },
     {
+      "path": "/formations/cursus-maitrise-reiki-usui-2027",
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie ",
+      "canonical": "/formations/reiki-usui-4-niveaux"
+    },
+    {
+      "path": "/formations/cursus-maitrise-reiki-usui",
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie ",
+      "canonical": "/formations/reiki-usui-4-niveaux"
+    },
+    {
+      "path": "/formations/cursus-maitrise-reiki-usui-4-niveaux",
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie ",
+      "canonical": "/formations/reiki-usui-4-niveaux"
+    },
+    {
       "path": "/formations/reiki-usui-niveau-3",
-      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers ",
-      "canonical": "/formations/cursus-maitrise-reiki-usui-2027"
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie ",
+      "canonical": "/formations/reiki-usui-4-niveaux"
     },
     {
       "path": "/formations/reiki-usui",
-      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers ",
-      "canonical": "/formations/cursus-maitrise-reiki-usui-2027"
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie ",
+      "canonical": "/formations/reiki-usui-4-niveaux"
     },
     {
       "path": "/formations/reiki-usui-niveau-2",
-      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers ",
-      "canonical": "/formations/cursus-maitrise-reiki-usui-2027"
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie ",
+      "canonical": "/formations/reiki-usui-4-niveaux"
     },
     {
       "path": "/prestations/videos",
       "title": "Vidéos · Être dans la lumière",
       "description": "Vidéos"
-    },
-    {
-      "path": "/formations/triangle-dore-isis",
-      "title": "Triangle Doré d'Isis · Être dans la lumière",
-      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
     },
     {
       "path": "/formations/lahochi-13e-octave",
@@ -112,9 +125,14 @@
       "description": "Le Lahochi vous ouvre les portes des énergies de haute vibration, avec un protocole simple qui agit sur les méridiens et une bonne protection. Une initiation qu"
     },
     {
-      "path": "/formations/cursus-maitrise-reiki-usui-2027",
-      "title": "Cursus Maîtrise Reiki Usui - 2027 · Être dans la lumière",
-      "description": "Obtenez la Maîtrise Reiki Usui en suivant ce cursus avec vos compagnons de route, intégrez cette philosophie de vie, cette énergie et sa pratique, avancez vers "
+      "path": "/formations/reiki-usui-4-niveaux",
+      "title": "Reiki Usui (4 niveaux) · Être dans la lumière",
+      "description": "Envie de canaliser l’énergie du Reiki et de découvrir cet univers ?Tout le monde a la capacité de se connecter à l'énergie du Reiki, Énergie Universelle de Vie "
+    },
+    {
+      "path": "/formations/triangle-dore-isis",
+      "title": "Triangle Doré d'Isis · Être dans la lumière",
+      "description": "Ce système oeuvre sur le féminin sacré et apporte des exercices pour ouvrir le 3e oeil. Cette énergie nous amène à nous reconnecter à notre féminin sacré, notre"
     },
     {
       "path": "/ateliers/pendule-radiesthesie",
