@@ -6,7 +6,7 @@ import { Cast, Check, Download, Film, ImagePlus, Lock, Minus, Music, Pencil, Pla
 import { AccountInvite, rememberGuest } from "./auth";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
-import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, plainText, RichText, RichTextarea, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast, Dialog } from "./ui";
+import { Badge, Button, ButtonLink, Card, EmptyState, Field, FormGrid, Input, plainText, RichText, RichTextarea, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast, Dialog, StickyColumn } from "./ui";
 import { startCheckout, confirmPayment } from "./payments";
 import { notify, post, token } from "./notify";
 import { useSeo } from "./seo";
@@ -479,7 +479,7 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
           </Field>
         </section>
       </div>
-      <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+      <StickyColumn className="lg:col-span-2">
         <Card className="space-y-3 p-5">
           <h2 className="text-lg font-semibold">{t("cart")}</h2>
           <dl className="space-y-1.5 text-sm">
@@ -520,7 +520,7 @@ export function CartPage({ continuePath = "/boutique", orderPath = "/commande" }
             {t("continue")}
           </Link>
         </Card>
-      </aside>
+      </StickyColumn>
     </div>
   );
 }

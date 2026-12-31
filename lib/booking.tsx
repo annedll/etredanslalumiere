@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarDays, Check, Clock, AlertCircle, FolderTree, ListChecks, MapPin, Settings2, Sparkles, Users, Video } from "lucide-react";
 import { Paragraphs, plainText, RichText, useContent, useData, invalidate, useContact, Sections, manager } from "./content";
 import { AgendaCalendar, CrudTable, WeeklyPlanner, SectionTitle, type AdminSection, type CalendarEvent } from "./admin";
-import { AddressInput, Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast } from "./ui";
+import { AddressInput, Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Textarea, cn, confirmAction, toast, StickyColumn, ToColumn } from "./ui";
 import { notify, scheduleReminder } from "./notify";
 import { AddToCalendar, scheduleReviewRequest, WaitlistButton, releaseWaitlist } from "./engage";
 import { Navigate, useParams } from "react-router-dom";
@@ -20,7 +20,7 @@ import { ProductExtrasButton, ProductList, ProductPage, useProducts } from "./sh
 const T: Record<string, Record<string, string>> = {
   fr: {
     levelsHint: "Une date par niveau. Votre place est gardée à chaque date choisie, en un seul paiement.", later: "À fixer plus tard", noLevelDate: "Pas encore de date : à fixer plus tard.", includes: "Comprend", save: "vous économisez", nextDate: "prochaine date", noDate: "pas encore de date", pickOne: "Choisissez au moins une date.", toFix: "Date à fixer", setDate: "Choisir cette date", dateSet: "C'est noté : votre place est gardée.", bookPack: "Réserver",
-    service: "Prestation", price: "Formule", mode: "Comment", place: "Où", slot: "Quand", you: "Vos coordonnées", pay: "Paiement",
+    service: "Prestation", price: "Formule", change: "Changer", goPrices: "Tarifs et réservation", mode: "Comment", place: "Où", slot: "Quand", you: "Vos coordonnées", pay: "Paiement",
     onsite: "Sur place", online: "En ligne (visio)", home: "À domicile", distance: "À distance", tabSlot: "Choisir un créneau", tabCallback: "Être rappelé(e)", callbackHint: "Laissez vos coordonnées : nous vous rappelons pour fixer le moment ensemble.", callbackSend: "Demander à être rappelé(e)", callbackDone: "Demande envoyée : nous vous rappelons très vite.", more: "En savoir plus", nextDates: "Prochaines dates", noDates: "Pas de date prévue pour le moment.", notifyDates: "Me prévenir des prochaines dates", prices: "Tarifs", with: "avec", min: "min", from: "à partir de",
     firstName: "Prénom", lastName: "Nom", email: "Email", phone: "Téléphone", message: "Message (facultatif)",
     payOnsite: "Je paie sur place", payFull: "Je paie en ligne maintenant", paySplit: "Je paie en plusieurs fois",
@@ -38,7 +38,7 @@ const T: Record<string, Record<string, string>> = {
   },
   en: {
     levelsHint: "One date per level. Your place is kept on each date you choose, with a single payment.", later: "To be set later", noLevelDate: "No date yet: to be set later.", includes: "Includes", save: "you save", nextDate: "next date", noDate: "no date yet", pickOne: "Choose at least one date.", toFix: "Date to be set", setDate: "Choose this date", dateSet: "Done: your place is kept.", bookPack: "Book",
-    service: "Service", price: "Option", mode: "How", place: "Where", slot: "When", you: "Your details", pay: "Payment",
+    service: "Service", price: "Option", change: "Change", goPrices: "Prices and booking", mode: "How", place: "Where", slot: "When", you: "Your details", pay: "Payment",
     onsite: "In person", online: "Online (video)", home: "At home", distance: "Remote", tabSlot: "Choose a slot", tabCallback: "Call me back", callbackHint: "Leave your details: we call you back to set a time together.", callbackSend: "Ask to be called back", callbackDone: "Request sent: we will call you back very soon.", more: "Learn more", nextDates: "Next dates", noDates: "No date planned yet.", notifyDates: "Tell me about the next dates", prices: "Prices", with: "with", min: "min", from: "from",
     firstName: "First name", lastName: "Last name", email: "Email", phone: "Phone", message: "Message (optional)",
     payOnsite: "I pay on site", payFull: "I pay online now", paySplit: "I pay in several instalments",
@@ -56,7 +56,7 @@ const T: Record<string, Record<string, string>> = {
   },
   nl: {
     levelsHint: "Eén datum per niveau. Uw plaats wordt bij elke gekozen datum bewaard, met één betaling.", later: "Later te bepalen", noLevelDate: "Nog geen datum: later te bepalen.", includes: "Omvat", save: "u bespaart", nextDate: "volgende datum", noDate: "nog geen datum", pickOne: "Kies minstens één datum.", toFix: "Datum te bepalen", setDate: "Deze datum kiezen", dateSet: "Genoteerd: uw plaats is bewaard.", bookPack: "Reserveren",
-    service: "Dienst", price: "Formule", mode: "Hoe", place: "Waar", slot: "Wanneer", you: "Uw gegevens", pay: "Betaling",
+    service: "Dienst", price: "Formule", change: "Wijzigen", goPrices: "Prijzen en reservatie", mode: "Hoe", place: "Waar", slot: "Wanneer", you: "Uw gegevens", pay: "Betaling",
     onsite: "Ter plaatse", online: "Online (video)", home: "Aan huis", distance: "Op afstand", tabSlot: "Kies een tijdstip", tabCallback: "Bel me terug", callbackHint: "Laat uw gegevens achter: we bellen u terug om samen een moment te kiezen.", callbackSend: "Vraag om teruggebeld te worden", callbackDone: "Aanvraag verzonden: we bellen u snel terug.", more: "Meer weten", nextDates: "Volgende data", noDates: "Nog geen datum gepland.", notifyDates: "Verwittig me bij nieuwe data", prices: "Tarieven", with: "met", min: "min", from: "vanaf",
     firstName: "Voornaam", lastName: "Naam", email: "E-mail", phone: "Telefoon", message: "Bericht (optioneel)",
     payOnsite: "Ik betaal ter plaatse", payFull: "Ik betaal nu online", paySplit: "Ik betaal in meerdere keren",
@@ -261,6 +261,20 @@ function Choice({ on, onClick, title, sub, icon }: { on: boolean; onClick: () =>
   );
 }
 
+/** Something already chosen on another page: read, and changed on demand. */
+function Picked({ title, sub, onChange }: { title: string; sub?: string; onChange?: () => void }) {
+  const t = useT();
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <span className="min-w-0">
+        <span className="block break-words font-semibold text-neutral-900 dark:text-neutral-100">{title}</span>
+        {sub && <span className="block text-sm text-neutral-600 dark:text-neutral-400">{sub}</span>}
+      </span>
+      {onChange && <button type="button" onClick={onChange} aria-label={`${t("change")} : ${title}`} className="min-h-11 shrink-0 px-1 text-sm font-medium text-[var(--brand)] underline underline-offset-4">{t("change")}</button>}
+    </div>
+  );
+}
+
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
@@ -355,6 +369,8 @@ export function BookingPage({
   const list = (services.data ?? []).filter((s) => s.is_published && (!cats || cats.includes(s.category ?? "")));
   const [tab, setTab] = useState<"slot" | "callback">("slot");
   const [serviceId, setServiceId] = useState("");
+  // Came from the page of a service, a price or a date: only that choice is shown, the others on demand.
+  const [others, setOthers] = useState({ service: false, price: false });
   // ?prestation= also takes a former address (service renamed, or brought into another one: its price is then chosen).
   const asked = useServiceAt(sp.get("prestation") ?? "");
   const service = list.find((s) => s.id === serviceId) ?? list.find((s) => s.id === asked.service?.id) ?? list[0];
@@ -395,6 +411,8 @@ export function BookingPage({
   // The price asked for, else the first one that has a date.
   const price = prices.find((p) => p.id === priceId) ?? prices.find((p) => p.id === slot?.price_id) ?? prices.find((p) => p.id === (sp.get("tarif") || asked.price)) ?? prices.find((p) => !packOf(prices, p) && datesOf(p).length) ?? prices[0];
   const pack = packOf(prices, price);
+  const oneService = Boolean(!others.service && asked.service && service?.id === asked.service.id);
+  const onePrice = Boolean(oneService && !others.price && price && prices.length > 1 && [sp.get("tarif"), asked.price, sp.get("creneau") && slot?.id === sp.get("creneau") ? slot?.price_id : ""].some((x) => x && x === price.id));
   const shown = price && !pack ? datesOf(price) : pack ? [] : open;
   const days = useMemo(() => [...new Set(shown.map((s) => dayIso(new Date(s.starts_at))))], [shown]);
   const currentDay = days.includes(day) ? day : days[0] ?? "";
@@ -565,7 +583,13 @@ export function BookingPage({
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
       <Card className="min-w-0 space-y-8 p-5 sm:p-7 lg:col-span-2">
-        {list.length > 1 && (
+        {oneService && service && (
+          <div className="divide-y divide-[var(--brand)]/15 rounded-2xl bg-[var(--brand)]/8 px-4">
+            <Picked title={service.title} sub={service.duration_label || `${service.duration_min} ${t("min")}`} onChange={list.length > 1 ? () => setOthers({ service: true, price: true }) : undefined} />
+            {onePrice && price && <Picked title={price.label || service.title} sub={[money(price.amount_cents, lang), price.duration_label].filter(Boolean).join(" · ")} onChange={() => setOthers({ ...others, price: true })} />}
+          </div>
+        )}
+        {list.length > 1 && !oneService && (
           <Step n={++n} title={t("service")}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {list.map((s) => {
@@ -590,7 +614,7 @@ export function BookingPage({
             {service?.summary && <p className="text-sm text-neutral-600 dark:text-neutral-400">{service.summary}</p>}
           </Step>
         )}
-        {service && service.prices.length > 1 && (
+        {service && service.prices.length > 1 && !onePrice && (
           <Step n={++n} title={t("price")}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {service.prices.map((p) => (
@@ -754,7 +778,7 @@ export function BookingPage({
           </Button>
         </div>
       </Card>
-      <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
+      <StickyColumn>
         {service && (
           <Card className="space-y-2 p-5">
             <p className="font-semibold text-neutral-900 dark:text-neutral-100">{service.title}</p>
@@ -786,7 +810,7 @@ export function BookingPage({
           </Card>
         )}
         {aside}
-      </aside>
+      </StickyColumn>
     </div>
   );
 }
@@ -865,11 +889,12 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
         {s.image_url && <img src={s.image_url} alt="" className="aspect-[16/10] w-full rounded-3xl object-cover" />}
         <h1 className="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-100">{s.title}</h1>
         {s.summary && <p className="text-lg text-neutral-700 dark:text-neutral-300">{s.summary}</p>}
+        {String(s.body ?? "").length > 400 && <ToColumn>{t("goPrices")}</ToColumn>}
         {s.body && (
           <Paragraphs text={s.body} className="leading-relaxed text-neutral-700 dark:text-neutral-300 [&>p+p]:!mt-3" />
         )}
       </div>
-      <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+      <StickyColumn className="lg:col-span-2">
         <Card className="space-y-4 p-5">
           <p className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
             <Clock className="size-4" />
@@ -941,7 +966,7 @@ export function ServicePage({ slug: given, bookPath = "/reserver", base = "/pres
             )}
           </Card>
         )}
-      </aside>
+      </StickyColumn>
     </div>
   );
 }

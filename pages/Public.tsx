@@ -16,6 +16,7 @@ import { PackLine, packOf, useServiceAt } from "../lib/booking";
 import { ShowcaseList } from "../lib/blocks";
 import { ProductList, ProductPage, CartButton } from "../lib/shop";
 import { DEFAULT_POSTS, DEFAULT_EBOOKS } from "../lib/defaults";
+import { StickyColumn, ToColumn } from "../lib/ui";
 import { Button, ButtonLink, Card, Badge, Container, EmptyState, Field, Input, Textarea, Checkbox, Skeleton, Tabs, cn, H1 } from "../components/ui";
 import { OfferCard, SessionCard, ShareButtons, ModeBadges, PayTerms, OfferWaitlist, HealthNote } from "../components/Offers";
 import { phoneHref } from "../components/Layout";
@@ -265,6 +266,7 @@ export function OfferDetailPage() {
         <Badge tone="brand">{t("kind." + o.kind)}</Badge>
         <H1 className={h1}>{o.title}</H1>
         <p className={lead}>{o.summary}</p>
+        {String(o.body || "").length > 400 && <ToColumn>{lang === "nl" ? "Prijzen en reservatie" : lang === "en" ? "Prices and booking" : "Tarifs et inscription"}</ToColumn>}
         {o.image_url && <img src={o.image_url} alt={o.title} width={1200} height={800} className="w-full rounded-[2rem] aspect-[3/2] object-cover" />}
         <Paragraphs text={o.body} className="text-neutral-700 dark:text-neutral-300 leading-relaxed text-[17px]" />
         {o.kind === "formation" && <Editable settingKey="training.certificate" as="p" className="rounded-xl bg-[var(--brand-accent)]/40 px-4 py-3 text-neutral-900 dark:text-neutral-100" />}
@@ -277,7 +279,7 @@ export function OfferDetailPage() {
         )}
         <ShareButtons title={o.title} />
       </div>
-      <aside className="space-y-4 lg:sticky lg:top-24 self-start">
+      <StickyColumn>
         <Card className="p-6 space-y-4">
           {o.duration_label && <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("offer.duration")} : <strong className="text-neutral-900 dark:text-neutral-100">{o.duration_label}</strong></p>}
           <ModeBadges modes={o.modes} places={o.places} />
@@ -296,7 +298,7 @@ export function OfferDetailPage() {
           <ButtonLink to={phoneHref(app.get("biz.phone"))} variant="outline" className="w-full"><Phone className="h-4 w-4" />{t("nav.call")}</ButtonLink>
           {!dated && <PayTerms />}
         </Card>
-      </aside>
+      </StickyColumn>
     </Container>
   );
 }

@@ -48,7 +48,7 @@ export type Block = Texts & {
   shape?: "circle" | "rounded" | "square" | "organic" | "arch";
   corners?: "soft" | "square";
   /** What the other kinds of section it has been were showing (found again when coming back). */
-  was?: Partial<Record<BlockType, Partial<Block>>>;
+  was?: Partial<Record<BlockType, Partial<Block> & { /** The words given to the next kind: unchanged when coming back = this one is found as it was. */ gave?: string }>>;
   /** Texts in the other languages of the site: { en: { title… } }. */
   i18n?: Record<string, Texts & { items?: BlockItem[] }>;
 };
@@ -65,7 +65,7 @@ const W: Record<string, Record<string, string>> = {
   fr: {
     tabText: "Textes et images", tabLook: "Présentation", tabType: "Autre type de section", typeHint: "Vos textes, votre photo et votre bouton suivent. Ce que le nouveau type n'affiche pas est gardé : vous le retrouvez en revenant en arrière.", current: "Actuel", shape: "Forme de la photo", sh_auto: "Comme prévu", sh_rounded: "Arrondie", sh_square: "Droite", sh_circle: "Ronde", sh_arch: "Arche", sh_organic: "Organique", corners: "Forme des cadres", co_auto: "Comme prévu", co_soft: "Peu arrondis", co_square: "Droits", allTexts: "Police et couleur de toute la section", styleOf: "Style", ownBg: "Votre couleur", pageOwn: "Les autres textes et les photos de cette section se changent en les touchant sur la page.", datesOpt: "Dates d'affichage", add: "Ajouter une section", choose: "Que voulez-vous faire ?", g_tell: "Raconter, présenter", g_sell: "Montrer ce que je vends", g_trust: "Donner confiance", g_come: "Faire venir ou contacter", moreOpt: "Plus d'options", layout: "Mise en page", reco: "Recommandé pour votre site", all: "Toutes les mises en page", content: "Contenu",
     look: "Apparence", show: "Affichage", always: "Toujours", between: "Seulement entre deux dates", from: "Du", to: "Au", kicker: "Petit titre au-dessus (facultatif)",
-    title: "Titre", text: "Texte", image: "Image", pickImage: "Choisir une image", removeImage: "Retirer l'image", button: "Texte du bouton", link: "Lien du bouton",
+    title: "Titre", text: "Texte", image: "Image", pickImage: "Choisir une image", addPhoto: "Ajouter une photo", removeImage: "Retirer l'image", button: "Texte du bouton", link: "Lien du bouton",
     linkHint: "Une page du site (ex. /offrir) ou une adresse complète (https://…)", source: "Quoi montrer", sourceCat: "Une catégorie", sourcePick: "Des prestations choisies",
     sourceAll: "Toutes", limit: "Combien au plus", bg: "Fond", sep: "Bord du haut", space: "Espace", align: "Alignement", left: "À gauche", center: "Centré",
     save: "Enregistrer", cancel: "Annuler", preview: "Aperçu", edit: "Modifier cette section", flip: "Image de l'autre côté", until: "Compte à rebours jusqu'au (facultatif)",
@@ -98,7 +98,7 @@ const W: Record<string, Record<string, string>> = {
   en: {
     tabText: "Texts and images", tabLook: "Layout", tabType: "Another kind of section", typeHint: "Your texts, photo and button follow. What the new kind does not show is kept: you find it again by going back.", current: "Current", shape: "Shape of the photo", sh_auto: "As designed", sh_rounded: "Rounded", sh_square: "Straight", sh_circle: "Round", sh_arch: "Arch", sh_organic: "Organic", corners: "Shape of the frames", co_auto: "As designed", co_soft: "Slightly rounded", co_square: "Straight", allTexts: "Font and color of the whole section", styleOf: "Style", ownBg: "Your color", pageOwn: "The other texts and photos of this section are changed by touching them on the page.", datesOpt: "Display dates", add: "Add a section", choose: "What do you want to do?", g_tell: "Tell, introduce", g_sell: "Show what I sell", g_trust: "Build trust", g_come: "Bring people or get in touch", moreOpt: "More options", layout: "Layout", reco: "Recommended for your site", all: "All layouts", content: "Content", look: "Look", show: "Display",
     always: "Always", between: "Only between two dates", from: "From", to: "To", kicker: "Small heading above (optional)", title: "Title", text: "Text", image: "Image",
-    pickImage: "Choose an image", removeImage: "Remove the image", button: "Button text", link: "Button link", linkHint: "A page of the site (e.g. /gift) or a full address (https://…)",
+    pickImage: "Choose an image", addPhoto: "Add a photo", removeImage: "Remove the image", button: "Button text", link: "Button link", linkHint: "A page of the site (e.g. /gift) or a full address (https://…)",
     source: "What to show", sourceCat: "A category", sourcePick: "Chosen services", sourceAll: "All", limit: "At most", bg: "Background", sep: "Top edge", space: "Spacing", align: "Alignment",
     left: "Left", center: "Centered", save: "Save", cancel: "Cancel", preview: "Preview", edit: "Edit this section", flip: "Image on the other side", until: "Countdown to (optional)",
     season: "Seasonal decor", none: "None", q: "Question", a: "Answer", addItem: "Add", remove: "Remove", url: "Address", videoUrl: "Link of a YouTube or Vimeo video, or of a YouTube channel",
@@ -129,7 +129,7 @@ const W: Record<string, Record<string, string>> = {
   nl: {
     tabText: "Teksten en afbeeldingen", tabLook: "Weergave", tabType: "Ander soort sectie", typeHint: "Uw teksten, foto en knop gaan mee. Wat het nieuwe soort niet toont, wordt bewaard: u vindt het terug als u teruggaat.", current: "Huidig", shape: "Vorm van de foto", sh_auto: "Zoals voorzien", sh_rounded: "Afgerond", sh_square: "Recht", sh_circle: "Rond", sh_arch: "Boog", sh_organic: "Organisch", corners: "Vorm van de kaders", co_auto: "Zoals voorzien", co_soft: "Licht afgerond", co_square: "Recht", allTexts: "Lettertype en kleur van de hele sectie", styleOf: "Stijl", ownBg: "Uw kleur", pageOwn: "De andere teksten en foto's van deze sectie wijzigt u door ze op de pagina aan te raken.", datesOpt: "Weergavedata", add: "Sectie toevoegen", choose: "Wat wilt u doen?", g_tell: "Vertellen, voorstellen", g_sell: "Tonen wat ik verkoop", g_trust: "Vertrouwen geven", g_come: "Mensen laten komen of contact", moreOpt: "Meer opties", layout: "Opmaak", reco: "Aanbevolen voor uw site", all: "Alle opmaken", content: "Inhoud", look: "Uitzicht", show: "Weergave",
     always: "Altijd", between: "Alleen tussen twee data", from: "Van", to: "Tot", kicker: "Kleine titel erboven (optioneel)", title: "Titel", text: "Tekst", image: "Afbeelding",
-    pickImage: "Afbeelding kiezen", removeImage: "Afbeelding verwijderen", button: "Tekst van de knop", link: "Link van de knop", linkHint: "Een pagina van de site (bv. /offrir) of een volledig adres (https://…)",
+    pickImage: "Afbeelding kiezen", addPhoto: "Foto toevoegen", removeImage: "Afbeelding verwijderen", button: "Tekst van de knop", link: "Link van de knop", linkHint: "Een pagina van de site (bv. /offrir) of een volledig adres (https://…)",
     source: "Wat tonen", sourceCat: "Een categorie", sourcePick: "Gekozen diensten", sourceAll: "Alle", limit: "Hoogstens", bg: "Achtergrond", sep: "Bovenrand", space: "Ruimte", align: "Uitlijning",
     left: "Links", center: "Gecentreerd", save: "Opslaan", cancel: "Annuleren", preview: "Voorbeeld", edit: "Deze sectie wijzigen", flip: "Afbeelding aan de andere kant", until: "Aftellen tot (optioneel)",
     season: "Seizoensdecor", none: "Geen", q: "Vraag", a: "Antwoord", addItem: "Toevoegen", remove: "Verwijderen", url: "Adres", videoUrl: "Link van een YouTube- of Vimeo-video, of van een YouTube-kanaal",
@@ -407,7 +407,12 @@ export function SmartLink({ to, className, children, partner, style }: { to?: st
 const btnCls = (dark: boolean) => cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 font-medium shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", dark ? "bg-white text-neutral-900" : "bg-[var(--brand)] text-white");
 type Touch = { f: string; x?: BlockItem; kind: "text" | "button" | "image"; anchor: Element; seen: SeenStyle | null };
 /** The section being drawn; edit: set in edit mode on the page itself (each text, button and photo opens its own window). */
-const Here = createContext<{ b: Block; edit?: (t: Touch) => void } | null>(null);
+const Here = createContext<{ b: Block; edit?: (t: Touch) => void; /** Thumbnail in the editor: shows where a photo would go. */ preview?: boolean } | null>(null);
+/** Is there a place for the main photo? Yes with a photo, and for the manager (to add one); a visitor never sees an empty frame. */
+function usePhoto() {
+  const here = useContext(Here);
+  return Boolean(here?.b.image || here?.edit || here?.preview);
+}
 const touchable = "cursor-pointer rounded outline-dashed outline-2 outline-offset-4 outline-[var(--brand)]/50 hover:outline-[var(--brand)] [[data-dark]_&]:outline-white/60";
 function touch(edit: (t: Touch) => void, f: string, kind: Touch["kind"], x?: BlockItem) {
   return (e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => {
@@ -436,10 +441,19 @@ function Ti({ x, f, still, children }: { x?: BlockItem; f: keyof BlockItem; /** 
 }
 /** The main photo of the section, with the shape chosen for it. */
 function Pic({ className, sizes }: { className?: string; sizes?: string }) {
+  const t = useW();
   const here = useContext(Here);
   const b = here?.b;
   const inFrame = !/absolute inset-0|md:aspect-auto/.test(className ?? "");
   const style: CSSProperties | undefined = !inFrame || !b?.shape ? undefined : b.shape === "arch" ? { borderRadius: "9999px 9999px 2rem 2rem" } : { borderRadius: imageFrameRadius(b.shape), ...(b.shape === "circle" ? { aspectRatio: "1" } : {}) };
+  if (!b?.image) {
+    if (!here?.edit && !here?.preview) return null;
+    return (
+      <div className={cx("grid place-items-center bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[var(--brand)]", className, here.edit && "cursor-pointer outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/50")} style={style} onClick={here.edit ? touch(here.edit, "image", "image") : undefined} data-usin-text={here.edit ? "image" : undefined}>
+        <span className="grid justify-items-center gap-2 p-3 text-center text-sm font-medium"><Ico n="photo" className="size-8" />{here.edit && t("addPhoto")}</span>
+      </div>
+    );
+  }
   const img = <Img src={b?.image} className={cx(className, here?.edit && "cursor-pointer")} sizes={sizes} style={style} touchKey={here?.edit ? "image" : undefined} onClick={here?.edit ? touch(here.edit, "image", "image") : undefined} />;
   return img;
 }
@@ -473,7 +487,7 @@ function Img({ src, className, alt = "", sizes, style, onClick, touchKey }: { sr
   return <img {...imgProps(src, sizes)} style={style} onClick={onClick} data-usin-text={touchKey} alt={alt} loading="lazy" decoding="async" className={cx("object-cover", className)} />;
 }
 /** Small line icons (no emoji): phone, mail, pin, clock, quote. */
-const ICONS = { phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2", mail: "M4 6h16v12H4zM4 7l8 6 8-6", pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", quote: "M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" } as const;
+const ICONS = { photo: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3", phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2", mail: "M4 6h16v12H4zM4 7l8 6 8-6", pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", quote: "M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" } as const;
 function Ico({ n, className = "size-5" }: { n: keyof typeof ICONS; className?: string }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]} /></svg>;
 }
@@ -533,6 +547,7 @@ function Frame({ b, children, full }: { b: Block; children: ReactNode; full?: bo
 // ------------------------------------------------------------------ the bricks
 
 function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const photo = usePhoto();
   const words = (
     <div className={cx("space-y-4", b.align === "center" && "text-center")}>
       {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
@@ -541,13 +556,14 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
       <Btn b={b} dark={dark} className="mt-2" />
     </div>
   );
+  if (!photo && ["split", "sticky", "organic", "portrait", "tall", "overlay"].includes(b.layout)) return <div className="mx-auto max-w-3xl">{words}</div>;
   switch (b.layout) {
     case "portrait":
       return (
         <div className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-14">
           <div className="relative mx-auto w-full max-w-xs">
             <div className="absolute -inset-5 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--brand)_28%,transparent),transparent_70%)] blur-xl" aria-hidden="true" />
-            {b.image ? <Pic className="relative aspect-square w-full rounded-full ring-8 ring-white/70 [[data-dark]_&]:ring-white/15" sizes="320px" /> : <div className="relative aspect-square w-full rounded-full bg-[var(--brand)]/15" />}
+            <Pic className="relative aspect-square w-full rounded-full ring-8 ring-white/70 [[data-dark]_&]:ring-white/15" sizes="320px" />
           </div>
           <div className="space-y-5">
             {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-70"><Tx f="kicker">{b.kicker}</Tx></p>}
@@ -561,7 +577,7 @@ function TextBlock({ b, dark }: { b: Block; dark: boolean }) {
     case "tall":
       return (
         <div className="grid overflow-hidden rounded-[var(--radius-frame,2rem)] md:min-h-[38rem] md:grid-cols-2">
-          {b.image ? <Pic className="aspect-[4/5] h-full w-full md:aspect-auto" sizes="(min-width: 768px) 50vw, 100vw" /> : <div className="min-h-64 bg-[var(--brand)]/15" />}
+          <Pic className="aspect-[4/5] h-full w-full md:aspect-auto" sizes="(min-width: 768px) 50vw, 100vw" />
           <div className={cx("flex flex-col justify-center p-6 sm:p-12", card(dark))}>{words}</div>
         </div>
       );
@@ -860,9 +876,9 @@ function CategoriesBlock({ b, dark }: { b: Block; dark: boolean }) {
   return (
     <div>
       {head}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={cx("grid gap-3", cats.length === 1 ? "" : cats.length === 2 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4")}>
         {cats.map((c, i) => (
-          <SmartLink key={c.id} to={categoryUrl(c)} className={cx("group relative aspect-[3/4] overflow-hidden rounded-3xl", cats.length === 3 && i === 0 && "col-span-2 md:col-span-2 aspect-auto")}>
+          <SmartLink key={c.id} to={categoryUrl(c)} className={cx("group relative overflow-hidden rounded-3xl", cats.length === 1 ? "aspect-[4/3] sm:aspect-[21/9]" : cats.length % 2 === 1 && i === 0 ? cx("col-span-2 aspect-[16/9]", cats.length === 3 ? "md:aspect-auto" : "md:col-span-1 md:aspect-[3/4]") : cats.length === 2 ? "aspect-[3/4] md:aspect-[4/3]" : "aspect-[3/4]")}>
             <Img src={c.image_url || services.find((s) => s.category === c.key && s.image_url)?.image_url} className="absolute inset-0 h-full w-full transition duration-500 group-hover:scale-105" sizes="(min-width: 768px) 25vw, 50vw" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
             <p className="absolute inset-x-0 bottom-0 p-4 text-xl font-semibold text-white">{c.label} <span aria-hidden>→</span></p>
@@ -1067,7 +1083,7 @@ function DatesBlock({ b, dark }: { b: Block; dark: boolean }) {
   });
   const rows = (data ?? [])
     .map((s) => ({ s, sv: services.find((x) => x.id === s.service_id) }))
-    .filter((r) => r.sv && r.sv.kind === "session" && (!b.category || r.sv.category === b.category) && (!b.ids?.length || b.ids.includes(r.sv.id)))
+    .filter((r) => r.sv && r.sv.kind === "session" && (!b.category || b.category.split(",").includes(r.sv.category ?? "")) && (!b.ids?.length || b.ids.includes(r.sv.id)))
     .slice(0, b.layout === "calendar" ? 300 : b.layout === "compact" ? Math.max(b.limit || 4, 12) : b.limit || 4) as { s: OpenSlot; sv: BookingService }[];
   if (!rows.length) return null;
   const day = (d: string) => new Date(d).toLocaleDateString(lang, { day: "numeric" });
@@ -1232,6 +1248,7 @@ function Season({ kind }: { kind: string }) {
   );
 }
 function PromoBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const photo = usePhoto();
   const words = (
     <div className="space-y-4">
       {b.kicker && <p className="text-sm font-semibold uppercase tracking-[0.18em] opacity-75"><Tx f="kicker">{b.kicker}</Tx></p>}
@@ -1248,6 +1265,7 @@ function PromoBlock({ b, dark }: { b: Block; dark: boolean }) {
         <div className="flex flex-wrap items-center gap-4">{b.until && <Countdown until={b.until} />}<Btn b={b} dark={dark} /></div>
       </div>
     );
+  if (b.layout === "split" && !photo) return <div className="mx-auto max-w-3xl">{words}</div>;
   if (b.layout === "split")
     return (
       <div className={cx("grid items-center gap-8 md:grid-cols-2", b.flip && "md:[&>*:first-child]:order-2")}>
@@ -1501,6 +1519,12 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
       </div>
     );
   const x = items[0];
+  // More than one partner never disappears: these two layouts show them one under the other.
+  if (items.length > 1) return <div className="space-y-10">{items.map((y, i) => <PartnerOne key={i} x={y} b={i ? { ...b, title: "", image: undefined } : b} first={!i} dark={dark} logo={logo} go={go} />)}</div>;
+  return <PartnerOne x={x} b={b} first dark={dark} logo={logo} go={go} />;
+}
+function PartnerOne({ x, b, first, dark, logo, go }: { x: BlockItem; b: Block; first: boolean; dark: boolean; logo: (x: BlockItem, c?: string) => ReactNode; go: (x: BlockItem) => ReactNode }) {
+  const photo = usePhoto() && first;
   if (b.layout === "band")
     return (
       <div className={cx("flex flex-col items-start gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8", card(dark))}>
@@ -1510,8 +1534,8 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
       </div>
     );
   return (
-    <div className={cx("grid items-center gap-8 md:grid-cols-2", b.flip && "md:[&>*:first-child]:order-2")}>
-      <Pic className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />
+    <div className={cx("grid items-center gap-8", photo ? "md:grid-cols-2" : "mx-auto max-w-3xl", b.flip && photo && "md:[&>*:first-child]:order-2")}>
+      {photo && <Pic className="aspect-[4/3] w-full rounded-3xl shadow-lg" sizes="(min-width: 768px) 45vw, 100vw" />}
       <div className="space-y-4">
         {b.title && <p className="text-sm font-semibold uppercase tracking-widest opacity-60"><Tx f="title">{b.title}</Tx></p>}
         {logo(x, "h-14")}
@@ -1526,6 +1550,7 @@ function PartnerBlock({ b, dark }: { b: Block; dark: boolean }) {
 
 
 function HeroBlock({ b, dark }: { b: Block; dark: boolean }) {
+  const photo = usePhoto();
   const btns = (light = dark) => (
     <div className={cx("flex flex-wrap gap-3", b.align === "center" && "justify-center")}>
       <Bt f="label" arrow className={btnCls(light)} />
@@ -1540,6 +1565,7 @@ function HeroBlock({ b, dark }: { b: Block; dark: boolean }) {
       {btns(light)}
     </div>
   );
+  if (!photo && b.layout !== "minimal") return <div className="mx-auto max-w-4xl py-6">{words()}</div>;
   if (b.layout === "full")
     return (
       <div className="relative -my-14 flex min-h-[80vh] items-end overflow-hidden rounded-[var(--radius-frame,2rem)] sm:-my-20">
@@ -1693,8 +1719,9 @@ function StatsBlock({ b, dark }: { b: Block; dark: boolean }) {
 
 function NewsletterBlock({ b, dark }: { b: Block; dark: boolean }) {
   const { supabase } = useContent();
+  const photo = usePhoto();
   const form = <NewsletterSignup supabase={supabase} title={b.title} text={b.text} />;
-  if (b.layout === "gift")
+  if (b.layout === "gift" && photo)
     return <div className={cx("grid items-center gap-8 rounded-[var(--radius-frame,2rem)] p-6 md:grid-cols-2 md:p-10", card(dark))}><Pic className="aspect-[4/3] w-full rounded-3xl" sizes="(min-width: 768px) 40vw, 100vw" /><div>{form}</div></div>;
   return <div className="mx-auto max-w-xl text-center">{form}</div>;
 }
@@ -1733,15 +1760,21 @@ function QuizBlock({ b, dark }: { b: Block; dark: boolean }) {
 function TeamBlock({ b, dark }: { b: Block; dark: boolean }) {
   const items = (b.items ?? []).filter((x) => x.name);
   if (!items.length) return null;
+  const faces = items.some((x) => x.logo);
   if (b.layout === "cards")
     return (
       <div>
         <Head b={b} center />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((x, i) => (
+          {items.map((x, i) => !x.logo ? (
+            // No photo: a card of words, never an empty coloured frame.
+            <figure key={i} className={cx("flex flex-col justify-center gap-2 rounded-3xl p-6", card(dark))}>
+              <p className="text-xl font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.role && <p className="text-sm opacity-75"><Ti x={x} f="role">{x.role}</Ti></p>}{x.text && <div className="opacity-85"><Ti x={x} f="text"><RichText text={x.text} /></Ti></div>}
+            </figure>
+          ) : (
             <figure key={i} className="group relative aspect-[3/4] overflow-hidden rounded-3xl">
               <Img src={x.logo} className="absolute inset-0 h-full w-full transition duration-500 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, 100vw" />
-              <figcaption className="absolute inset-x-0 bottom-0 translate-y-[calc(100%-5.5rem)] bg-gradient-to-t from-black/85 via-black/60 to-transparent p-5 text-white transition duration-500 group-hover:translate-y-0">
+              <figcaption className="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto bg-gradient-to-t from-black/85 via-black/60 to-transparent p-5 pt-12 text-white">
                 <p className="text-xl font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.role && <p className="text-sm opacity-85"><Ti x={x} f="role">{x.role}</Ti></p>}{x.text && <p className="mt-3 text-sm opacity-90"><Ti x={x} f="text">{x.text}</Ti></p>}
               </figcaption>
             </figure>
@@ -1755,7 +1788,7 @@ function TeamBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="flex flex-wrap justify-center gap-10">
         {items.map((x, i) => (
           <figure key={i} className="w-56 space-y-3 text-center">
-            <Img src={x.logo} className="mx-auto size-40 rounded-full shadow-lg ring-4 ring-[var(--brand)]/20" sizes="160px" />
+            {x.logo ? <Img src={x.logo} className="mx-auto size-40 rounded-full shadow-lg ring-4 ring-[var(--brand)]/20" sizes="160px" /> : faces && <span aria-hidden className="mx-auto grid size-40 place-items-center rounded-full bg-[var(--brand)]/12 text-5xl font-semibold text-[var(--brand)] [[data-dark]_&]:text-white">{x.name!.trim().slice(0, 1).toUpperCase()}</span>}
             <p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.role && <p className="text-sm font-medium text-[var(--brand)] [[data-dark]_&]:text-white"><Ti x={x} f="role">{x.role}</Ti></p>}{x.text && <p className={cx("text-sm", dark ? "opacity-85" : "opacity-75")}><Ti x={x} f="text">{x.text}</Ti></p>}
           </figure>
         ))}
@@ -1773,7 +1806,7 @@ function StepsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <div className="mx-auto max-w-2xl">
         <Head b={b} center />
         <ol className="relative space-y-8 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-current before:opacity-25">
-          {items.map((x, i) => <li key={i} className="relative flex gap-5">{num(i)}<div className="pt-2"><p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.text && <p className="mt-1 opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</div></li>)}
+          {items.map((x, i) => <li key={i} className="relative flex gap-5">{num(i)}<div className="min-w-0 pt-2">{x.logo && <Img src={x.logo} className="mb-3 aspect-[16/9] w-full rounded-2xl" sizes="(min-width: 768px) 600px, 90vw" />}<p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.text && <p className="mt-1 opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</div></li>)}
         </ol>
         <Btn b={b} dark={dark} className="mt-8" />
       </div>
@@ -1783,7 +1816,7 @@ function StepsBlock({ b, dark }: { b: Block; dark: boolean }) {
       <Head b={b} center />
       <ol className={cx("relative grid gap-8 md:gap-6", items.length >= 4 ? "md:grid-cols-4" : items.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3")}>
         <span aria-hidden className="absolute left-[12%] right-[12%] top-6 hidden h-px bg-current opacity-25 md:block" />
-        {items.map((x, i) => <li key={i} className="relative flex flex-col items-center gap-3 text-center">{num(i)}<p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.text && <p className="opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</li>)}
+        {items.map((x, i) => <li key={i} className="relative flex flex-col items-center gap-3 text-center">{num(i)}{x.logo && <Img src={x.logo} className="aspect-[4/3] w-full max-w-sm rounded-2xl" sizes="(min-width: 768px) 33vw, 90vw" />}<p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>{x.text && <p className="opacity-80"><Ti x={x} f="text">{x.text}</Ti></p>}</li>)}
       </ol>
       <div className="mt-8 text-center"><Btn b={b} dark={dark} /></div>
     </div>
@@ -1817,7 +1850,7 @@ function PricingBlock({ b, dark }: { b: Block; dark: boolean }) {
           <div key={i} className={cx("relative flex flex-col gap-4 rounded-3xl p-7", x.featured ? (dark ? "bg-white text-neutral-900 shadow-2xl" : "bg-[var(--brand)] text-white shadow-2xl md:-my-3") : card(dark))}>
             {x.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[var(--brand-accent,var(--brand))] px-3 py-1 text-xs font-semibold text-neutral-900 shadow">★ {t("featured")}</span>}
             <p className="text-lg font-semibold"><Ti x={x} f="name">{x.name}</Ti></p>
-            <p className="text-4xl font-bold"><Ti x={x} f="price">{x.price}</Ti></p>
+            {x.price && <p className="text-4xl font-bold"><Ti x={x} f="price">{x.price}</Ti></p>}
             <ul className="space-y-2 text-sm">{lines(x).map((l, k) => <li key={k} className="flex gap-2"><span aria-hidden>✓</span><Ti x={x} f="features">{l}</Ti></li>)}</ul>
             {x.url && <SmartLink to={x.url} className={cx("mt-auto inline-flex min-h-11 items-center justify-center rounded-full px-5 font-medium", x.featured ? (dark ? "bg-[var(--brand)] text-white" : "bg-white text-neutral-900") : btnCls(dark))}>{b.label || t("discover")}</SmartLink>}
           </div>
@@ -2190,9 +2223,15 @@ export function BlockView({ block, onEdit, onChange, preview }: { block: Block; 
   useEffect(() => setTitleFont(siteTitleFont()), []);
   useEffect(() => {
     // A brick with nothing to show (no data yet) leaves no empty space; the manager is told why in edit mode.
-    const el = ref.current?.querySelector("section > div");
-    setEmpty(Boolean(el && !el.childElementCount));
-  });
+    const el = ref.current?.querySelector("section > div:last-child");
+    if (!el) return;
+    const look = () => setEmpty(!el.childElementCount);
+    look();
+    // The offers, reviews, photos… arrive after the first drawing.
+    const mo = new MutationObserver(look);
+    mo.observe(el, { childList: true });
+    return () => mo.disconnect();
+  }, [b.type, b.layout, b.bg, editMode]);
   if (!View) return null;
   if (b.type === "float")
     return (
@@ -2227,8 +2266,8 @@ export function BlockView({ block, onEdit, onChange, preview }: { block: Block; 
     await onChange(next);
   };
   return (
-    <div ref={ref} data-empty={empty || undefined} className={cx("relative", editMode && !preview && "outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/40")} style={titleFont ? ({ "--font-title": titleFont } as CSSProperties) : undefined}>
-      <Here.Provider value={{ b, edit: touching ? setOn : undefined }}>
+    <div ref={ref} data-empty={empty || undefined} className={cx("relative", empty && !editMode && !preview && "hidden", editMode && !preview && "outline-dashed outline-2 -outline-offset-4 outline-[var(--brand)]/40")} style={titleFont ? ({ "--font-title": titleFont } as CSSProperties) : undefined}>
+      <Here.Provider value={{ b, edit: touching ? setOn : undefined, preview }}>
         <Frame b={b} full={FULL[b.type]?.includes(b.layout)}>
           <View b={b} dark={dark} />
         </Frame>
@@ -2309,22 +2348,111 @@ const FLIP = ["split", "organic", "card", "round", "arch", "sticky"];
 
 /** What belongs to one kind only: put aside when the kind changes, found again when coming back. */
 const OWN_KEYS = ["layout", "items", "ids", "category", "limit", "url", "until", "season"] as const;
-const LISTS: BlockType[] = ["faq", "steps", "team", "pricing", "quiz"];
-export function changeType(b: Block, type: BlockType, style: Style = "moderne"): Block {
+const LISTS: BlockType[] = ["faq", "steps", "team", "pricing", "quiz", "partner", "gallery"];
+const SOURCES: BlockType[] = ["services", "dates", "categories"];
+/** One line of a list, whatever the kind it comes from: its name, its words, its photo, its link. */
+function asItem(x: BlockItem, from: BlockType): BlockItem {
+  const name = (from === "faq" ? x.q : from === "gallery" ? x.caption : from === "stats" ? [x.value, x.name].filter(Boolean).join(" ") : x.name) ?? "";
+  const text = (from === "faq" ? x.a : from === "pricing" ? x.features : x.text) ?? "";
+  return { ...x, name, q: name, caption: name, text, a: text, features: text };
+}
+/** « 1. … 2. … », titles, bold lines or bullets of a text: one entry each, what comes before stays the introduction. */
+export function splitText(text: string): { intro: string; items: BlockItem[] } | null {
+  const lines = text.split("\n");
+  for (const mark of [/^\s*##+\s+(.+)$/, /^\s*#\s+(.+)$/, /^\s*\*\*([^*]+)\*\*\s*:?\s*$/, /^\s*\d{1,2}[.)]\s+(.+)$/, /^[*•▪◦‣–—-]\s+(.+)$/]) {
+    const at = lines.flatMap((l, i) => (mark.test(l) ? [i] : []));
+    if (at.length < 2 || at.length > 12) continue;
+    const items = at.map((from, k) => {
+      let name = lines[from].match(mark)![1].replace(/\*\*/g, "").trim();
+      let text = lines.slice(from + 1, at[k + 1] ?? lines.length).join("\n").trim();
+      const cut = name.match(/^(.{2,60}?)\s*:\s+(.+)$/);
+      if (cut) [name, text] = [cut[1], [cut[2], text].filter(Boolean).join("\n")];
+      return { name: name.replace(/\s*:\s*$/, ""), text };
+    });
+    return { intro: lines.slice(0, at[0]).join("\n").trim(), items };
+  }
+  return null;
+}
+const joinText = (intro: string, items: BlockItem[]) =>
+  [intro, items.some((x) => x.text) ? items.map((x) => [x.name && `## ${x.name}`, x.text].filter(Boolean).join("\n")).join("\n\n") : items.filter((x) => x.name).map((x) => `* ${x.name}`).join("\n")].filter(Boolean).join("\n\n");
+const words = (items?: BlockItem[]) => JSON.stringify((items ?? []).map((x) => [x.name ?? x.q ?? "", x.text ?? x.a ?? ""]));
+
+/**
+ * Another kind of section: the words, the photos and the links follow (a text with its points becomes a list, a list
+ * becomes a text, the photos of the offers shown become those of the new list). shown: what services / categories show now.
+ */
+export function changeType(b: Block, type: BlockType, style: Style = "moderne", shown?: BlockItem[]): Block {
   if (b.type === type) return b;
   const c = CATALOG.find((x) => x.type === type)!;
   const made = c.make();
   const own = (x: Partial<Block>) => Object.fromEntries(OWN_KEYS.filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) as Partial<Block>;
   const kept = Object.fromEntries(Object.entries(b).filter(([k]) => !(OWN_KEYS as readonly string[]).includes(k))) as unknown as Block;
-  const was = { ...b.was, [b.type]: own(b) };
+  const { gave, text: oldText, i18n: oldI18n, ...back } = b.was?.[type] ?? {};
+  const had = Boolean(b.was?.[type]);
+  const was: NonNullable<Block["was"]> = { ...b.was, [b.type]: own(b) };
   // Coming back: what this kind was showing. Else: its usual start (never an invented title or text over the manager's own).
-  const next: Block = { ...kept, was, type, layout: recoLayout(type, style), ...(b.was?.[type] ?? own(made)) } as Block;
-  // A list of questions becomes a list of steps, etc.: the same words.
-  if (LISTS.includes(type) && LISTS.includes(b.type) && b.items?.length)
-    next.items = b.items.map((x) => ({ ...x, q: x.q ?? x.name, name: x.name ?? x.q, a: x.a ?? x.text, text: x.text ?? x.a }));
-  // The translated lists belong to the former kind: translated again on their own.
-  if (b.i18n) next.i18n = Object.fromEntries(Object.entries(b.i18n).map(([l, { items: _i, ...texts }]) => [l, texts]));
+  const next: Block = { ...kept, was, type, layout: recoLayout(type, style), ...(had ? back : own(made)) } as Block;
+  const langs = Object.entries(b.i18n ?? {});
+  // The translated lists belong to the former kind: translated again on their own, unless they can follow.
+  if (b.i18n) next.i18n = Object.fromEntries(langs.map(([l, { items: _i, ...texts }]) => [l, texts]));
+  const setText = (f: (t: { text?: string; items?: BlockItem[] }) => string) => {
+    next.text = f(b);
+    if (next.i18n) for (const [l, t] of langs) if (t.items?.length) next.i18n[l] = { ...next.i18n[l], text: f(t) };
+  };
+  const list = LISTS.includes(type);
+  const mine = (LISTS.includes(b.type) || b.type === "stats") && b.items?.length ? b.items.map((x) => asItem(x, b.type)) : null;
+  if (list && mine) {
+    next.items = mine;
+    if (next.i18n) for (const [l, t] of langs) if (t.items?.length === mine.length) next.i18n[l] = { ...next.i18n[l], items: t.items.map((x) => asItem(x, b.type)) };
+  } else if (list && b.type === "text") {
+    const cut = splitText(b.text ?? "");
+    if (gave !== undefined && gave === (b.text ?? "")) {
+      // Not touched meanwhile: the list as it was, and its own introduction.
+      next.text = oldText;
+      if (oldI18n) next.i18n = oldI18n;
+    } else if (cut && type !== "gallery") {
+      next.items = cut.items.map((x) => asItem(x, "steps"));
+      next.text = cut.intro;
+      for (const [l, t] of langs) {
+        const other = splitText(t.text ?? "");
+        if (other?.items.length === cut.items.length) next.i18n![l] = { ...next.i18n![l], text: other.intro, items: other.items.map((x) => asItem(x, "steps")) };
+      }
+    } else if (!had && b.image && type === "gallery") next.items = [{ logo: b.image, caption: "" }];
+    else if (!had && b.image && type === "team" && b.title) next.items = [asItem({ name: b.title, logo: b.image }, "team")];
+  } else if (list && shown?.length && !had) next.items = shown.map((x) => asItem(x, "steps"));
+  else if (type === "text" && mine) {
+    if (gave !== undefined && gave === words(mine)) {
+      next.text = oldText;
+      if (oldI18n) next.i18n = oldI18n;
+    } else {
+      setText((t) => joinText(t.text ?? "", (t.items ?? []).map((x) => asItem(x, b.type))));
+      was[b.type] = { ...was[b.type], text: b.text, i18n: b.i18n, gave: next.text };
+    }
+  }
+  // Coming back without having touched the list: the text exactly as it was (samples never join it).
+  if (b.type === "text" && (list || type === "stats") && next.items) was.text = { ...was.text, text: b.text, i18n: b.i18n, gave: words(next.items.map((x) => asItem(x, type))) };
+  // A kind with one main photo takes the first one there was.
+  if (!next.image && ["text", "promo", "hero", "partner", "newsletter"].includes(type)) {
+    const first = (mine ?? shown)?.find((x) => x.logo)?.logo;
+    if (first && b.type !== "partner") next.image = first;
+  }
+  // The same offers, shown another way.
+  if (!had && SOURCES.includes(type) && SOURCES.includes(b.type)) {
+    if (type === "categories") next.ids = b.category?.split(",");
+    else if (b.type === "categories") next.category = b.ids?.join(",") || undefined;
+    else Object.assign(next, { category: b.category, ids: b.ids });
+  }
   return next;
+}
+/** What a section filled by the offers shows now, as lines of a list (name, summary, photo, page). */
+function useShownItems(b: Block | null): BlockItem[] | undefined {
+  const { items } = useChosen(b ?? ({ id: "", type: "services", layout: "" } as Block));
+  const cats = useCategories().data ?? [];
+  const services = useServices().data ?? [];
+  if (b?.type === "services") return items.map((s) => ({ name: s.title, text: s.summary ?? "", logo: s.image_url ?? undefined, url: serviceUrl(s, cats) }));
+  if (b?.type !== "categories") return undefined;
+  const all = cats.filter((c) => c.is_published);
+  return (b.ids?.length ? all.filter((c) => b.ids!.includes(c.key)) : all).map((c) => ({ name: c.label, text: c.intro ?? "", logo: c.image_url || services.find((s) => s.category === c.key && s.image_url)?.image_url || undefined, url: categoryUrl(c) }));
 }
 
 /**
@@ -2428,7 +2556,7 @@ const ITEMS: Partial<Record<BlockType, ItemField[]>> = {
   stats: [{ k: "value", label: "value" }, { k: "name", label: "legend" }],
   quiz: [{ k: "name", label: "answer" }, { k: "text", label: "advice", kind: "area" }, { k: "url", label: "link", kind: "url" }],
   team: [{ k: "logo", label: "photo", kind: "image" }, { k: "name", label: "name" }, { k: "role", label: "role" }, { k: "text", label: "text", kind: "area" }],
-  steps: [{ k: "name", label: "step" }, { k: "text", label: "text", kind: "area" }],
+  steps: [{ k: "name", label: "step" }, { k: "text", label: "text", kind: "area" }, { k: "logo", label: "photo", kind: "image" }],
   pricing: [{ k: "name", label: "plan" }, { k: "price", label: "price" }, { k: "features", label: "features", kind: "area" }, { k: "url", label: "link", kind: "url" }, { k: "featured", label: "featured", kind: "check" }],
 };
 /** Ready-made sets of sections (a whole part of a page in one click, then everything can be changed). */
@@ -2588,6 +2716,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const style = useMemo(siteStyle, [open]);
+  const shownItems = useShownItems(b);
   const cats = useCategories().data ?? [];
   const services = useServices().data ?? [];
   const main = lang === languages[0];
@@ -2672,7 +2801,7 @@ export function BlockStudio({ open, block, when, onClose, onSave, onSaveMany, or
                 <p className={h}>{t(g)}</p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {types.filter((x) => x === b.type || (x !== "float" && x !== "hero")).map((x) => {
-                    const next = changeType(b, x, style);
+                    const next = changeType(b, x, style, shownItems);
                     return (
                       <button key={x} type="button" aria-pressed={x === b.type} onClick={() => { if (x === b.type) return; setB(next); setStyleOf(null); setAllLayouts(false); setTabOf(["gallery", "video", "embed", "partner"].includes(x) && !b.was?.[x] ? "text" : "look"); }} className={cx("flex flex-col gap-2 rounded-2xl border p-2 text-left transition", x === b.type ? "border-[var(--brand)] ring-2 ring-[var(--brand)]" : "border-black/10 hover:border-[var(--brand)] dark:border-white/15")}>
                         <LivePreview block={{ ...next, id: "k-" + x, layout: next.layout === "original" ? recoLayout(x, style) : next.layout }} fallback={CATALOG.find((c) => c.type === x)!.layouts[0].sketch} h="h-24" />

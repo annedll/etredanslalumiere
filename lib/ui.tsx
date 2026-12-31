@@ -474,6 +474,32 @@ export function RichTextarea({ value, onChange, className, rows, maxLength, plac
   );
 }
 
+/**
+ * The column beside a long page (prices, summary, buttons): it follows the scroll. Taller than the screen, it first
+ * scrolls with the page, then stays with its last lines (its buttons) in view. Under 1024 px: a normal block.
+ */
+export function StickyColumn({ className, children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => (el.style.top = Math.min(96, window.innerHeight - el.offsetHeight - 24) + "px");
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+  return <aside ref={ref} data-column="" className={cn("min-w-0 scroll-mt-24 space-y-4 self-start lg:sticky", className)}>{children}</aside>;
+}
+/** On a phone the column comes after a long text: this button, near the title, goes straight to it. */
+export function ToColumn({ children }: { children: ReactNode }) {
+  return <Button variant="outline" className="lg:hidden" onClick={() => document.querySelector("aside[data-column]")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{children} <span aria-hidden="true">↓</span></Button>;
+}
+
 /** The small arrow that tells a list can be opened (same grey in light and dark). */
 const ARROW = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')}")`;
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, style, ...rest }, ref) {

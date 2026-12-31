@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Check, Gift, Printer, Search, Settings2, Image as ImageIcon, Ticket } from "lucide-react";
 import { useContent, useData, invalidate } from "./content";
 import { CrudTable, SectionTitle, type AdminSection } from "./admin";
-import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Tabs, Textarea, cn, confirmAction, toast } from "./ui";
+import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Field, FormGrid, Input, Select, Skeleton, Switch, Tabs, Textarea, cn, confirmAction, toast, StickyColumn } from "./ui";
 import { startCheckout, confirmPayment } from "./payments";
 import { AccountInvite, rememberGuest } from "./auth";
 import { ClientPicker, type ClientLine } from "./clients";
@@ -300,12 +300,12 @@ export function GiftPage({ items = [], aside }: { items?: { label: string; amoun
           </Button>
         </div>
       </Card>
-      <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+      <StickyColumn className="lg:col-span-2">
         <p className="text-sm font-medium text-neutral-600 dark:text-neutral-400">{t("preview")}</p>
         <GiftCardView card={{ title, amount_cents: amount, design, recipient_name: f.recipient_name, buyer_name: f.buyer_name, message: f.message }} designs={designs.data ?? []} />
         {f.message && <p className="rounded-2xl bg-[var(--brand)]/5 p-4 text-sm italic text-neutral-700 dark:text-neutral-300">« {f.message} »</p>}
         {aside}
-      </aside>
+      </StickyColumn>
     </div>
   );
 }
