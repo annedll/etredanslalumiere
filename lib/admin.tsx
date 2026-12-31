@@ -1742,13 +1742,15 @@ export type CalendarEvent = {
   allDay?: boolean;
   /** Lasts several days (set by the calendar, which shows it on each of them): 2 of 3. */
   part?: [number, number];
+  /** Runs over weeks (« 5 week-ends »): only its first and its last day are marked, never the days between. */
+  long?: "first" | "last";
   onClick?: () => void;
 };
 
 const CAL: Record<string, Record<string, string>> = {
-  fr: { part: "Jour {i} sur {n}", week: "Semaine", month: "Mois", today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Événement", holiday: "Férié", celebration: "Fête", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Précédent", next: "Suivant" },
-  en: { part: "Day {i} of {n}", week: "Week", month: "Month", today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Event", holiday: "Public holiday", celebration: "Celebration", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous", next: "Next" },
-  nl: { part: "Dag {i} van {n}", week: "Week", month: "Maand", today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Evenement", holiday: "Feestdag", celebration: "Feest", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
+  fr: { part: "Jour {i} sur {n}", fromTo: "Du {a} au {b}", last: "Fin", week: "Semaine", month: "Mois", today: "Aujourd'hui", free: "Libre", booked: "Réservé", blocked: "Bloqué", session: "Session", closed: "Fermé", special: "Événement", holiday: "Férié", celebration: "Fête", cancelled: "Annulé", nothing: "Rien ce jour-là.", more: "de plus", allDay: "Toute la journée", prev: "Précédent", next: "Suivant" },
+  en: { part: "Day {i} of {n}", fromTo: "From {a} to {b}", last: "End", week: "Week", month: "Month", today: "Today", free: "Free", booked: "Booked", blocked: "Blocked", session: "Session", closed: "Closed", special: "Event", holiday: "Public holiday", celebration: "Celebration", cancelled: "Cancelled", nothing: "Nothing that day.", more: "more", allDay: "All day", prev: "Previous", next: "Next" },
+  nl: { part: "Dag {i} van {n}", fromTo: "Van {a} tot {b}", last: "Einde", week: "Week", month: "Maand", today: "Vandaag", free: "Vrij", booked: "Gereserveerd", blocked: "Geblokkeerd", session: "Sessie", closed: "Gesloten", special: "Evenement", holiday: "Feestdag", celebration: "Feest", cancelled: "Geannuleerd", nothing: "Niets op die dag.", more: "meer", allDay: "Hele dag", prev: "Vorige maand", next: "Volgende maand" },
 };
 
 const TONE: Record<CalendarTone, string> = {
@@ -1898,7 +1900,13 @@ export function AgendaCalendar({
     for (const e of [...feasts, ...(events ?? [])]) {
       const k = eventDay(e);
       // Several days (a course on a week-end): on each of its days, not only the first. A late evening stays on its own day.
-      const n = !e.allDay && e.end && +new Date(e.end) - +new Date(e.start) > 16 * 3600e3 ? Math.min(31, Math.round((+new Date(dayKey(new Date(e.end)) + "T12:00:00") - +new Date(k + "T12:00:00")) / 864e5) + 1) : 1;
+      const n = !e.allDay && e.end && +new Date(e.end) - +new Date(e.start) > 16 * 3600e3 ? Math.round((+new Date(dayKey(new Date(e.end)) + "T12:00:00") - +new Date(k + "T12:00:00")) / 864e5) + 1 : 1;
+      if (n > 7) {
+        const last = dayKey(new Date(e.end!));
+        m.set(k, [...(m.get(k) ?? []), { ...e, long: "first" }]);
+        m.set(last, [...(m.get(last) ?? []), { ...e, long: "last" }]);
+        continue;
+      }
       for (let i = 0; i < n; i++) {
         const d = new Date(k + "T12:00:00");
         d.setDate(d.getDate() + i);
@@ -1911,7 +1919,8 @@ export function AgendaCalendar({
   }, [events, holidays, lang, month]);
   const today = dayKey(new Date());
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-  const partOf = ([i, n]: [number, number]) => w("part").replace("{i}", String(i)).replace("{n}", String(n));
+  const dayName = (iso: string) => new Date(iso).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
+  const spanOf = (e: CalendarEvent) => (e.part ? w("part").replace("{i}", String(e.part[0])).replace("{n}", String(e.part[1])) : w("fromTo").replace("{a}", dayName(e.start)).replace("{b}", dayName(e.end ?? e.start)));
   const selDate = new Date(selected + "T12:00:00");
   const selEvents = byDay.get(selected) ?? [];
   const reload = () => setTick((t) => t + 1);
@@ -1959,7 +1968,7 @@ export function AgendaCalendar({
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     {events === null ? <Skeleton className="h-12" /> : list.map((e) => (
                       <button key={e.id} type="button" onClick={() => { setSelected(k); e.onClick?.(); }} className={cn("w-full min-w-0 rounded-lg px-2 py-1.5 text-left text-xs leading-snug transition hover:opacity-80", TONE[e.tone])}>
-                        {!e.allDay && <span className="block font-semibold">{time(e.start)}{e.end ? " – " + time(e.end) : ""}{e.part && ` · ${partOf(e.part)}`}</span>}
+                        {!e.allDay && <span className="block font-semibold">{time(e.start)}{e.end ? " – " + time(e.end) : ""}{(e.part || e.long) && ` · ${spanOf(e)}`}</span>}
                         <span className="block break-words font-medium">{e.title}</span>
                         {e.detail && <span className="line-clamp-3 break-words opacity-80">{e.detail}</span>}
                       </button>
@@ -2012,7 +2021,7 @@ export function AgendaCalendar({
                 <span className="hidden flex-col gap-0.5 sm:flex">
                   {timed.slice(0, 3).map((e) => (
                     <span key={e.id} className={cn("truncate rounded-md px-1 py-0.5 text-[10px] font-medium leading-tight", TONE[e.tone])}>
-                      {e.part ? `${e.part[0]}/${e.part[1]}` : time(e.start)} {e.title}
+                      {e.part ? `${e.part[0]}/${e.part[1]}` : e.long === "last" ? w("last") : time(e.start)} {e.title}
                     </span>
                   ))}
                   {timed.length > 3 && <span className="px-1 text-[10px] text-neutral-500">+{timed.length - 3} {w("more")}</span>}
@@ -2055,7 +2064,7 @@ export function AgendaCalendar({
                   <span className={cn("mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold", TONE[e.tone])}>{w(e.tone)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{e.allDay ? w("allDay") : `${time(e.start)}${e.end ? " – " + time(e.end) : ""}`} · {e.title}</span>
-                    {e.part && <span className="block text-xs font-medium text-[var(--brand)]">{partOf(e.part)}</span>}
+                    {(e.part || e.long) && <span className="block text-xs font-medium text-[var(--brand)]">{spanOf(e)}</span>}
                     {e.detail && <span className="block break-words text-xs text-neutral-600 dark:text-neutral-400">{e.detail}</span>}
                   </span>
                 </button>

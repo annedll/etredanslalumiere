@@ -1337,9 +1337,9 @@ type AdminSlot = { id: string; service_id: string | null; price_id: string | nul
 const ACTIVE = ["confirmed", "partial", "paid", "done"];
 /** Really holds a place, as the site counts it: a payment never finished gives it back after 30 minutes. */
 const holds = (b: { status: string; created_at?: string }) => ACTIVE.includes(b.status) || (b.status === "pending" && (!b.created_at || Date.now() - +new Date(b.created_at) < 30 * 60e3));
-/** The date of several days, for the same service and the same level, that already contains this one. */
+/** The date of a few days in a row (not a course spread over months: its days between are free), for the same service and the same level, that already contains this one. */
 const holderOf = (s: Pick<AdminSlot, "service_id" | "price_id" | "starts_at" | "ends_at"> & { id?: string }, all: AdminSlot[]) =>
-  s.service_id ? all.find((x) => x.id !== s.id && x.service_id === s.service_id && x.price_id === s.price_id && x.status !== "cancelled" && lasts(x) && +new Date(x.starts_at) < +new Date(s.starts_at) && +new Date(x.ends_at) >= +new Date(s.ends_at)) : undefined;
+  s.service_id ? all.find((x) => x.id !== s.id && x.service_id === s.service_id && x.price_id === s.price_id && x.status !== "cancelled" && lasts(x) && +new Date(x.ends_at) - +new Date(x.starts_at) < 7 * 864e5 && +new Date(x.starts_at) < +new Date(s.starts_at) && +new Date(x.ends_at) >= +new Date(s.ends_at)) : undefined;
 
 function SlotDialog({ open, onClose, initial, services, onSaved }: { open: boolean; onClose: () => void; initial: Partial<AdminSlot> & { day?: string }; services: BookingService[]; onSaved: () => void }) {
   const { supabase } = useContent();
@@ -1556,7 +1556,7 @@ export function BookingAgenda() {
   const load = async (from: Date, to: Date): Promise<CalendarEvent[]> => {
     if (!supabase) return [];
     const [slots, special] = await Promise.all([
-      supabase.from("usin_slots").select("*, service:usin_services(title, kind), bookings:usin_bookings(id, first_name, last_name, status, created_at)").gte("starts_at", new Date(+from - 31 * 864e5).toISOString()).gt("ends_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at").limit(1000),
+      supabase.from("usin_slots").select("*, service:usin_services(title, kind), bookings:usin_bookings(id, first_name, last_name, status, created_at)").gt("ends_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at").limit(1000),
       supabase.from("usin_special_days").select("*").gte("day", dayIso(from)).lt("day", dayIso(to)),
     ]);
     slotsRef.current = new Map(((slots.data ?? []) as AdminSlot[]).map((s) => [s.id, s]));
