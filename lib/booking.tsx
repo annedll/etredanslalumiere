@@ -369,8 +369,8 @@ export function BookingPage({
   const list = (services.data ?? []).filter((s) => s.is_published && (!cats || cats.includes(s.category ?? "")));
   const [tab, setTab] = useState<"slot" | "callback">("slot");
   const [serviceId, setServiceId] = useState("");
-  // Came from the page of a service, a price or a date: only that choice is shown, the others on demand.
-  const [others, setOthers] = useState({ service: false, price: false });
+  // Came from the page of a service: only this one is shown, the others on demand. Its prices always stay to choose from.
+  const [others, setOthers] = useState(false);
   // ?prestation= also takes a former address (service renamed, or brought into another one: its price is then chosen).
   const asked = useServiceAt(sp.get("prestation") ?? "");
   const service = list.find((s) => s.id === serviceId) ?? list.find((s) => s.id === asked.service?.id) ?? list[0];
@@ -411,8 +411,7 @@ export function BookingPage({
   // The price asked for, else the first one that has a date.
   const price = prices.find((p) => p.id === priceId) ?? prices.find((p) => p.id === slot?.price_id) ?? prices.find((p) => p.id === (sp.get("tarif") || asked.price)) ?? prices.find((p) => !packOf(prices, p) && datesOf(p).length) ?? prices[0];
   const pack = packOf(prices, price);
-  const oneService = Boolean(!others.service && asked.service && service?.id === asked.service.id);
-  const onePrice = Boolean(oneService && !others.price && price && prices.length > 1 && [sp.get("tarif"), asked.price, sp.get("creneau") && slot?.id === sp.get("creneau") ? slot?.price_id : ""].some((x) => x && x === price.id));
+  const oneService = Boolean(!others && asked.service && service?.id === asked.service.id);
   const shown = price && !pack ? datesOf(price) : pack ? [] : open;
   const days = useMemo(() => [...new Set(shown.map((s) => dayIso(new Date(s.starts_at))))], [shown]);
   const currentDay = days.includes(day) ? day : days[0] ?? "";
@@ -584,9 +583,8 @@ export function BookingPage({
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
       <Card className="min-w-0 space-y-8 p-5 sm:p-7 lg:col-span-2">
         {oneService && service && (
-          <div className="divide-y divide-[var(--brand)]/15 rounded-2xl bg-[var(--brand)]/8 px-4">
-            <Picked title={service.title} sub={service.duration_label || `${service.duration_min} ${t("min")}`} onChange={list.length > 1 ? () => setOthers({ service: true, price: true }) : undefined} />
-            {onePrice && price && <Picked title={price.label || service.title} sub={[money(price.amount_cents, lang), price.duration_label].filter(Boolean).join(" · ")} onChange={() => setOthers({ ...others, price: true })} />}
+          <div className="rounded-2xl bg-[var(--brand)]/8 px-4">
+            <Picked title={service.title} sub={service.duration_label || `${service.duration_min} ${t("min")}`} onChange={list.length > 1 ? () => setOthers(true) : undefined} />
           </div>
         )}
         {list.length > 1 && !oneService && (
@@ -614,7 +612,7 @@ export function BookingPage({
             {service?.summary && <p className="text-sm text-neutral-600 dark:text-neutral-400">{service.summary}</p>}
           </Step>
         )}
-        {service && service.prices.length > 1 && !onePrice && (
+        {service && service.prices.length > 1 && (
           <Step n={++n} title={t("price")}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {service.prices.map((p) => (
